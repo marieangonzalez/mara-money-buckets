@@ -1,5 +1,6 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
+const {configureAssets,withTestBase,loadTestPage}=require('./test-assets.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const html=fs.readFileSync('index.html','utf8').replace(/<script src="https:\/\/cdn.jsdelivr.net[^>]*><\/script>/,`<script>
 window.testRows={};window.testReads=[];window.testWrites=[];window.testDeferredReads=false;window.testReadResolvers=[];
@@ -29,7 +30,7 @@ from(table){if(table!=='mara_money_data')throw Error('unexpected table');return 
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER?{executablePath:process.env.TEST_BROWSER}:{})});
  let passed=0;
- const makePage=async()=>{const p=await browser.newPage();await p.route('**/*',r=>r.abort());p.on('pageerror',e=>{throw e;});await p.setContent(html);return p;};
+ const makePage=async()=>{const p=await browser.newPage();await configureAssets(p);p.on('pageerror',e=>{throw e;});await loadTestPage(p,withTestBase(html));return p;};
  try{
    let p=await makePage();
    await p.evaluate(()=>{const user={id:'A',email:'a@example.invalid'};testAuth('SIGNED_IN',{user});testSession({data:{session:{user}},error:null});});
