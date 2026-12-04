@@ -1,0 +1,14 @@
+{
+  "name": "smart-money-local-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "start": "supabase start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
+    "test": "node integration.cjs",
+    "stop": "supabase stop"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "supabase": "3.5.0"
+  }
+}

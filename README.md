@@ -33,6 +33,10 @@ Comprobaciones: saldos positivos/negativos, redistribución, reutilización de n
 
 El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Falta comprobar con cuentas de ensayo en un entorno Supabase separado: inicio de sesión real, RLS con dos usuarios y conflictos concurrentes reales. Se intentó crear una rama de ensayo, pero Supabase la rechazó porque branching requiere Pro o superior. No se creó la rama, no se cambió el plan ni se restauró el otro proyecto inactivo. Las comprobaciones de RLS realizadas aquí fueron inspección de políticas, no intentos de escritura entre usuarios. También falta revisar fuentes desde la red y apariencia en dispositivos físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
 
+## Entorno local de ensayo
+
+La carpeta `local-tests` contiene una configuración Supabase independiente, la estructura de tabla y las políticas RLS copiadas sin registros, dependencias fijadas y una prueba de integración con dos usuarios ficticios. Docker Desktop fue instalado desde su instalador oficial firmado. El motor no pudo arrancar: Windows sigue indicando que falta WSL. Se intentó solicitar su instalación como administrador, pero no se ha confirmado una instalación correcta. Las pruebas reales de integración están preparadas y pendientes, no aprobadas. Consultar `local-tests/README.md` y `local-tests/run-local.ps1`. No hay enlace al proyecto remoto ni cambios de configuración en la aplicación publicada.
+
 ## Referencias recuperadas
 
 `Money-Smart-Buckets-codigos-corregidos (2).zip`: index.html, movimientos.html, reportes.html, configuracion.html, style.css y script.js.
