@@ -1136,6 +1136,7 @@ let cloudInFlight = null;
 let cloudWriting = false;
 let cloudFailed = false;
 let cloudEpoch = 0;
+let authEventVersion = 0;
 let cloudRowExists = false;
 let cloudRevision = null;
 let bankAccountSync = null;
@@ -2496,15 +2497,23 @@ window.addEventListener('beforeunload',event => {
     cloudClient = window.supabase.createClient(cloudUrl,cloudPublicKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     cloudClient.auth.onAuthStateChange((event,session) => {
       if (event === 'SIGNED_OUT') {
+        ++authEventVersion;
         ++cloudEpoch; cloudUser = null; cloudPending = null; cloudInFlight = null; cloudFailed = false;
         state = initial(); cloudLock(); renderSettings(); renderOpening(); render();
         cloudMessage('Inicia sesión para ver tus datos.');
-      } else if (event === 'SIGNED_IN' && session?.user && session.user.id !== cloudUser?.id) {
+      } else if (event === 'SIGNED_IN' && session?.user) {
+        const version = ++authEventVersion;
         // Avoid invoking Supabase queries inside the auth callback.
-        setTimeout(() => void cloudLoad(session.user),0);
+        setTimeout(() => {
+          if (version !== authEventVersion || session.user.id === cloudUser?.id) return;
+          void cloudLoad(session.user);
+        },0);
       }
     });
+    const initialAuthVersion = authEventVersion;
     const {data,error} = await cloudClient.auth.getSession();
+    // An auth event received during initialization supersedes this older snapshot.
+    if (initialAuthVersion !== authEventVersion) return;
     if (error) throw error;
     if (data.session?.user && !cloudUser) await cloudLoad(data.session.user);
     else if (!data.session) cloudMessage('Inicia sesión o crea tu cuenta.');

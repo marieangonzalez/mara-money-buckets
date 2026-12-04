@@ -11,6 +11,7 @@ Propuesta de actualización en `feature/format-and-safe-reset`. No desplegada.
 - Las cuentas eliminadas conservan historial, quedan fuera del análisis y sus operaciones de saldo quedan protegidas de cambios posteriores. Las transferencias pendientes entrantes se cancelan; las salientes deben resolverse primero. Un apartado de pareja debe moverse antes de eliminar su cuenta. Se necesita otra cuenta activa; para empezar sin ninguna se usa reinicio completo.
 - Reinicio individual: balances bancarios a cero conservando historial; eliminar movimientos conservando cuentas/porcentajes; o empezar sin buckets conservando autenticación. La opción de balances se limita al registro bancario, no al módulo independiente de tarjetas/pareja.
 - El reinicio exige sincronización completa, descarga de respaldo, comprobación del usuario y texto REINICIAR. Si cambia la sesión o los datos después del respaldo, se exige otro respaldo. El navegador solicita la descarga; el usuario confirma que guardó el archivo.
+- El inicio de sesión descarta avisos antiguos o duplicados: una respuesta inicial atrasada no puede reabrir una sesión cerrada ni cargar el usuario anterior.
 
 ## Datos y seguridad
 
@@ -26,9 +27,11 @@ Se conserva la lectura de respaldos v1: campos opcionales ausentes y respaldos a
 
 Comprobaciones: saldos positivos/negativos, redistribución, reutilización de nombres, historial, análisis activo, respaldos antiguos, validación de duplicados, transferencias pendientes, estado vacío, modal/Escape, navegación, ancho móvil/escritorio, respaldo obligatorio, cambio de usuario, reinicio completo y filtros de usuario/revisión al guardar.
 
+`node session-tests.cjs` añade ocho comprobaciones de sesión y sincronización. Reproduce el aviso duplicado de inicio de sesión y verifica la corrección, cierre de sesión antes de una carga programada, cambios rápidos entre usuarios, respuesta atrasada del usuario anterior, rechazo de una revisión desactualizada conservando cambios locales, reconocimiento de un guardado exitoso cuya respuesta se perdió, conservación de cambios sin conexión y cambio de usuario con un guardado aún en curso. Usa un servidor simulado en memoria con red bloqueada; no prueba el motor RLS de PostgreSQL ni credenciales reales.
+
 ## Pendiente antes de publicar
 
-El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Falta comprobar con cuentas de ensayo en un entorno Supabase separado: inicio de sesión real, RLS con dos usuarios y conflictos concurrentes reales. Las comprobaciones de RLS realizadas aquí fueron inspección de políticas, no intentos de escritura entre usuarios. También falta revisar fuentes desde la red, teclado y apariencia en dispositivos físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
+El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Falta comprobar con cuentas de ensayo en un entorno Supabase separado: inicio de sesión real, RLS con dos usuarios y conflictos concurrentes reales. Se intentó crear una rama de ensayo, pero Supabase la rechazó porque branching requiere Pro o superior. No se creó la rama, no se cambió el plan ni se restauró el otro proyecto inactivo. Las comprobaciones de RLS realizadas aquí fueron inspección de políticas, no intentos de escritura entre usuarios. También falta revisar fuentes desde la red y apariencia en dispositivos físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
 
 ## Referencias recuperadas
 
