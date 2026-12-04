@@ -1,11 +1,12 @@
 const fs=require('fs'),assert=require('node:assert/strict');
+const {configureAssets,withTestBase,loadTestPage}=require('./test-assets.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER ? {executablePath:process.env.TEST_BROWSER}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}}), errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',route=>route.abort()); // Never contact production, fonts, or Supabase.
- await page.setContent(fs.readFileSync('index.html','utf8'),{waitUntil:'load'});
+ await configureAssets(page); // Never contact production or Supabase.
+ await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
  assert.deepEqual(errors,[],'startup errors');
  const result=await page.evaluate(()=>{
    const check=(v,m)=>{if(!v)throw Error(m);};
@@ -30,11 +31,17 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
    let pending=false;try{removeBucket({...addBucket(addBucket(initial(),'A'),'B'),entries:[entry]},0,1,'2026-12-04')}catch{pending=true}check(pending,'salidas pendientes bloqueadas');
    const incoming=removeBucket({...addBucket(addBucket(initial(),'A'),'B'),entries:[entry]},1,0,'2026-12-04');
    check(incoming.entries[0].cancelled.includes(1),'entradas pendientes canceladas');
+   const kept=removeBucket({...addBucket(addBucket(initial(),'Uno'),'Dos'),opening:[5000,1000]},0,1,'2026-12-04',{transfer:false});
+   check(kept.manualTransfers.length===0 && kept.opening[0]===5000 && kept.rates[1]===10000,'saldo conservado en histórico con porcentaje redistribuido');
+   const last=removeBucket(addBucket(initial(),'Último'),0,-1,'2026-12-04',{transfer:false});
+   check(last.removedAccounts.length===1 && last.rates[0]===0,'eliminar último bucket conservando identidad histórica');
+   const restarted=addBucket(last,'Último');
+   check(restarted.accounts.length===2 && restarted.rates[1]===10000 && restarted.removedAccounts[0]===0,'nuevo primer bucket tras eliminar todos');
    state=n; ready=true;cloudUser={id:'test-user'};document.body.classList.remove('cloud-locked');renderSettings();renderOpening();render();
-   return {tests:14,active:activeIndices().length};
+   return {tests:17,active:activeIndices().length};
  });
  await page.evaluate(()=>{location.hash='operations-title';showView();el('cloud-access').hidden=true;});
- await page.locator('#open-buckets').click();assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
+ await page.locator('[data-manage-bucket]').first().click();assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),false);
  await page.evaluate(()=>{location.hash='preferences-title';showView();document.getElementById('backup-section').open=true;});
  await page.locator('#open-reset').click();

@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Smart Buckets</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@400..700&amp;family=Quicksand:wght@400;500;600;700&amp;display=swap">
@@ -332,7 +333,9 @@ td button, .money { white-space: nowrap; }
 }
 @media (max-width: 620px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .hero-art { display: none; }
+  .hero-art { display: block; width: min(100%, 240px); justify-self: center; margin-top: 14px; }
+  .hero-tag { justify-content: center; }
+  .brand { justify-content: center; text-align: center; }
   .quick-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(360px, calc(100% - 24px)); }
   .quick-links a { padding: 5px 8px; }
   main { gap: 24px; }
@@ -440,106 +443,34 @@ dialog::backdrop { background:#32174188; }
 #reset-form .backup-check { display:flex; align-items:flex-start; gap:10px; }
 #reset-form .backup-check input { flex:0 0 20px; width:20px; height:20px; min-height:20px; margin:3px 0; }
 body { background:#fff5fb; }
-.hero { display:block; padding:36px 20px; text-align:center; }
-.hero-tag { justify-content:center; letter-spacing:.08em; }
-.hero-art { display:none; }
-.brand { display:block; text-align:center; font:500 clamp(2rem,5vw,3.8rem)/1.25 var(--display); color:#713b83; filter:none; -webkit-text-stroke:0; letter-spacing:-1px; }
-.brand span { color:inherit; background:none; filter:none; }
-.brand span:last-child::after { display:none; }
 main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:none; }
 .workspace-group > h2 { color:#713b83; }
 .workspace-grid section > h3:first-child,.workspace-grid > details > summary h3,#cloud-title { display:block; padding:0; background:none; border:0; box-shadow:none; text-shadow:none; text-align:left; font:500 1.4rem/1.4 var(--display); }
 .primary-nav a[aria-current="page"] { background:#ead8f5; }
 .welcome { min-width:0; }
+#inicio.assessment-main { width:100%; margin:10px auto; padding:0; }
+.assessment-header { overflow:hidden; }
+.assessment-nav { margin:0; }
+.assessment-home .workspace-group > h2 { text-shadow:none; }
+.assessment-home .bucket-card h5 { -webkit-text-stroke:0; text-shadow:none; }
+.assessment-home .bucket-card .bucket-manage { margin-top:0; }
+.assessment-home .bucket-card { gap:9px; }
+.assessment-home .bucket-modal #bank-account-form { display:none; }
+body.cloud-locked main > #inicio { display:block !important; }
+body.cloud-locked #home-overview { display:none; }
+#feedback-form textarea { max-width:100%; }
+.bucket-modal [hidden] { display:none !important; }
 </style>
+<link rel="stylesheet" href="academic.css">
 </head>
-<body>
+<body class="assessment-home assessment-dashboard">
 <a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
-<header>
-<div class="hero">
-  <div>
-    <p class="hero-tag">Tu registro financiero</p>
-    <h1 class="brand"><span>Money</span> <span>Smart</span> <span>Buckets</span></h1>
-  </div>
-  <svg class="hero-art" viewBox="0 0 340 220" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="hero-pink-card" x2="1" y2="1">
-        <stop stop-color="#ffd2ea"/><stop offset=".41" stop-color="#ed70b3"/><stop offset="1" stop-color="#9a3d8a"/>
-      </linearGradient>
-      <linearGradient id="hero-purple-card" x2=".88" y2="1">
-        <stop stop-color="#fff2ff"/><stop offset=".44" stop-color="#d6abea"/><stop offset="1" stop-color="#9871ba"/>
-      </linearGradient>
-      <linearGradient id="hero-chip-metal" x2="1" y2="1">
-        <stop stop-color="#a77838"/><stop offset=".27" stop-color="#fff1b0"/>
-        <stop offset=".57" stop-color="#d8b268"/><stop offset=".77" stop-color="#f9dfa2"/><stop offset="1" stop-color="#ad7a3a"/>
-      </linearGradient>
-      <radialGradient id="hero-coin-face" cx=".35" cy=".24" r=".8">
-        <stop stop-color="#fff5bd"/><stop offset=".6" stop-color="#efcd77"/><stop offset="1" stop-color="#b68034"/>
-      </radialGradient>
-      <linearGradient id="hero-coin-edge" x2="1" y2="0">
-        <stop stop-color="#9a652c"/><stop offset=".38" stop-color="#ebc877"/><stop offset=".73" stop-color="#c38a40"/><stop offset="1" stop-color="#925725"/>
-      </linearGradient>
-      <pattern id="hero-card-grain" width="4" height="4" patternUnits="userSpaceOnUse">
-        <path d="M0 1h4M0 3h4" stroke="#fff" stroke-width=".4" stroke-opacity=".22"/>
-      </pattern>
-      <filter id="hero-object-shadow" x="-30%" y="-35%" width="165%" height="180%">
-        <feDropShadow dx="1" dy="5" stdDeviation="5" flood-color="#52204f" flood-opacity=".35"/>
-      </filter>
-      <g id="hero-card-chip">
-        <rect width="27" height="20" rx="4" fill="url(#hero-chip-metal)" stroke="#996b3d" stroke-width=".65"/>
-        <path d="M0 6h6l4 4-4 4H0m27-8h-6l-4 4 4 4h6M10 0v20M17 0v20" fill="none" stroke="#8b603a" stroke-width=".7"/>
-        <path d="M3 3h21" stroke="#fff4c9" stroke-linecap="round" opacity=".72"/>
-      </g>
-      <g id="hero-stacked-coin">
-        <path d="M-18 0v4c0 4 8 7 18 7s18-3 18-7V0Z" fill="url(#hero-coin-edge)" stroke="#92602c" stroke-width=".75"/>
-        <path d="M-14 6v2m4-1v2m4-1v2m4-1v2m4-2v2m4-3v2m4-3v2m4-3v2" stroke="#815023" stroke-width=".6" opacity=".55"/>
-        <ellipse rx="18" ry="7" fill="url(#hero-coin-face)" stroke="#a77133" stroke-width=".8"/>
-        <ellipse rx="13.8" ry="4.7" fill="none" stroke="#ae7735" stroke-width=".65"/>
-        <path d="M-12-3q10-5 22-1" fill="none" stroke="#fff2bd" stroke-width=".85" stroke-linecap="round"/>
-      </g>
-    </defs>
-    <ellipse cx="184" cy="112" rx="132" ry="90" fill="none" stroke="#c892b8" opacity=".28"/>
-    <path d="m123 29 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#fff4c7"/>
-    <circle cx="294" cy="75" r="3.4" fill="#f9eca6"/>
-    <path d="M57 87v18m-9-9h18M282 27v22m-11-11h22" stroke="#ffe7f6" stroke-width="1.5" stroke-linecap="round"/>
-    <g filter="url(#hero-object-shadow)" transform="rotate(-13 145 102)">
-      <rect x="69" y="55" width="151" height="95" rx="12" fill="#934079"/>
-      <rect x="69" y="53" width="151" height="94" rx="12" fill="url(#hero-pink-card)" stroke="#ffc5e5" stroke-width=".8"/>
-      <rect x="70" y="54" width="149" height="92" rx="11" fill="url(#hero-card-grain)"/>
-      <path d="M77 66q-1-5 6-7h122" fill="none" stroke="#fff4fa" stroke-opacity=".62"/>
-      <path d="M179 65q10 11 31 12m-44-12q14 20 44 23m-54-22q15 27 54 32" fill="none" stroke="#ffe4f3" stroke-opacity=".34"/>
-      <use href="#hero-card-chip" x="83" y="75"/>
-      <path d="M86 117h24m-24 8h39" stroke="#722751" stroke-opacity=".69" stroke-width="2.3" stroke-linecap="round"/>
-    </g>
-    <g filter="url(#hero-object-shadow)" transform="rotate(13 208 128)">
-      <rect x="127" y="84" width="164" height="101" rx="13" fill="#77508c"/>
-      <rect x="127" y="81" width="164" height="101" rx="13" fill="url(#hero-purple-card)" stroke="#fce7ff" stroke-width=".9"/>
-      <rect x="128" y="82" width="162" height="99" rx="12" fill="url(#hero-card-grain)"/>
-      <path d="M134 95q1-8 11-8h131" fill="none" stroke="#fff" stroke-opacity=".62"/>
-      <path d="M179 177q26-49 103-68m-113 67q29-60 113-76m-122 77q34-68 116-84" fill="none" stroke="#fff6ff" stroke-opacity=".25"/>
-      <use href="#hero-card-chip" x="142" y="103"/>
-      <path d="M178 109q3 4 0 8m4-11q5 7 0 14m4-17q7 10 0 20" fill="none" stroke="#593771" stroke-width="1.3" stroke-linecap="round"/>
-      <path d="M144 143h14m9 0h14m9 0h14m9 0h14" stroke="#f8eafa" stroke-width="2.3" stroke-linecap="round"/>
-      <path d="M144 143h14m9 0h14m9 0h14m9 0h14" stroke="#5a376d" stroke-width="1.6" stroke-linecap="round" transform="translate(0 -.8)"/>
-      <path d="M143 159h33m-33 5h22" stroke="#5e3d74" stroke-width="1.3" stroke-opacity=".75" stroke-linecap="round"/>
-      <circle cx="254" cy="157" r="9" fill="#7652aa"/><circle cx="265" cy="157" r="9" fill="#e778b2" fill-opacity=".86"/>
-    </g>
-    <g filter="url(#hero-object-shadow)" transform="translate(109 160) rotate(-11)">
-      <circle cx="1.9" cy="1.7" r="23" fill="url(#hero-coin-edge)" stroke="#97602c"/>
-      <circle r="22.8" fill="url(#hero-coin-face)" stroke="#fff0b8" stroke-width=".9"/>
-      <circle r="19.6" fill="none" stroke="#9c652e" stroke-width="1.2" stroke-dasharray="1 1.45"/>
-      <circle r="16.9" fill="none" stroke="#bb813d" stroke-width=".8"/>
-      <path d="M5-7h-8a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7h-8M0-11v22" fill="none" stroke="#fff0b7" stroke-width="2.4" stroke-linecap="round" transform="translate(0 1)"/>
-      <path d="M5-7h-8a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7h-8M0-11v22" fill="none" stroke="#845023" stroke-width="1.8" stroke-linecap="round"/>
-    </g>
-    <g filter="url(#hero-object-shadow)" transform="translate(299 178) rotate(8)">
-      <use href="#hero-stacked-coin" y="9"/><use href="#hero-stacked-coin" y="4"/><use href="#hero-stacked-coin" y="-1"/>
-    </g>
-  </svg>
-</div>
+<header class="assessment-header">
+<h1>Money Smart Buckets</h1>
+<p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p>
 </header>
 <div class="nav-bar">
-<nav class="primary-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
+<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
 <details id="quick-menu" class="quick-menu">
 <summary>Menú de secciones <span id="quick-current" class="quick-current" aria-hidden="true"></span></summary>
 <nav class="quick-links" aria-label="Accesos rápidos">
@@ -557,8 +488,84 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </nav>
 </details>
 </div>
-<main>
-<section id="inicio" class="welcome" tabindex="-1"><h2>Organiza tu dinero a tu manera</h2><p>Consulta tus balances, registra tus movimientos y decide cómo distribuir tus ingresos.</p><div id="home-summary" class="analysis-metrics"></div><p class="spaced"><a href="#account-balances">Ver mis buckets</a></p></section>
+<main class="dashboard-main">
+<section id="inicio" class="assessment-main" tabindex="-1">
+<section class="assessment-hero">
+<div class="hero-content">
+<h2>Toma el control de tus finanzas</h2>
+<p>
+            Money Smart Buckets es una herramienta de
+            organización financiera que permite distribuir
+            tus ingresos, registrar tus gastos y administrar
+            diferentes cuentas desde un mismo lugar.
+        </p>
+<a class="btn btn-primary" href="#comenzar">
+            Comenzar a organizar mi dinero
+        </a>
+</div>
+<div class="hero-visual">
+<img alt="Billetera lila con tarjetas bancarias y monedas doradas" class="hero-image" height="400" src="images/finanzas.png" width="400"/>
+</div>
+</section>
+<section class="assessment-benefits">
+<h2>¿Qué puedes hacer?</h2>
+<div class="assessment-grid">
+<article class="assessment-card">
+<img alt="Billetes rosados y lilas con monedas doradas" class="benefit-image" height="180" loading="lazy" src="images/ingresos.png" width="180"/>
+<h3>Ingresos</h3>
+<p>
+                Registra el dinero que recibes y distribúyelo
+                automáticamente entre tus cuentas.
+            </p>
+</article>
+<article class="assessment-card">
+<img alt="Tarjeta bancaria rosada junto a un recibo de compra" class="benefit-image" height="180" loading="lazy" src="images/gastos.png" width="180"/>
+<h3>Gastos</h3>
+<p>
+                Mantén un registro de tus compras,
+                pagos y movimientos financieros.
+            </p>
+</article>
+<article class="assessment-card">
+<img alt="Alcancía lila con monedas que representa el ahorro" class="benefit-image" height="180" loading="lazy" src="images/ahorros.png" width="180"/>
+<h3>Ahorros</h3>
+<p>
+                Organiza tus fondos y establece prioridades
+                para alcanzar tus metas.
+            </p>
+</article>
+</div>
+</section>
+<section class="assessment-about">
+<h2>¿Cómo funciona el sistema de buckets?</h2>
+<p>
+                El sistema de buckets consiste en dividir el dinero
+                disponible en diferentes cuentas o categorías.
+                Cada cuenta tiene un propósito y recibe un porcentaje
+                de los ingresos registrados.
+            </p>
+<p>
+                De esta manera, puedes separar el dinero destinado
+                a gastos, ahorros, emergencias y otras responsabilidades
+                financieras.
+            </p>
+</section>
+<aside class="assessment-tip">
+<h2>💡 Consejo financiero</h2>
+<p>
+                Antes de realizar una compra, verifica cuánto dinero
+                tienes disponible en la categoría correspondiente.
+                Esto puede ayudarte a evitar gastos innecesarios
+                y mantener un presupuesto organizado.
+            </p>
+</aside>
+<section id="comenzar" class="bucket-welcome" aria-labelledby="welcome-title" tabindex="-1">
+  <img src="images/ahorros.png" alt="Alcancía lila con monedas doradas" width="180" height="180" class="bucket-welcome-image" loading="lazy">
+  <h2 id="welcome-title">¡Comienza a organizar tu dinero!</h2>
+  <p>Crea tus propios buckets, personaliza los porcentajes de tus ingresos y organiza tu dinero según tus metas.</p>
+  <a class="btn bucket-start-button" href="#account-balances" data-new-bucket>+ Crear mi primer bucket</a>
+</section>
+<section id="home-overview" class="assessment-about"><h2>Mi resumen</h2><div id="home-summary" class="analysis-metrics"></div></section></section>
 <section id="cloud-access" aria-labelledby="cloud-title">
 <h2 id="cloud-title" tabindex="-1">Mi cuenta · Mara Money</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con Supabase…</p>
@@ -577,32 +584,89 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <h2 id="operations-title">Cuentas y movimientos</h2>
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
-<h3 id="balances-title">Saldos por bucket</h3>
-<button id="open-buckets" type="button">Gestionar mis buckets</button>
-<dialog id="bucket-modal" aria-labelledby="bank-accounts-title"><button id="close-buckets" class="secondary" type="button">Cerrar</button>
-<h4 id="bank-accounts-title">Gestionar mis buckets</h4>
-<p id="bank-accounts-help" class="muted">Las cuentas que añadas aquí aparecen en los saldos y quedan disponibles para ingresos, gastos, transferencias, reportes y Finanzas de pareja.</p>
-<form id="bank-account-form" aria-labelledby="bank-accounts-title" aria-describedby="bank-accounts-help">
-  <label>Nombre de la cuenta <input id="bank-account-name" maxlength="60" required></label>
-  <button type="submit" id="bank-account-add">Añadir cuenta</button>
+<h3 id="balances-title">Gestionar mis buckets</h3>
+<p class="muted" id="bank-accounts-help">Crea las cuentas que necesitas para organizar tus finanzas. Podrás personalizar el reparto de ingresos en Configuración.</p>
+<form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form">
+<label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" maxlength="60" required=""/></label>
+<button id="bank-account-add" type="submit">+ Añadir bucket</button>
 </form>
-<details id="manage-bank" class="spaced">
-<summary>Cambiar nombre o eliminar una cuenta</summary>
-<form id="edit-bank" class="spaced">
-<label>Cuenta registrada <select id="bank-choice" required></select></label>
-<label>Nuevo nombre <input id="bank-new-name" maxlength="60" required></label>
-<button>Guardar nombre</button>
-</form>
-<div class="actions spaced">
-<label id="share-target-label" hidden>Transferir saldo y porcentaje de reparto a <select id="share-target"></select></label>
-<button id="delete-bank" class="secondary" type="button">Eliminar cuenta</button>
-</div>
-</details>
-<p id="bank-account-status" class="muted" role="status"></p>
-<p id="bank-account-sync" class="muted" role="status" hidden></p>
+<dialog id="bucket-modal" class="bucket-modal" aria-labelledby="bucket-modal-title" aria-describedby="bucket-modal-description">
+  <form id="close-buckets-form" method="dialog" novalidate hidden></form>
+  <div class="bucket-modal-header">
+    <div>
+      <span class="bucket-modal-kicker">Mis buckets</span>
+      <h2 id="bucket-modal-title">Gestionar bucket</h2>
+    </div>
+    <button type="submit" form="close-buckets-form" formnovalidate id="close-buckets" class="secondary bucket-modal-close" aria-label="Cerrar ventana">×</button>
+  </div>
+  <div id="bucket-edit-view">
+  <p id="bucket-modal-description" class="muted">Edita el nombre, ajusta el porcentaje de ingresos o elimina el bucket seleccionado.</p>
+  <p class="bucket-modal-account" id="bucket-modal-account"></p>
+  <form id="edit-bank">
+    <label hidden>Cuenta registrada <select id="bank-choice" required></select></label>
+    <label for="bank-new-name">Nombre del bucket</label>
+    <input id="bank-new-name" maxlength="60" required />
+    <div class="bucket-rate-editor">
+      <h3>Distribución de ingresos</h3>
+      <p class="muted" id="bank-rate-current"></p>
+      <label for="bank-rate">Nuevo porcentaje (%)</label>
+      <input id="bank-rate" type="number" min="0" max="100" step="0.01" required />
+      <label id="bank-rate-target-label" hidden>Cuenta para ajustar la diferencia <select id="bank-rate-target"></select></label>
+      <p id="bank-rate-preview" class="bucket-rate-preview" aria-live="polite"></p>
+    </div>
+    <button type="submit" class="bucket-modal-save">Guardar cambios</button>
+  </form>
+  <div class="bucket-modal-delete">
+    <h3>Eliminar bucket</h3>
+    <p class="muted">Si eliminas este bucket, dejará de aparecer en el análisis financiero, las proyecciones y los reportes activos. Si tiene transacciones, podrás descargarlas en Reportes → Reporte para tu contable → Cuentas eliminadas (histórico).</p>
+    <button id="delete-bank" class="bucket-modal-danger" type="button">Eliminar bucket</button>
+  </div>
+  <button id="cancel-bank-modal" type="submit" form="close-buckets-form" formnovalidate class="secondary bucket-modal-cancel">Cancelar</button>
+  </div>
+  <div id="bucket-confirm-view" hidden>
+    <div class="bucket-confirm-icon" aria-hidden="true">!</div>
+    <p class="bucket-confirm-intro">Estás a punto de eliminar el bucket <strong id="bucket-confirm-name"></strong>.</p>
+    <p>Al confirmar esta acción:</p>
+    <ul class="bucket-confirm-list">
+      <li>Dejará de aparecer entre tus buckets activos.</li>
+      <li>No se incluirá en el análisis financiero ni en las proyecciones.</li>
+      <li>Si tiene transacciones, podrás descargar su reporte histórico para tu contable.</li>
+      <li>Sus movimientos anteriores permanecerán en el historial.</li>
+      <li>Las transferencias realizadas seguirán reflejándose en el saldo de las demás cuentas activas.</li>
+    </ul>
+    <div class="bucket-delete-summary">
+      <span>Saldo registrado</span><strong id="bucket-delete-balance">$0.00</strong>
+      <span>Porcentaje actual</span><strong id="bucket-delete-rate">0%</strong>
+    </div>
+    <section class="bucket-delete-options" aria-labelledby="delete-rate-title" id="delete-rate-section" hidden>
+      <h3 id="delete-rate-title">Redistribución del porcentaje</h3>
+      <label hidden id="share-target-label">Pasar su porcentaje de reparto a <select id="share-target"></select></label>
+      <p id="bucket-confirm-target" class="bucket-confirm-target" hidden></p>
+    </section>
+    <section class="bucket-delete-options" aria-labelledby="delete-balance-title">
+      <h3 id="delete-balance-title">Destino del dinero disponible</h3>
+      <fieldset id="delete-balance-options" hidden>
+        <legend>¿Qué deseas hacer con el saldo?</legend>
+        <label class="bucket-delete-radio"><input type="radio" name="delete-balance-action" id="delete-balance-transfer" value="transfer" checked> Transferir el saldo a otro bucket.</label>
+        <label class="bucket-delete-radio"><input type="radio" name="delete-balance-action" id="delete-balance-keep" value="keep"> Eliminar sin transferir el saldo.</label>
+        <label id="delete-balance-target-label" for="delete-balance-target">Cuenta que recibirá el dinero</label>
+        <select id="delete-balance-target" aria-labelledby="delete-balance-target-label"></select>
+      </fieldset>
+      <p id="delete-balance-note" class="bucket-balance-note" aria-live="polite"></p>
+      <p id="delete-pending-note" class="bucket-balance-note warning" hidden></p>
+      <p class="muted">El traslado se registra en la aplicación; no realiza una transferencia bancaria real.</p>
+    </section>
+    <div class="bucket-confirm-actions">
+      <button id="confirm-delete-bank" type="button">Confirmar eliminación</button>
+      <button id="cancel-delete-bank" type="button" class="secondary">Cancelar</button>
+    </div>
+  </div>
+  <p id="bank-modal-status" class="error" role="alert"></p>
 </dialog>
-<p class="muted">El saldo registrado suma los ingresos, resta los gastos y refleja las transferencias completadas. El saldo previsto incluye también las pendientes.</p>
-<div id="balances"></div>
+<p class="muted" id="bank-account-status" role="status"></p>
+
+<p id="bank-account-sync" class="muted" role="status" hidden></p><h4 class="my-buckets-heading">Mis buckets</h4><div id="bucket-distribution"></div><p class="muted">El saldo registrado suma los ingresos, resta los gastos y refleja las transferencias completadas. El saldo previsto incluye también las pendientes.</p>
+<details id="bucket-balance-details" class="spaced"><summary>Ver tabla de saldos</summary><div id="balances"></div></details>
 <button type="button" class="secondary spaced" id="reset-balances" disabled>Restablecer balances a $0</button>
 <details class="spaced">
 <summary>Saldos iniciales</summary>
@@ -656,43 +720,8 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </div>
 </section>
 <section class="workspace-group" aria-labelledby="special-accounts-title">
-<h2 id="special-accounts-title">Tarjetas y pareja</h2>
+<h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="credit-cards" aria-labelledby="cards-title">
-<h3 id="cards-title">Tarjetas de crédito</h3>
-<p class="muted">Registra el saldo que ya debes y añade solo los movimientos que aún no estén incluidos en ese saldo. Los pagos se registran por separado de los gastos bancarios.</p>
-<p id="card-summary" aria-live="polite"></p>
-<div id="card-balances"></div>
-<details id="card-editor" class="spaced">
-<summary>Añadir o editar una tarjeta</summary>
-<form id="card-form" autocomplete="off">
-<label>Tarjeta <select name="card" aria-label="Tarjeta para editar"></select></label>
-<label>Nombre <input name="label" maxlength="60" required></label>
-<label>Banco <input name="bank" maxlength="60"></label>
-<label>Últimos cuatro dígitos <input name="lastFour" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"></label>
-<label>Saldo inicial ($) <input name="opening" inputmode="decimal" value="0" required></label>
-<label>Límite de crédito ($) <input name="limit" inputmode="decimal" required></label>
-<label>Tasa anual (APR %) <input name="apr" inputmode="decimal"></label>
-<label>Pago mínimo ($) <input name="minimum" inputmode="decimal"></label>
-<label>Próximo vencimiento <input name="due" type="date"></label>
-<button type="submit">Guardar tarjeta</button>
-<button type="button" id="remove-card" class="secondary" hidden>Eliminar tarjeta</button>
-</form>
-</details>
-<div id="card-activity" hidden>
-<h4>Registrar movimiento</h4>
-<form id="card-movement-form" autocomplete="off">
-<label>Tarjeta <select name="card" required></select></label>
-<label>Fecha <input name="day" type="date" required></label>
-<label>Tipo <select name="kind"></select></label>
-<label>Importe ($) <input name="amount" inputmode="decimal" required></label>
-<label>Concepto (opcional) <input name="note" maxlength="120"></label>
-<button type="submit">Registrar movimiento</button>
-</form>
-<h4>Historial de la tarjeta seleccionada</h4>
-<div id="card-history"></div>
-</div>
-</section>
 <section id="couple-finances" aria-labelledby="couple-title">
 <h3 id="couple-title">Finanzas de pareja</h3>
 <p class="muted">Registro de sus aportaciones y pagos. Al apartar dinero, registra el movimiento después de hacerlo en tu banco.</p>
@@ -734,6 +763,42 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </section>
 </div>
 </section>
+<section class="workspace-group" aria-labelledby="credit-title"><h2 id="credit-title">Gestión de crédito</h2><div class="workspace-grid"><section id="credit-cards" aria-labelledby="cards-title">
+<h3 id="cards-title">Tarjetas de crédito</h3>
+<p class="muted">Registra el saldo que ya debes y añade solo los movimientos que aún no estén incluidos en ese saldo. Los pagos se registran por separado de los gastos bancarios.</p>
+<p id="card-summary" aria-live="polite"></p>
+<div id="card-balances"></div>
+<details id="card-editor" class="spaced">
+<summary>Añadir o editar una tarjeta</summary>
+<form id="card-form" autocomplete="off">
+<label>Tarjeta <select name="card" aria-label="Tarjeta para editar"></select></label>
+<label>Nombre <input name="label" maxlength="60" required></label>
+<label>Banco <input name="bank" maxlength="60"></label>
+<label>Últimos cuatro dígitos <input name="lastFour" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"></label>
+<label>Saldo inicial ($) <input name="opening" inputmode="decimal" value="0" required></label>
+<label>Límite de crédito ($) <input name="limit" inputmode="decimal" required></label>
+<label>Tasa anual (APR %) <input name="apr" inputmode="decimal"></label>
+<label>Pago mínimo ($) <input name="minimum" inputmode="decimal"></label>
+<label>Próximo vencimiento <input name="due" type="date"></label>
+<button type="submit">Guardar tarjeta</button>
+<button type="button" id="remove-card" class="secondary" hidden>Eliminar tarjeta</button>
+</form>
+</details>
+<div id="card-activity" hidden>
+<h4>Registrar movimiento</h4>
+<form id="card-movement-form" autocomplete="off">
+<label>Tarjeta <select name="card" required></select></label>
+<label>Fecha <input name="day" type="date" required></label>
+<label>Tipo <select name="kind"></select></label>
+<label>Importe ($) <input name="amount" inputmode="decimal" required></label>
+<label>Concepto (opcional) <input name="note" maxlength="120"></label>
+<button type="submit">Registrar movimiento</button>
+</form>
+<h4>Historial de la tarjeta seleccionada</h4>
+<div id="card-history"></div>
+</div>
+</section>
+</div></section>
 <section class="workspace-group" aria-labelledby="tracking-title">
 <h2 id="tracking-title">Historial, análisis y reportes</h2>
 <div class="workspace-grid">
@@ -758,8 +823,12 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <h3 id="report-title">Reporte para tu contable</h3>
 <p class="muted">Descarga un CSV para abrir en Excel. Las transferencias completadas aparecen una vez, con su origen y destino.</p>
 <form id="report-form">
-<label>Desde <input id="report-start" type="date" required></label>
-<label>Hasta <input id="report-end" type="date" required></label>
+<label>Tipo de reporte <select id="report-scope">
+<option value="active">Cuentas activas</option>
+<option value="historical">Cuentas eliminadas (histórico)</option>
+</select></label>
+<label>Desde <input id="report-start" required="" type="date"/></label>
+<label>Hasta <input id="report-end" required="" type="date"/></label>
 <label>Cuenta <select id="report-account"></select></label>
 <label>Movimientos
 <select id="report-type">
@@ -771,6 +840,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </label>
 <button id="download-report" type="submit">Descargar CSV</button>
 </form>
+<p id="report-scope-note" class="muted spaced" aria-live="polite"></p>
 <p class="muted spaced">El reporte usa el día en que marcaste la transferencia como completada. Las transferencias antiguas sin esa fecha usan la del ingreso asociado y aparecen identificadas.</p>
 </section>
 </div>
@@ -778,9 +848,9 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <section class="workspace-group" aria-labelledby="preferences-title">
 <h2 id="preferences-title">Configuración y respaldo</h2>
 <div class="workspace-grid">
-<details id="settings">
+<details id="settings" open>
 <summary><h3>Configurar categorías y reparto</h3></summary>
-<p class="muted">Escribe una categoría para cada cuenta bancaria. Puedes cambiarla en cualquier momento. Cada columna de porcentajes debe sumar 100 %. En la columna desde el 28 de noviembre, puedes dejar en blanco las cuentas que recibirán 0 %. Si dejas toda esa columna en blanco, se seguirá usando el reparto anterior.</p>
+<p class="muted">Configura el porcentaje de distribución y la categoría de cada cuenta bancaria. Puedes modificar estos valores en cualquier momento. La suma de los porcentajes debe ser igual al 100 %.</p>
 <div id="configuration"></div>
 <h4>Letra del título y los encabezados</h4>
 <p class="muted">DynaPuff se carga automáticamente. Si eliges otra letra, se guarda solo en este navegador.</p>
@@ -812,9 +882,59 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </details>
 </div>
 </section>
+<section aria-labelledby="feedback-title" class="feedback-section" id="feedback-section">
+<h2 id="feedback-title">Tu opinión cuenta</h2>
+<p>
+        Ayúdanos a mejorar Money Smart Buckets.
+        Comparte tus sugerencias sobre la aplicación.
+     Las sugerencias se guardan únicamente en este navegador.</p>
+<form class="row g-3" id="feedback-form">
+<div class="col-12 col-md-6">
+<label class="form-label" for="feedback-name">
+                Nombre
+            </label>
+<input class="form-control" id="feedback-name" placeholder="Escribe tu nombre" required="" type="text"/>
+</div>
+<div class="col-12 col-md-6">
+<label class="form-label" for="feedback-email">
+                Correo electrónico
+            </label>
+<input class="form-control" id="feedback-email" placeholder="correo@ejemplo.com" required="" type="email"/>
+</div>
+<div class="col-12">
+<label class="form-label" for="feedback-category">
+                Tipo de comentario
+            </label>
+<select class="form-select" id="feedback-category" required="">
+<option value="">Selecciona una opción</option>
+<option value="Sugerencia">Sugerencia</option>
+<option value="Diseño">Diseño de la página</option>
+<option value="Funcionalidad">Funcionalidad</option>
+<option value="Problema">Reportar un problema</option>
+<option value="Otro">Otro</option>
+</select>
+</div>
+<div class="col-12">
+<label class="form-label" for="feedback-message">
+                Comentario
+            </label>
+<textarea class="form-control" id="feedback-message" maxlength="500" placeholder="Cuéntanos cómo podemos mejorar..." required="" rows="5"></textarea>
+</div>
+<div class="col-12">
+<button class="btn feedback-button" type="submit">
+                Guardar sugerencia
+            </button>
+</div>
+<p aria-live="polite" id="feedback-status" role="status"></p>
+</form>
+</section>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
-<footer class="assessment-footer">Money Smart Buckets · Tu dinero, tus decisiones.</footer>
+<footer class="assessment-footer">
+<p>Money Smart Buckets | Proyecto académico</p>
+<p>Desarrollado por Marieangieliz Gonzalez de Jesus</p>
+<p>2026</p>
+</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 'use strict';
@@ -835,7 +955,7 @@ const initial = () => ({version:1, accounts:[], provisional:false, nextRates:nul
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
-const validRates = (rates,count) => vector(rates,count,x => boundedInt(x,0,10000)) && sum(rates) === (count ? 10000 : 0);
+const validRates = (rates,count,activeCount=count) => vector(rates,count,x => boundedInt(x,0,10000)) && sum(rates) === (activeCount ? 10000 : 0);
 const validDay = value => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
@@ -1031,12 +1151,13 @@ function extendAccounts(data,added) {
 
 function validate(data) {
   const accounts = validateAccounts(data && Object.hasOwn(data,'accounts') ? data.accounts : baseAccounts, data?.removedAccounts ?? []);
-  if (!data || data.version !== 1 || typeof data.provisional !== 'boolean' || !validRates(data.rates,accounts.length)
+  const activeCount=accounts.length-(data?.removedAccounts?.length ?? 0);
+  if (!data || data.version !== 1 || typeof data.provisional !== 'boolean' || !validRates(data.rates,accounts.length,activeCount)
       || !vector(data.purposes,accounts.length,x => typeof x === 'string' && x.length <= 120)
       || !vector(data.buckets,legacyBucketCount,x => boundedInt(x,-1,accounts.length-1))
       || !Array.isArray(data.entries) || data.entries.length > maxEntries) throw Error('El formato del respaldo no es válido.');
   const nextRates = Object.hasOwn(data,'nextRates') ? data.nextRates : null;
-  if (nextRates !== null && !validRates(nextRates,accounts.length)) {
+  if (nextRates !== null && !validRates(nextRates,accounts.length,activeCount)) {
     throw Error('El reparto desde el 28 de noviembre debe sumar 100 %.');
   }
   const entries = data.entries.map(entry => {
@@ -1062,7 +1183,7 @@ function validate(data) {
     return result;
   });
   const removedAccounts = data.removedAccounts ?? [];
-  if (!Array.isArray(removedAccounts) || (accounts.length > 0 && removedAccounts.length >= accounts.length)
+  if (!Array.isArray(removedAccounts) || removedAccounts.length > accounts.length
       || new Set(removedAccounts).size !== removedAccounts.length
       || !removedAccounts.every(i => boundedInt(i,0,accounts.length-1) && !data.rates[i] && !nextRates?.[i])) {
     throw Error('Revisa las cuentas eliminadas y sus porcentajes de reparto.');
@@ -1158,6 +1279,7 @@ function cloudMessage(message,error=false) {
   }
 }
 function cloudLock() {
+  el('feedback-form').reset();el('feedback-status').textContent='';
   document.querySelector('.skip-link').href = '#cloud-title';
   for(const id of ['bucket-modal','reset-modal']) el(id).close();
   ready = false;
@@ -1296,12 +1418,15 @@ function save(next,recover=false) {
 }
 function addBucket(data,name) {
   const next=extendAccounts(data,[name]);
-  if (!data.accounts.length) next.rates[0]=10000;
+  if (!data.accounts.some((_,i)=>!data.removedAccounts?.includes(i))) { next.rates[next.rates.length-1]=10000; if(next.nextRates)next.nextRates[next.nextRates.length-1]=10000; }
   return validate(next);
 }
-function removeBucket(data,index,target,day) {
+function removeBucket(data,index,target,day,options={}) {
   const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
-  if (!active(index) || !active(target) || index===target) throw Error('Escoge otra cuenta activa para recibir el saldo y porcentaje.');
+  const remaining=data.accounts.map((_,i)=>i).filter(i=>active(i) && i!==index);
+  const transfer=options.transfer!==false, balanceTarget=options.balanceTarget ?? target;
+  if (!active(index) || (remaining.length && (!active(target) || index===target))) throw Error('Escoge otra cuenta activa para recibir el porcentaje.');
+  if(transfer && (!active(balanceTarget) || index===balanceTarget))throw Error('Escoge otra cuenta activa para recibir el saldo o conserva el saldo en el histórico.');
   if (data.coupleSavings?.account===index || (coupleLedger(data.coupleFinances).locations.get(index)?.balance ?? 0)>0)
     throw Error('Mueve primero el fondo de pareja de esta cuenta y cambia su apartado.');
   if (data.entries.some(e => !e.archived && e.source===index && e.parts.some((p,i) => i!==index && p && !e.done[i] && !e.cancelled?.includes(i))))
@@ -1312,7 +1437,7 @@ function removeBucket(data,index,target,day) {
   });
   const balance=balancesFor(entries,data.expenses,data.opening,data.manualTransfers).posted[index];
   const manualTransfers=[...data.manualTransfers];
-  if (balance) manualTransfers.push({day,source:balance>0?index:target,destination:balance>0?target:index,amount:Math.abs(balance),note:'Saldo al eliminar '+data.accounts[index]});
+  if (balance && transfer) manualTransfers.push({day,source:balance>0?index:balanceTarget,destination:balance>0?balanceTarget:index,amount:Math.abs(balance),note:'Saldo al eliminar '+data.accounts[index]});
   const redistribute=rates => rates && rates.map((r,i) => i===index?0:i===target?r+rates[index]:r);
   return validate({...data,entries,manualTransfers,removedAccounts:[...(data.removedAccounts ?? []),index],rates:redistribute(data.rates),nextRates:redistribute(data.nextRates)});
 }
@@ -1331,9 +1456,7 @@ function renderPreview() {
   const day = el('day').value;
   const rates = incomeRates(day);
   const hasNextPlan = day >= nextPlanStart && state.nextRates !== null;
-  el('plan').textContent = hasNextPlan ? 'Reparto del 28 de noviembre de 2026 en adelante.'
-    : day >= nextPlanStart ? 'Se usa el reparto anterior hasta que guardes los porcentajes para el 28 de noviembre en adelante.'
-    : 'Reparto hasta el 27 de noviembre de 2026.';
+  el('plan').textContent = state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
   const amount = units(el('amount').value);
   if (!boundedInt(amount,1,maxIncome)) {
     el('preview').textContent = '';
@@ -1563,18 +1686,48 @@ function reportRows(data,start,end,account,type) {
   }
   return rows.sort((a,b) => a.day.localeCompare(b.day));
 }
-function reportCsv(rows) {
+function reportCsv(rows,historical=false) {
   const csvCell = value => {
     const text = String(value);
     const escaped = /^\s*[=+@-]|^[\t\r\n]/.test(text) ? "'"+text : text;
     return '"'+escaped.replace(/"/g,'""')+'"';
   };
-  const name = index => index === null ? '' : state.accounts[index]+(activeAccount(index)?'':' (eliminada #'+(index+1)+')');
-  const category = index => index === null ? '' : state.purposes[index];
+  const name = index => index === null ? '' : historical ? state.accounts[index] + (activeAccount(index) ? ' (activa)' : ' (eliminada)') : activeAccount(index) ? state.accounts[index] : 'Cuenta fuera del análisis';
+  const category = index => index === null || (!historical && !activeAccount(index)) ? '' : state.purposes[index];
   const header = ['Fecha','Tipo','Cuenta origen','Categoría origen','Cuenta destino','Categoría destino','Concepto','Importe USD','Referencia de fecha'];
+  if (historical) header.push('ID cuenta origen','ID cuenta destino','Estado del registro');
   const lines = rows.map(item => [item.day,item.kind,name(item.source),category(item.source),
-    name(item.destination),category(item.destination),item.note,(item.amount/100).toFixed(2),item.dateBasis]);
+    name(item.destination),category(item.destination),item.note,(item.amount/100).toFixed(2),item.dateBasis,
+    ...(historical ? [item.source === null ? '' : item.source+1,item.destination === null ? '' : item.destination+1,item.archived ? 'Archivado (saldo restablecido)' : 'Registrado'] : [])]);
   return '\uFEFF'+[header,...lines].map(cells => cells.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+// Las cuentas eliminadas mantienen su índice original para distinguir nombres reutilizados.
+function historicalAccountIndices() {
+  const used = new Set();
+  for (const item of reportRows(state,'0000-01-01','9999-12-31',-1,'')) {
+    if (item.source !== null) used.add(item.source);
+    if (item.destination !== null) used.add(item.destination);
+  }
+  return (state.removedAccounts ?? []).filter(i => used.has(i));
+}
+function renderReportOptions(resetDates=false) {
+  const select = el('report-account');
+  if (!select) return;
+  const historical = el('report-scope')?.value === 'historical';
+  const indices = historical ? historicalAccountIndices() : activeIndices();
+  const previous = resetDates ? '' : select.value;
+  select.innerHTML = '<option value="">'+(historical ? 'Todas las cuentas eliminadas' : 'Todas las cuentas activas')+'</option>'+
+    (historical ? indices.map(i => '<option value="'+i+'">'+safe(state.accounts[i])+' (eliminada · #'+(i+1)+')</option>').join('') : options(indices));
+  select.value = indices.some(i => String(i) === previous) ? previous : '';
+  select.disabled = !indices.length;
+  el('download-report').disabled = !ready || !indices.length;
+  const note = el('report-scope-note');
+  if (note) note.textContent = historical ? (indices.length ? 'Histórico: '+indices.length+' cuenta(s) eliminada(s) con movimientos. El CSV incluye identificadores para distinguir nombres reutilizados y el estado del registro.' : 'No hay cuentas eliminadas con transacciones registradas.') : (indices.length ? 'Reporte de cuentas activas. Las contrapartes eliminadas se identifican como Cuenta fuera del análisis.' : 'No tienes cuentas activas. Puedes consultar el histórico si hay cuentas eliminadas con movimientos.');
+  if (resetDates) {
+    const rows = historical ? reportRows(state,'0000-01-01','9999-12-31',-1,'').filter(r => indices.includes(r.source) || indices.includes(r.destination)) : [];
+    el('report-start').value = rows.length ? rows[0].day : localDay().slice(0,4)+'-01-01';
+    el('report-end').value = rows.length && rows[rows.length-1].day > localDay() ? rows[rows.length-1].day : localDay();
+  }
 }
 function coupleLocationName(account,label) {
   if (account === null) return 'Sin apartado asignado';
@@ -1738,7 +1891,7 @@ el('couple-history').addEventListener('click',event => {
 
 function renderAccountOptions() {
   const accountOptions = options();
-  for (const id of ['source','expense-account','manual-source','manual-destination','report-account']) {
+  for (const id of ['source','expense-account','manual-source','manual-destination']) {
     const select = el(id);
     const selected = ready ? select.value : '';
     const placeholder = id === 'report-account' ? '<option value="">Todas las cuentas</option>'
@@ -1746,6 +1899,23 @@ function renderAccountOptions() {
     select.innerHTML = placeholder+(id === 'report-account' ? options(state.accounts.map((_,i) => i)) : accountOptions);
     select.value = [...select.options].some(option => option.value === selected) ? selected : '';
   }
+}
+
+const bucketColors = ['#dca4ca','#b39ad9','#b5cc91','#edc18c','#a4bfdc'];
+function bucketCardsMarkup(posted, expected) {
+  const indices = activeIndices();
+  if (!indices.length) return '';
+  return '<div class="bucket-card-grid">'+indices.map((i,n) => {
+    const rate = incomeRates(localDay())[i];
+    const color = bucketColors[n % bucketColors.length];
+    const width = Math.min(100, Math.max(0, rate/100));
+    return '<article class="bucket-card" data-color="'+(n%bucketColors.length)+'">'+
+      '<div class="bucket-card-header"><h5>'+safe(state.accounts[i])+'</h5><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'">Gestionar</button></div>'+
+      '<span class="bucket-card-label">Saldo registrado</span><strong class="bucket-card-amount">'+money(posted[i])+'</strong>'+
+      '<div class="bucket-expected"><span>Saldo previsto</span><strong>'+money(expected[i])+'</strong></div>'+
+      '<div class="bucket-caption"><span>Distribución de ingresos</span><strong>'+pct(rate)+'</strong></div>'+
+      '<div class="bucket-track" aria-hidden="true"><div class="bucket-fill" style="width:'+width+'%;background:'+color+'"></div></div></article>';
+  }).join('')+'</div><div class="bucket-total"><strong>Total distribuido</strong><span class="bucket-valid">'+pct(sum(indices.map(i=>incomeRates(localDay())[i])))+' ✓</span></div><a class="bucket-edit-link" href="#settings">Editar porcentajes de reparto</a>';
 }
 
 function render(openEntryIndex) {
@@ -1762,8 +1932,11 @@ function render(openEntryIndex) {
   const balanceTable = indices => table(['Bucket','Saldo registrado','Saldo previsto'],indices.map(i =>
     row([bucketLabel(i),balanceChip(posted[i],'posted'),balanceChip(expected[i],'forecast')])).concat(
     row(['<strong>Total</strong>',cash(sum(indices.map(i => posted[i]))),cash(sum(indices.map(i => expected[i])))])));
-  el('balances').innerHTML = (activeIndices().length ? balanceTable(activeIndices()) : '<p class="note">Todavía no tienes ningún bucket registrado. Pulsa Gestionar mis buckets para crear el primero.</p>')+(state.removedAccounts?.length
+  el('bucket-distribution').innerHTML = activeIndices().length ? bucketCardsMarkup(posted,expected) : '<div class="bucket-empty"><p><strong>Todavía no tienes ningún bucket registrado.</strong></p><p>Crea uno utilizando el formulario de arriba.</p></div>';
+  el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
+  el('bucket-distribution').insertAdjacentHTML('beforeend','<div class="bucket-summary"><span>Balance total registrado</span><strong>'+money(sum(activeIndices().map(i=>posted[i])))+'</strong><span>Balance total previsto</span><strong>'+money(sum(activeIndices().map(i=>expected[i])))+'</strong></div>');
+  renderReportOptions();
   renderBankChoice();
   renderPreview();
   renderTransfers();
@@ -1776,17 +1949,15 @@ function render(openEntryIndex) {
   renderCouple(false);
 }
 function renderSettings() {
-  const accountRows = activeIndices().map(index => { const name = state.accounts[index]; return row([safe(name),
-    '<input class="rate" type="text" inputmode="decimal" required size="6" aria-label="Porcentaje hasta el 27 de noviembre para '+safe(name)+'" value="'+(state.rates[index]/100)+'">',
-    '<input class="next-rate" type="text" inputmode="decimal" size="6" aria-label="Porcentaje desde el 28 de noviembre para '+safe(name)+'" value="'+(state.nextRates ? state.nextRates[index]/100 : '')+'">',
-    '<input class="purpose" type="text" maxlength="120" aria-label="Categoría de '+safe(name)+'" placeholder="Sin categoría" value="'+safe(state.purposes[index])+'">']); });
-  el('configuration').innerHTML = '<form id="preferences" style="display:block">'+table(['Cuenta bancaria','Hasta el 27 nov 2026 (%)','Desde el 28 nov 2026 (%)','Categoría del bucket'],accountRows)
-    +'<p id="rate-total" class="spaced" aria-live="polite"></p>'
-    +'<p id="next-rate-total" aria-live="polite"></p>'
-    +'<p class="note">Plan temporal para Premium Travel Club · meta de $1,529 antes del 27 de noviembre de 2026. Usa los porcentajes hasta completar la meta y ajusta el último importe a lo que falte.</p>'
-    +'<div class="actions spaced"><button id="load-travel-plan" type="button" class="secondary">Cargar plan temporal de viajes</button><button id="save-settings">Guardar configuración</button></div></form>';
-  el('save-settings').disabled = !ready;
-  updateTotal();
+  if(!activeIndices().length){
+    el('configuration').innerHTML='<div class="bucket-empty-settings"><p>Todavía no tienes buckets registrados. Crea tu primera cuenta para configurar el reparto.</p><a class="bucket-edit-link" href="#account-balances" data-new-bucket>Crear mi primer bucket</a></div>';return;
+  }
+  const rates=incomeRates(localDay());
+  const rows=activeIndices().map(index=>row([safe(state.accounts[index]),
+    '<input class="rate" type="text" inputmode="decimal" required size="6" aria-label="Porcentaje de '+safe(state.accounts[index])+'" value="'+rates[index]/100+'">',
+    '<input class="purpose" type="text" maxlength="120" aria-label="Categoría de '+safe(state.accounts[index])+'" value="'+safe(state.purposes[index])+'" placeholder="Sin categoría">']));
+  el('configuration').innerHTML='<form id="preferences" style="display:block">'+table(['Cuenta bancaria','Porcentaje de distribución (%)','Categoría del bucket'],rows)+'<p id="rate-total" class="spaced" aria-live="polite"></p><button id="save-settings">Guardar configuración</button></form>';
+  el('save-settings').disabled=!ready;updateTotal();
 }
 const fields = selector => Array.from(el('configuration').querySelectorAll(selector));
 function accountValues(selector,read,inactive) {
@@ -1800,14 +1971,9 @@ function readNextRates() {
   return values.some(Boolean) ? accountValues('.next-rate',input => units(input.value.trim() || '0'),() => 0) : null;
 }
 function updateTotal() {
-  const rates = readRates();
-  el('rate-total').textContent = rates.every(Number.isFinite) ? 'Total hasta el 27 nov · '+pct(sum(rates)) : 'Escribe porcentajes con hasta dos decimales.';
-  el('rate-total').classList.toggle('error',!validRates(rates,state.accounts.length));
-  const next = readNextRates();
-  const total = el('next-rate-total');
-  total.textContent = next === null ? 'Reparto desde el 28 nov pendiente de configurar.'
-    : next.every(Number.isFinite) ? 'Total desde el 28 nov · '+pct(sum(next)) : 'Escribe porcentajes con hasta dos decimales.';
-  total.classList.toggle('error',next !== null && !validRates(next,state.accounts.length));
+  const total=el('rate-total');if(!total)return;
+  const rates=readRates();total.textContent=rates.every(Number.isFinite)?'Total distribuido: '+pct(sum(rates)):'Escribe porcentajes con hasta dos decimales.';
+  total.classList.toggle('error',!validRates(rates,state.accounts.length,activeIndices().length));
 }
 
 function localDay() {
@@ -1959,14 +2125,50 @@ function updateBankFields() {
   const index = Number(value);
   const chosen = value !== '' && ready && activeAccount(index);
   el('bank-new-name').value = chosen ? state.accounts[index] : '';
+  el('bucket-modal-account').textContent=chosen?state.accounts[index]:'';
+  el('bank-modal-status').textContent='';
+  el('bank-rate').value=chosen?incomeRates(localDay())[index]/100:'';
+  el('bank-rate').readOnly=activeIndices().length<2;
+  el('bank-rate-current').textContent=chosen?'Porcentaje actual: '+pct(incomeRates(localDay())[index]):'';
+  el('bank-rate-target').innerHTML='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>i!==index));
+  el('delete-balance-target').innerHTML='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>i!==index));
   const needsTarget = chosen;
   el('share-target-label').hidden = !needsTarget;
   el('share-target').innerHTML = '<option value="">Escoge una cuenta</option>'+options(activeIndices().filter(i => i !== index));
   el('delete-bank').disabled = !chosen;
+  updateRatePreview();
 }
+function rateAdjustment() {
+  const value = el('bank-choice').value;
+  const index = Number(value);
+  if (value === '' || !activeIndices().includes(index)) return {error:'Selecciona un bucket activo.'};
+  const input = el('bank-rate');
+  const rate = units(input.value);
+  if (!boundedInt(rate,0,10000)) return {error:'Escribe un porcentaje de 0 a 100 con hasta dos decimales.'};
+  const delta = rate-incomeRates(localDay())[index];
+  if (!delta) return {index,delta,rates:[...incomeRates(localDay())]};
+  const targetValue = el('bank-rate-target').value;
+  const target = Number(targetValue);
+  if (targetValue === '' || target === index || !activeIndices().includes(target)) return {index,delta,error:'Selecciona el bucket que recibirá o cederá la diferencia.'};
+  if (!boundedInt(incomeRates(localDay())[target]-delta,0,10000)) return {index,delta,error:'El bucket seleccionado no tiene suficiente porcentaje para realizar ese ajuste.'};
+  const rates = incomeRates(localDay()).map((r,i)=>i===index?rate:i===target?r-delta:r);
+  return {index,delta,target,rates};
+}
+function updateRatePreview() {
+  const result = rateAdjustment();
+  const label = el('bank-rate-target-label');
+  label.hidden = !result.delta;
+  const preview = el('bank-rate-preview');
+  preview.classList.toggle('error',!!result.error);
+  preview.textContent = result.error || (result.delta ? state.accounts[result.target]+' '+(result.delta<0?'recibirá ':'cederá ')+pct(Math.abs(result.delta))+' (nuevo reparto: '+pct(result.rates[result.target])+'). Total: 100 %.' : 'Total distribuido: 100 %. Los cambios aplican a ingresos futuros.');
+}
+el('bank-rate')?.addEventListener('input',updateRatePreview);
+el('bank-rate-target')?.addEventListener('change',updateRatePreview);
+
 function finishBankEdit(next,message) {
   bankAccountSync = el('bank-account-sync');
-  if (!save(next)) return;
+  if (!save(next)) { el('bank-modal-status').textContent=el('status').textContent;return; }
+  el('bucket-modal').close();
   el('bank-choice').value = '';
   renderSettings();
   renderOpening();
@@ -1986,16 +2188,45 @@ el('edit-bank').addEventListener('submit',event => {
   const accounts = state.accounts.map((old,i) => i === index ? name : old);
   const coupleFinances = state.coupleFinances.map(entry => entry.kind === 'contribution' && entry.account === state.accounts[index]
     ? {...entry,account:name} : entry);
-  finishBankEdit({...state,accounts,coupleFinances},'Nombre guardado: '+name+'.');
+  const adjustment=rateAdjustment();
+  if(adjustment.error){el('bank-modal-status').textContent=adjustment.error;return;}
+  const plan=localDay()>=nextPlanStart && state.nextRates!==null?'nextRates':'rates';
+  finishBankEdit({...state,accounts,coupleFinances,[plan]:adjustment.rates,provisional:false},'Cambios guardados: '+name+'.');
 });
-el('delete-bank').addEventListener('click',() => {
-  if (!el('bank-choice').value) return;
-  const index=Number(el('bank-choice').value), target=el('share-target').value;
-  try {
-    const next=removeBucket(state,index,target === '' ? -1 : Number(target),localDay());
-    if (!confirm('¿Eliminar «'+state.accounts[index]+'»? Su saldo registrado y porcentaje pasarán a '+state.accounts[Number(target)]+'. Se cancelarán sus transferencias pendientes y se conservará su historial.')) return;
-    finishBankEdit(next,'Cuenta eliminada. Saldo y porcentaje transferidos; historial conservado.');
-  } catch(error) { el('bank-account-status').textContent=error.message; }
+function showBucketEdit() {
+  el('bucket-edit-view').hidden=false;el('bucket-confirm-view').hidden=true;
+  el('bucket-modal-title').textContent='Gestionar bucket';el('bank-modal-status').textContent='';
+}
+function updateDeletePreview(){
+  const index=Number(el('bank-choice').value),target=el('delete-balance-target').value;
+  const transfer=el('delete-balance-transfer').checked;
+  el('delete-balance-target-label').hidden=!transfer;el('delete-balance-target').hidden=!transfer;
+  el('delete-balance-note').textContent=transfer?'Se registrará el traslado del saldo al bucket seleccionado.':'El saldo quedará identificado en el histórico de la cuenta eliminada y no se sumará a tus buckets activos.';
+}
+el('delete-bank').addEventListener('click',()=>{
+  if(!el('bank-choice').value)return;
+  const index=Number(el('bank-choice').value),targets=activeIndices().filter(i=>i!==index);
+  el('bucket-confirm-name').textContent=state.accounts[index];
+  el('bucket-delete-balance').textContent=money(balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[index]);
+  el('bucket-delete-rate').textContent=pct(incomeRates(localDay())[index]);
+  el('delete-rate-section').hidden=!targets.length;el('share-target-label').hidden=!targets.length;
+  el('delete-balance-options').hidden=false;
+  el('delete-balance-transfer').disabled=!targets.length;
+  el('delete-balance-transfer').checked=!!targets.length;el('delete-balance-keep').checked=!targets.length;
+  el('share-target').value=targets.length===1?String(targets[0]):'';
+  el('delete-balance-target').value=targets.length===1?String(targets[0]):'';
+  el('bucket-edit-view').hidden=true;el('bucket-confirm-view').hidden=false;
+  el('bucket-modal-title').textContent='¿Eliminar bucket?';el('bank-modal-status').textContent='';
+  updateDeletePreview();el('cancel-delete-bank').focus();
+});
+el('delete-balance-options').addEventListener('change',updateDeletePreview);
+el('cancel-delete-bank').addEventListener('click',()=>{showBucketEdit();el('delete-bank').focus();});
+el('confirm-delete-bank').addEventListener('click',()=>{
+  const index=Number(el('bank-choice').value),target=el('share-target').value;
+  try{
+    const next=removeBucket(state,index,target===''?-1:Number(target),localDay(),{transfer:el('delete-balance-transfer').checked,balanceTarget:el('delete-balance-target').value===''?-1:Number(el('delete-balance-target').value)});
+    finishBankEdit(next,'Bucket eliminado. Su historial permanece disponible en Reportes.');
+  }catch(error){el('bank-modal-status').textContent=error.message;}
 });
 
 el('bank-account-form').addEventListener('submit',event => {
@@ -2037,12 +2268,14 @@ el('report-form').addEventListener('submit',event => {
     return;
   }
   const account = el('report-account').value === '' ? -1 : Number(el('report-account').value);
-  const rows = reportRows(state,start,end,account,el('report-type').value);
+  const historical=el('report-scope').value==='historical';
+  const indices=historical?historicalAccountIndices():activeIndices();
+  const rows = reportRows(state,start,end,account,el('report-type').value).filter(r=>indices.includes(r.source)||indices.includes(r.destination));
   if (!rows.length) {
     say('No hay movimientos que coincidan con ese período y esos filtros.',true);
     return;
   }
-  downloadFile(reportCsv(rows),'text/csv;charset=utf-8','Mara-Money-movimientos-'+start+'-a-'+end+'.csv');
+  downloadFile(reportCsv(rows,historical),'text/csv;charset=utf-8','Mara-Money-movimientos-'+start+'-a-'+end+'.csv');
   say('Reporte descargado con '+rows.length+' movimientos.');
 });
 el('source').required = true;
@@ -2187,7 +2420,15 @@ el('reset-form').addEventListener('submit',event=>{
     say('Reinicio aplicado a tu usuario. Espera la confirmación Guardado en la nube.');
   }
 });
-el('open-buckets').addEventListener('click',()=>{if(ready) el('bucket-modal').showModal();});
+function openBucketEditor(index) {
+  if(!ready || !activeAccount(index))return;
+  renderBankChoice();el('bank-choice').value=String(index);updateBankFields();showBucketEdit();
+  el('bucket-modal').showModal();el('bank-new-name').focus();
+}
+el('bucket-distribution').addEventListener('click',event=>{
+  const manage=event.target.closest('button[data-manage-bucket]');
+  if(manage){const index=Number(manage.dataset.manageBucket);if(boundedInt(index,0,state.accounts.length-1))openBucketEditor(index);}
+});
 el('close-buckets').addEventListener('click',()=>el('bucket-modal').close());
 const recordLabels = {entries:'el ingreso',expenses:'el gasto',manualTransfers:'la transferencia'};
 for (const section of ['transfers','history','expenses','manual-history']) {
@@ -2288,24 +2529,12 @@ el('configuration').addEventListener('click',event => {
   updateTotal();
   say('Plan temporal cargado en la columna hasta el 27 de noviembre. Pulsa Guardar configuración para aplicarlo.');
 });
-el('configuration').addEventListener('submit',event => {
-  event.preventDefault();
-  const rates = readRates();
-  if (!validRates(rates,state.accounts.length)) {
-    say('Cada porcentaje debe estar entre 0 y 100, y el total debe ser exactamente 100 %. ',true);
-    return;
-  }
-  const nextRates = readNextRates();
-  if (nextRates !== null && !validRates(nextRates,state.accounts.length)) {
-    say('El reparto desde el 28 de noviembre debe sumar exactamente 100 %.',true);
-    return;
-  }
-  const purposes = accountValues('.purpose',input => input.value.trim(),index => state.purposes[index]);
-  const provisional = state.provisional && rates.every((rate,index) => rate === state.rates[index]);
-  if (save({...state,rates,nextRates,purposes,provisional})) {
-    render();
-    say('Categorías y reparto guardados.');
-  }
+el('configuration').addEventListener('submit',event=>{
+  event.preventDefault();const rates=readRates();
+  if(!validRates(rates,state.accounts.length,activeIndices().length)){say('Los porcentajes deben sumar exactamente 100 %. ',true);return;}
+  const purposes=accountValues('.purpose',input=>input.value.trim(),index=>state.purposes[index]);
+  const plan=localDay()>=nextPlanStart && state.nextRates!==null?'nextRates':'rates';
+  if(save({...state,[plan]:rates,purposes,provisional:false})){render();say('Categorías y reparto guardados.');}
 });
 function downloadFile(contents,type,filename) {
   const url = URL.createObjectURL(new Blob([contents],{type}));
@@ -2456,12 +2685,16 @@ function showView(event) {
   const id=location.hash.slice(1) || 'inicio';
   const target=el(id);
   const group=target?.closest('.workspace-group');
-  const heading=group?.getAttribute('aria-labelledby');
-  const view=heading==='preferences-title'?'settings':heading==='tracking-title'?'reports':heading?'operations':'home';
+  const heading=group?.getAttribute('aria-labelledby') || (target?.closest('#feedback-section')?'preferences-title':null);
+  const view=heading==='preferences-title'?'settings':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
   el('inicio').hidden=view!=='home';
+  el('feedback-section').hidden=view!=='settings';
+  document.body.classList.toggle('assessment-settings',view==='settings');
+  document.body.classList.toggle('assessment-reports',view==='reports');
+  el('header-tagline').textContent={home:'Organiza tu dinero y alcanza tus metas financieras.',operations:'Administra tus cuentas, ingresos y gastos.',reports:'Analiza tus movimientos y tu progreso financiero.',settings:'Personaliza la distribución de tu dinero.'}[view];
   for(const section of document.querySelectorAll('main > .workspace-group')) {
     const title=section.getAttribute('aria-labelledby');
-    section.hidden=view==='home' || (view==='settings'?title!=='preferences-title':view==='reports'?title!=='tracking-title':!['operations-title','special-accounts-title'].includes(title));
+    section.hidden=view==='home' || (view==='settings'?title!=='preferences-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
   }
   scheduleQuickLinkUpdate();
   const views=['home','operations','reports','settings'];
@@ -2478,6 +2711,23 @@ function showView(event) {
     });
   }
 }
+el('report-scope').addEventListener('change',()=>renderReportOptions(true));
+document.addEventListener('click',event=>{
+  if(!event.target.closest('[data-new-bucket]'))return;
+  if(!ready){event.preventDefault();location.hash='cloud-title';}
+  else setTimeout(()=>el('bank-account-name').focus(),0);
+});
+el('feedback-form').addEventListener('submit',event=>{
+  event.preventDefault();if(!ready || !cloudUser)return;
+  try{
+    const storageKey='money-smart-feedback-'+cloudUser.id;
+    const stored=JSON.parse(localStorage.getItem(storageKey)||'[]');
+    const records=Array.isArray(stored)?stored.slice(-49):[];
+    records.push({name:el('feedback-name').value.trim().slice(0,80),email:el('feedback-email').value.trim().slice(0,254),category:el('feedback-category').value,message:el('feedback-message').value.trim().slice(0,500)});
+    localStorage.setItem(storageKey,JSON.stringify(records));el('feedback-form').reset();
+    el('feedback-status').textContent='Sugerencia guardada únicamente en este navegador para tu usuario.';
+  }catch{el('feedback-status').textContent='No se pudo guardar la sugerencia en este navegador.';}
+});
 window.addEventListener('hashchange',showView);
 showView();
 cloudLock();
