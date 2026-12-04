@@ -28,7 +28,7 @@ Comprobaciones: saldos positivos/negativos, redistribución, reutilización de n
 
 ## Pendiente antes de publicar
 
-GitHub devuelve 403 al crear la rama remota; la rama local y el paquete son la alternativa preparada. No hay PR ni despliegue. Falta comprobar con cuentas de ensayo en un entorno Supabase separado: inicio de sesión real, RLS con dos usuarios y conflictos concurrentes reales. Las comprobaciones de RLS realizadas aquí fueron inspección de políticas, no intentos de escritura entre usuarios. También falta revisar fuentes desde la red, teclado y apariencia en dispositivos físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
+El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Falta comprobar con cuentas de ensayo en un entorno Supabase separado: inicio de sesión real, RLS con dos usuarios y conflictos concurrentes reales. Las comprobaciones de RLS realizadas aquí fueron inspección de políticas, no intentos de escritura entre usuarios. También falta revisar fuentes desde la red, teclado y apariencia en dispositivos físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
 
 ## Referencias recuperadas
 
