@@ -1,0 +1,71 @@
+const fs=require('fs'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER ? {executablePath:process.env.TEST_BROWSER}:{})});
+ const page=await browser.newPage({viewport:{width:390,height:844}}), errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',route=>route.abort()); // Never contact production, fonts, or Supabase.
+ await page.setContent(fs.readFileSync('index.html','utf8'),{waitUntil:'load'});
+ assert.deepEqual(errors,[],'startup errors');
+ const result=await page.evaluate(()=>{
+   const check=(v,m)=>{if(!v)throw Error(m);};
+   let n=validate(initial());check(n.accounts.length===0,'empty initial');
+   n=addBucket(n,'Ahorros');check(n.rates[0]===10000,'first bucket allocation');
+   n=addBucket(n,'Gastos');n.opening=[12345,50];
+   const removed=removeBucket(n,0,1,'2026-12-04');
+   const balance=balancesFor(removed.entries,removed.expenses,removed.opening,removed.manualTransfers);
+   check(balance.posted[0]===0 && balance.posted[1]===12395,'saldo transferido');
+   check(removed.rates[0]===0 && removed.rates[1]===10000,'redistribución');
+   n=addBucket(removed,'Ahorros');check(n.accounts.length===3 && n.removedAccounts[0]===0,'reutilizar nombre sin reutilizar identidad');
+   const history=reportRows(n,'2020-01-01','2030-12-31',-1,'');check(history.length===1,'historial retenido');
+   const analysis=analyzeFinances(n,'2026-12-04');check(analysis.accounts[0].balance===0 && analysis.accounts[1].balance===12395,'análisis conserva saldo activo');
+   check(resetState(n,'all').accounts.length===0,'reset vacío');
+   check(resetState(n,'movements').accounts.length===3,'reset conserva cuentas');
+   const negative=removeBucket({...addBucket(addBucket(initial(),'Uno'),'Dos'),opening:[-50,100]},0,1,'2026-12-04');
+   check(balancesFor([],[],negative.opening,negative.manualTransfers).posted[1]===50,'saldo negativo');
+   const legacy={version:1,provisional:true,rates:[1700,1700,1700,1700,1600,1600],purposes:Array(6).fill(''),buckets:Array(8).fill(-1),entries:[]};
+   check(validate(legacy).accounts.length===6,'respaldo antiguo sin accounts');
+   let invalid=false;try{addBucket(addBucket(initial(),'A'),'a')}catch{invalid=true}check(invalid,'duplicado activo rechazado');
+   const entry={day:'2026-12-01',amount:10000,source:0,rates:[5000,5000],parts:[5000,5000],done:[false,false]};
+   let pending=false;try{removeBucket({...addBucket(addBucket(initial(),'A'),'B'),entries:[entry]},0,1,'2026-12-04')}catch{pending=true}check(pending,'salidas pendientes bloqueadas');
+   const incoming=removeBucket({...addBucket(addBucket(initial(),'A'),'B'),entries:[entry]},1,0,'2026-12-04');
+   check(incoming.entries[0].cancelled.includes(1),'entradas pendientes canceladas');
+   state=n; ready=true;cloudUser={id:'test-user'};document.body.classList.remove('cloud-locked');renderSettings();renderOpening();render();
+   return {tests:14,active:activeIndices().length};
+ });
+ await page.evaluate(()=>{location.hash='operations-title';showView();el('cloud-access').hidden=true;});
+ await page.locator('#open-buckets').click();assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),false);
+ await page.evaluate(()=>{location.hash='preferences-title';showView();document.getElementById('backup-section').open=true;});
+ await page.locator('#open-reset').click();
+ await page.locator('#reset-confirmation').fill('REINICIAR');await page.locator('#backup-confirmed').check();
+ await page.locator('#reset-form button[type=submit]').click();
+ assert.match(await page.locator('#reset-status').innerText(),/respaldo actualizado/);
+ // A changed session invalidates a previously downloaded backup ticket.
+ await page.evaluate(()=>{resetTicket={userId:'other-user',epoch:cloudEpoch,snapshot:JSON.stringify(state)};});
+ await page.locator('#reset-form button[type=submit]').click();assert.match(await page.locator('#reset-status').innerText(),/respaldo actualizado/);
+ await page.keyboard.press('Escape');
+ const cloudChecks=await page.evaluate(async()=>{
+   const writes=[];
+   cloudRowExists=true;cloudRevision='2026-12-01T00:00:00.000Z';
+   cloudClient={from(table){
+     if(table!=='mara_money_data')throw Error('unexpected table');
+     return {update(values){const write={values,filters:[]};writes.push(write);return {eq(field,value){write.filters.push([field,value]);return this;},select(){return this;},async maybeSingle(){return {data:{updated_at:values.updated_at},error:null};}};}};
+   }};
+   resetTicket={userId:cloudUser.id,epoch:cloudEpoch,snapshot:JSON.stringify(state)};
+   el('reset-mode').value='all';el('reset-modal').showModal();el('reset-form').requestSubmit();
+   await new Promise(r=>setTimeout(r,20));
+   if(writes.length!==1 || !writes[0].filters.some(([key,value])=>key==='user_id' && value==='test-user'))throw Error('reset user scope');
+   if(!writes[0].filters.some(([key])=>key==='updated_at'))throw Error('missing revision guard');
+   if(state.accounts.length || writes[0].values.data.accounts.length)throw Error('full reset not empty');
+   render();showView();
+   return 3;
+ });
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile overflow');
+ await page.evaluate(()=>{location.hash='inicio';showView();});
+ await page.screenshot({path:process.env.SCREENSHOT_PATH || 'smart-money-mobile.png',fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'desktop overflow');
+ assert.deepEqual(errors,[],'runtime errors');
+ await browser.close();console.log(JSON.stringify({status:'PASS',...result,uiChecks:7,cloudChecks,network:'blocked'},null,2));
+})().catch(e=>{console.error(e);process.exitCode=1;});

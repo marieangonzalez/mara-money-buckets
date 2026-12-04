@@ -1,0 +1,5 @@
+local-tests/node_modules/
+local-tests/supabase/.temp/
+local-tests/supabase/.branches/
+local-tests/.env*
+local-tests/test-site/

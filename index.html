@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Smart Buckets</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@400..700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@400..700&amp;family=Quicksand:wght@400;500;600;700&amp;display=swap">
 <style>
 @font-face {
   font-family: "Mara Shooting Star";
@@ -21,9 +21,9 @@
   --line: #edd7ef;
   --surface: #fffaff;
   --pale: #f9eafa;
-  --display: Georgia, "Times New Roman", serif;
+  --display: "DynaPuff", cursive;
   --sticker-font: "Mara Uploaded Font", "DynaPuff", "Mara Shooting Star", "Shooting Star - personal use", var(--display);
-  --body-font: "Segoe UI", system-ui, sans-serif;
+  --body-font: "Quicksand", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 h1, h2, h3, h4 { text-transform: capitalize; }
@@ -133,7 +133,7 @@ header::after {
   content: "";
 }
 .hero-art { justify-self: end; display: block; width: min(100%, 450px); height: auto; }
-html { scroll-padding-top: 58px; }
+html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
 .nav-bar {
   position: sticky;
   top: 0;
@@ -424,9 +424,37 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
   .workspace-grid :is(section, details), #cloud-access { padding-inline: 10px; }
   .entries { grid-template-columns: minmax(0, 1fr); }
 }
+/* Adaptado de los archivos académicos recuperados del 29 de noviembre. */
+[hidden] { display:none !important; }
+.skip-link { position:absolute; top:-100px; left:12px; z-index:20; background:white; padding:12px; }
+.skip-link:focus { top:12px; }
+.primary-nav { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:12px; }
+.primary-nav a { color:#713b83; padding:10px 16px; border-radius:12px; text-decoration:none; font-weight:700; }
+.primary-nav a:hover,.primary-nav a:focus-visible { background:#ead8f5; }
+.welcome { padding:30px; border-radius:22px; background:linear-gradient(135deg,#f5e6ff,#ffe2ef); }
+.welcome h2 { font-family:var(--display); }
+.assessment-footer { padding:25px; text-align:center; background:linear-gradient(135deg,#e8d5f5,#f8cce3); }
+dialog { width:min(800px,calc(100% - 24px)); max-height:85vh; overflow:auto; border:1px solid #d9c1f0; border-radius:22px; padding:24px; color:var(--ink); background:var(--surface); }
+dialog::backdrop { background:#32174188; }
+#reset-form { display:grid; }
+#reset-form .backup-check { display:flex; align-items:flex-start; gap:10px; }
+#reset-form .backup-check input { flex:0 0 20px; width:20px; height:20px; min-height:20px; margin:3px 0; }
+body { background:#fff5fb; }
+.hero { display:block; padding:36px 20px; text-align:center; }
+.hero-tag { justify-content:center; letter-spacing:.08em; }
+.hero-art { display:none; }
+.brand { display:block; text-align:center; font:500 clamp(2rem,5vw,3.8rem)/1.25 var(--display); color:#713b83; filter:none; -webkit-text-stroke:0; letter-spacing:-1px; }
+.brand span { color:inherit; background:none; filter:none; }
+.brand span:last-child::after { display:none; }
+main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:none; }
+.workspace-group > h2 { color:#713b83; }
+.workspace-grid section > h3:first-child,.workspace-grid > details > summary h3,#cloud-title { display:block; padding:0; background:none; border:0; box-shadow:none; text-shadow:none; text-align:left; font:500 1.4rem/1.4 var(--display); }
+.primary-nav a[aria-current="page"] { background:#ead8f5; }
+.welcome { min-width:0; }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
 <header>
 <div class="hero">
   <div>
@@ -511,6 +539,7 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
 </div>
 </header>
 <div class="nav-bar">
+<nav class="primary-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
 <details id="quick-menu" class="quick-menu">
 <summary>Menú de secciones <span id="quick-current" class="quick-current" aria-hidden="true"></span></summary>
 <nav class="quick-links" aria-label="Accesos rápidos">
@@ -529,8 +558,9 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
 </details>
 </div>
 <main>
+<section id="inicio" class="welcome" tabindex="-1"><h2>Organiza tu dinero a tu manera</h2><p>Consulta tus balances, registra tus movimientos y decide cómo distribuir tus ingresos.</p><div id="home-summary" class="analysis-metrics"></div><p class="spaced"><a href="#account-balances">Ver mis buckets</a></p></section>
 <section id="cloud-access" aria-labelledby="cloud-title">
-<h2 id="cloud-title">Mi cuenta · Mara Money</h2>
+<h2 id="cloud-title" tabindex="-1">Mi cuenta · Mara Money</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con Supabase…</p>
 <div id="cloud-login">
   <p class="muted">Inicia sesión para recuperar tus datos desde la nube. Si todavía no tienes una cuenta, créala con tu correo electrónico.</p>
@@ -548,7 +578,9 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
 <h3 id="balances-title">Saldos por bucket</h3>
-<h4 id="bank-accounts-title">Gestionar cuentas bancarias</h4>
+<button id="open-buckets" type="button">Gestionar mis buckets</button>
+<dialog id="bucket-modal" aria-labelledby="bank-accounts-title"><button id="close-buckets" class="secondary" type="button">Cerrar</button>
+<h4 id="bank-accounts-title">Gestionar mis buckets</h4>
 <p id="bank-accounts-help" class="muted">Las cuentas que añadas aquí aparecen en los saldos y quedan disponibles para ingresos, gastos, transferencias, reportes y Finanzas de pareja.</p>
 <form id="bank-account-form" aria-labelledby="bank-accounts-title" aria-describedby="bank-accounts-help">
   <label>Nombre de la cuenta <input id="bank-account-name" maxlength="60" required></label>
@@ -562,12 +594,13 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
 <button>Guardar nombre</button>
 </form>
 <div class="actions spaced">
-<label id="share-target-label" hidden>Pasar su porcentaje de reparto a <select id="share-target"></select></label>
+<label id="share-target-label" hidden>Transferir saldo y porcentaje de reparto a <select id="share-target"></select></label>
 <button id="delete-bank" class="secondary" type="button">Eliminar cuenta</button>
 </div>
 </details>
 <p id="bank-account-status" class="muted" role="status"></p>
 <p id="bank-account-sync" class="muted" role="status" hidden></p>
+</dialog>
 <p class="muted">El saldo registrado suma los ingresos, resta los gastos y refleja las transferencias completadas. El saldo previsto incluye también las pendientes.</p>
 <div id="balances"></div>
 <button type="button" class="secondary spaced" id="reset-balances" disabled>Restablecer balances a $0</button>
@@ -765,12 +798,23 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
     <button type="button" id="cloud-signout" class="secondary">Cerrar sesión</button>
   </div>
 </div>
+<h4>Volver a empezar</h4><p>Estas opciones afectan exclusivamente a tu usuario. Conservan tu acceso y contraseña.</p>
+<button id="open-reset" class="secondary" type="button">Opciones de reinicio</button>
+<dialog id="reset-modal" aria-labelledby="reset-title"><h3 id="reset-title">Volver a empezar</h3>
+<form id="reset-form"><label>Qué deseas hacer <select id="reset-mode" aria-describedby="reset-description"><option value="balances">Balances a $0</option><option value="movements">Eliminar movimientos</option><option value="all">Reinicio completo</option></select></label>
+<p id="reset-description" class="note" aria-live="polite"></p>
+<p>Primero descarga y comprueba tu respaldo. Después escribe REINICIAR para confirmar.</p>
+<button id="reset-backup" type="button">Descargar mi respaldo antes de continuar</button>
+<label class="backup-check"><input id="backup-confirmed" type="checkbox" required> He guardado y comprobado el respaldo</label>
+<label>Confirmación <input id="reset-confirmation" required pattern="REINICIAR" autocomplete="off"></label>
+<div class="actions"><button type="submit">Confirmar reinicio de mis datos</button><button id="cancel-reset" type="button" class="secondary">Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
 <div class="actions"><button id="export" type="button">Exportar respaldo JSON</button><label>Archivo de respaldo <input id="backup" type="file" accept=".json,application/json"></label></div>
 </details>
 </div>
 </section>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
+<footer class="assessment-footer">Money Smart Buckets · Tu dinero, tus decisiones.</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 'use strict';
@@ -787,11 +831,11 @@ const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const key = 'mara-money-v1';
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[...baseAccounts], provisional:true, nextRates:null, rates:[1700,1700,1700,1700,1600,1600], purposes:baseAccounts.map(() => ''), buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:baseAccounts.map(() => 0), manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
-const validRates = (rates,count) => vector(rates,count,x => boundedInt(x,0,10000)) && sum(rates) === 10000;
+const validRates = (rates,count) => vector(rates,count,x => boundedInt(x,0,10000)) && sum(rates) === (count ? 10000 : 0);
 const validDay = value => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
@@ -961,10 +1005,10 @@ function coupleBudget(entries,month,reversed) {
 }
 
 const accountKey = name => name.trim().normalize('NFKC').toLowerCase();
-function validateAccounts(names) {
-  if (!Array.isArray(names) || names.length < baseAccounts.length
+function validateAccounts(names,removed=[]) {
+  if (!Array.isArray(names) || names.length > 1000
       || names.some(name => typeof name !== 'string' || !name.trim() || name.length > 60)
-      || new Set(names.map(accountKey)).size !== names.length) {
+      || new Set(names.filter((_,i) => !removed.includes(i)).map(accountKey)).size !== names.length-removed.length) {
     throw Error('Los nombres de las cuentas deben ser válidos y únicos.');
   }
   return names.map(name => name.trim());
@@ -986,7 +1030,7 @@ function extendAccounts(data,added) {
 }
 
 function validate(data) {
-  const accounts = validateAccounts(data && Object.hasOwn(data,'accounts') ? data.accounts : baseAccounts);
+  const accounts = validateAccounts(data && Object.hasOwn(data,'accounts') ? data.accounts : baseAccounts, data?.removedAccounts ?? []);
   if (!data || data.version !== 1 || typeof data.provisional !== 'boolean' || !validRates(data.rates,accounts.length)
       || !vector(data.purposes,accounts.length,x => typeof x === 'string' && x.length <= 120)
       || !vector(data.buckets,legacyBucketCount,x => boundedInt(x,-1,accounts.length-1))
@@ -1018,7 +1062,7 @@ function validate(data) {
     return result;
   });
   const removedAccounts = data.removedAccounts ?? [];
-  if (!Array.isArray(removedAccounts) || removedAccounts.length >= accounts.length
+  if (!Array.isArray(removedAccounts) || (accounts.length > 0 && removedAccounts.length >= accounts.length)
       || new Set(removedAccounts).size !== removedAccounts.length
       || !removedAccounts.every(i => boundedInt(i,0,accounts.length-1) && !data.rates[i] && !nextRates?.[i])) {
     throw Error('Revisa las cuentas eliminadas y sus porcentajes de reparto.');
@@ -1067,7 +1111,7 @@ const bucketLabel = index => {
 };
 const activeAccount = index => !state.removedAccounts?.includes(index);
 const activeIndices = () => state.accounts.map((_,i) => i).filter(activeAccount);
-const options = (indices=activeIndices()) => indices.map(i => '<option value="'+i+'">'+safe(state.accounts[i])+'</option>').join('');
+const options = (indices=activeIndices()) => indices.map(i => '<option value="'+i+'">'+safe(state.accounts[i])+(activeAccount(i)?'':' (eliminada #'+(i+1)+')')+'</option>').join('');
 const expenseOptions = (selected='') => ['',...expenseCategories].map(category =>
   '<option value="'+safe(category)+'"'+(category === selected ? ' selected' : '')+'>'+(category || 'Sin categoría')+'</option>').join('');
 function table(columns,rows) {
@@ -1095,6 +1139,7 @@ let cloudInFlight = null;
 let cloudWriting = false;
 let cloudFailed = false;
 let cloudEpoch = 0;
+let authEventVersion = 0;
 let cloudRowExists = false;
 let cloudRevision = null;
 let bankAccountSync = null;
@@ -1113,6 +1158,8 @@ function cloudMessage(message,error=false) {
   }
 }
 function cloudLock() {
+  document.querySelector('.skip-link').href = '#cloud-title';
+  for(const id of ['bucket-modal','reset-modal']) el(id).close();
   ready = false;
   el('quick-menu').open = false;
   if (bankAccountSync) bankAccountSync.hidden = true;
@@ -1136,6 +1183,7 @@ function cloudLock() {
   renderCouple();
 }
 function cloudUnlock() {
+  document.querySelector('.skip-link').href = '#inicio';
   document.body.classList.remove('cloud-locked');
   el('cloud-access').hidden = true;
   el('cloud-logged').hidden = false;
@@ -1246,6 +1294,35 @@ function save(next,recover=false) {
     return false;
   }
 }
+function addBucket(data,name) {
+  const next=extendAccounts(data,[name]);
+  if (!data.accounts.length) next.rates[0]=10000;
+  return validate(next);
+}
+function removeBucket(data,index,target,day) {
+  const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
+  if (!active(index) || !active(target) || index===target) throw Error('Escoge otra cuenta activa para recibir el saldo y porcentaje.');
+  if (data.coupleSavings?.account===index || (coupleLedger(data.coupleFinances).locations.get(index)?.balance ?? 0)>0)
+    throw Error('Mueve primero el fondo de pareja de esta cuenta y cambia su apartado.');
+  if (data.entries.some(e => !e.archived && e.source===index && e.parts.some((p,i) => i!==index && p && !e.done[i] && !e.cancelled?.includes(i))))
+    throw Error('Completa o elimina primero las transferencias pendientes que salen de esta cuenta.');
+  const entries=data.entries.map(e => {
+    if (e.archived || e.source===index || !e.parts[index] || e.done[index] || e.cancelled?.includes(index)) return e;
+    return {...e,cancelled:[...(e.cancelled ?? []),index]};
+  });
+  const balance=balancesFor(entries,data.expenses,data.opening,data.manualTransfers).posted[index];
+  const manualTransfers=[...data.manualTransfers];
+  if (balance) manualTransfers.push({day,source:balance>0?index:target,destination:balance>0?target:index,amount:Math.abs(balance),note:'Saldo al eliminar '+data.accounts[index]});
+  const redistribute=rates => rates && rates.map((r,i) => i===index?0:i===target?r+rates[index]:r);
+  return validate({...data,entries,manualTransfers,removedAccounts:[...(data.removedAccounts ?? []),index],rates:redistribute(data.rates),nextRates:redistribute(data.nextRates)});
+}
+function resetState(data,mode) {
+  if(mode==='all') return initial();
+  if(mode==='movements') return validate({...data,entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
+  if(mode!=='balances') throw Error('Opción inválida.');
+  const archive=records=>records.map(record=>({...record,archived:true}));
+  return validate({...data,opening:data.accounts.map(()=>0),entries:archive(data.entries),expenses:archive(data.expenses),manualTransfers:archive(data.manualTransfers)});
+}
 function incomeRates(day) {
   return day >= nextPlanStart && state.nextRates ? state.nextRates : state.rates;
 }
@@ -1268,11 +1345,19 @@ function renderPreview() {
 }
 const stateChip = (label,tone) => '<span class="state-chip chip-'+tone+'">'+label+'</span>';
 const balanceChip = (amount,tone) => '<span class="balance-chip chip-'+(amount < 0 ? 'negative' : tone)+'">'+money(amount)+'</span>';
+function recordTouchesRemoved(collection,index) {
+  const record=state[collection][index];
+  if(collection==='entries') return !activeAccount(record.source) || record.parts.some((amount,i)=>amount && !activeAccount(i));
+  if(collection==='expenses') return !activeAccount(record.account);
+  return !activeAccount(record.source) || !activeAccount(record.destination);
+}
 function removeButton(collection,index,label,part) {
+  if(recordTouchesRemoved(collection,index)) return '<span class="muted">Historial de cuenta eliminada</span>';
   const target = part === undefined ? '' : ' data-part="'+part+'"';
   return '<button type="button" class="secondary" data-remove="'+collection+'" data-record="'+index+'"'+target+'>'+label+'</button>';
 }
 function transferButton(entry,entryIndex,index) {
+  if(!activeAccount(entry.source) || !activeAccount(index)) return '<span class="muted">Cuenta eliminada</span>';
   const label = entry.done[index] ? 'Volver a pendiente' : 'Marcar completada';
   return '<button type="button" class="secondary" data-entry-index="'+entryIndex+'" data-index="'+index+'" aria-label="'+label+' · '+safe(state.accounts[index])+'">'+label+'</button> '+removeButton('entries',entryIndex,'Eliminar transferencia',index);
 }
@@ -1344,8 +1429,9 @@ function analyzeFinances(data,today) {
   const recentStart = new Date(Date.parse(today)-(analysisWindow-1)*dayMs).toISOString().slice(0,10);
   const yearEnd = today.slice(0,4)+'-12-31';
   const daysLeft = (Date.parse(yearEnd)-Date.parse(today))/dayMs;
+  const removed = new Set(data.removedAccounts ?? []);
   const movements = reportRows(data,'0000-01-01',today,-1,'');
-  const firstDay = movements[0]?.day;
+  const firstDay = movements.find(move => !removed.has(move.source) && !removed.has(move.destination))?.day;
   const start = firstDay && firstDay > recentStart ? firstDay : recentStart;
   const observedDays = firstDay ? (Date.parse(today)-Date.parse(start))/dayMs+1 : 0;
   const categoryTotals = new Map();
@@ -1357,7 +1443,7 @@ function analyzeFinances(data,today) {
     const destination = summaries[move.destination];
     if (source && !move.archived) source.balance -= move.amount;
     if (destination && !move.archived) destination.balance += move.amount;
-    if (move.day < start) continue;
+    if (move.day < start || removed.has(move.source) || removed.has(move.destination)) continue;
     if (move.kind === 'Ingreso') destination.income += move.amount;
     if (move.kind === 'Gasto') {
       source.cost += move.amount;
@@ -1375,14 +1461,15 @@ function analyzeFinances(data,today) {
     }
   }
   for (const entry of data.entries) {
-    if (entry.archived || entry.day > today) continue;
+    if (entry.archived || entry.day > today || removed.has(entry.source)) continue;
     entry.parts.forEach((part,index) => {
-      if (index === entry.source || entry.done[index] || entry.cancelled?.includes(index) || !part) return;
+      if (removed.has(index) || index === entry.source || entry.done[index] || entry.cancelled?.includes(index) || !part) return;
       summaries[index].pendingIn += part;
       summaries[entry.source].pendingOut += part;
     });
   }
-  const accounts = summaries.map(item => {
+  const accounts = summaries.map((item,index) => {
+    if (removed.has(index)) return {...item,balance:0,income:0,cost:0,incoming:0,outgoing:0,pendingIn:0,pendingOut:0,concepts:new Map(),net:0,end:null};
     const net = item.income-item.cost+item.incoming-item.outgoing;
     const end = daysLeft === 0 ? item.balance
       : observedDays >= 7 ? item.balance+Math.round(net*daysLeft/observedDays) : null;
@@ -1402,18 +1489,19 @@ function categoryChart(totals,totalExpense) {
     +'<ul class="category-chart">'+bars.join('')+'</ul>';
 }
 function renderProjection() {
+  if (!activeIndices().length) { el('projection-result').textContent='Crea tu primer bucket para comenzar el análisis.'; return; }
   const today = localDay();
   const analysis = analyzeFinances(state,today);
   const total = key => sum(analysis.accounts.map(item => item[key]));
-  const projectedTotal = analysis.accounts[0].end === null ? '—' : cash(total('end'));
+  const projectedTotal = analysis.accounts[activeIndices()[0]].end === null ? '—' : cash(total('end'));
   const metrics = [['Ingresos',total('income')],['Gastos',total('cost')],['Margen real',total('income')-total('cost')]];
   const period = analysis.observedDays
     ? 'Movimientos del '+analysis.start+' al '+today+' · '+analysis.observedDays+' días calendario.'
     : 'Registra ingresos o gastos para ver tu ritmo. La tabla ya muestra los saldos iniciales.';
-  const rows = analysis.accounts.map((item,index) => row([
+  const rows = analysis.accounts.flatMap((item,index) => !activeAccount(index) ? [] : [row([
     bucketLabel(index),cash(item.balance),cash(item.income),cash(item.cost),
     cash(item.incoming-item.outgoing),cash(item.net),item.end === null ? '—' : cash(item.end)
-  ]));
+  ])]);
   const alerts = [];
   const negative = analysis.accounts.filter(item => item.end !== null && item.end < 0);
   if (negative.length) {
@@ -1441,7 +1529,7 @@ function renderProjection() {
     .sort((a,b) => b.amount-a.amount).slice(0,5);
   const spending = concepts.length ? '<h4>Gastos más altos del período</h4>'
     +table(['Concepto','Cuenta','Total'],concepts.map(item => row([safe(item.label),bucketLabel(item.index),cash(item.amount)]))) : '';
-  const note = analysis.accounts[0].end === null
+  const note = analysis.accounts[activeIndices()[0]].end === null
     ? 'El estimado aparece cuando el historial abarca al menos 7 días.'
     : 'El estimado al '+analysis.yearEnd+' prolonga el ritmo observado. Revisa gastos puntuales y pagos futuros al interpretar el saldo.';
   el('projection-result').innerHTML = '<p class="muted">'+period+'</p><dl class="analysis-metrics">'
@@ -1481,7 +1569,7 @@ function reportCsv(rows) {
     const escaped = /^\s*[=+@-]|^[\t\r\n]/.test(text) ? "'"+text : text;
     return '"'+escaped.replace(/"/g,'""')+'"';
   };
-  const name = index => index === null ? '' : state.accounts[index];
+  const name = index => index === null ? '' : state.accounts[index]+(activeAccount(index)?'':' (eliminada #'+(index+1)+')');
   const category = index => index === null ? '' : state.purposes[index];
   const header = ['Fecha','Tipo','Cuenta origen','Categoría origen','Cuenta destino','Categoría destino','Concepto','Importe USD','Referencia de fecha'];
   const lines = rows.map(item => [item.day,item.kind,name(item.source),category(item.source),
@@ -1661,19 +1749,20 @@ function renderAccountOptions() {
 }
 
 function render(openEntryIndex) {
+  el('home-summary').innerHTML='<div><strong>'+activeIndices().length+'</strong><p>Buckets activos</p></div><div><strong>'+money(sum(balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted.filter((_,i)=>activeAccount(i))))+'</strong><p>Saldo registrado</p></div>';
   renderAccountOptions();
   el('bank-account-add').disabled = !ready;
   el('reset-balances').disabled = !ready;
-  el('save-entry').disabled = !ready;
-  el('save-expense').disabled = !ready;
-  el('save-manual-transfer').disabled = !ready;
+  el('save-entry').disabled = !ready || !activeIndices().length;
+  el('save-expense').disabled = !ready || !activeIndices().length;
+  el('save-manual-transfer').disabled = !ready || activeIndices().length < 2;
   el('export').disabled = !ready;
   el('download-report').disabled = !ready;
   const {posted,expected} = balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers);
   const balanceTable = indices => table(['Bucket','Saldo registrado','Saldo previsto'],indices.map(i =>
     row([bucketLabel(i),balanceChip(posted[i],'posted'),balanceChip(expected[i],'forecast')])).concat(
     row(['<strong>Total</strong>',cash(sum(indices.map(i => posted[i]))),cash(sum(indices.map(i => expected[i])))])));
-  el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
+  el('balances').innerHTML = (activeIndices().length ? balanceTable(activeIndices()) : '<p class="note">Todavía no tienes ningún bucket registrado. Pulsa Gestionar mis buckets para crear el primero.</p>')+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
   renderBankChoice();
   renderPreview();
@@ -1870,7 +1959,7 @@ function updateBankFields() {
   const index = Number(value);
   const chosen = value !== '' && ready && activeAccount(index);
   el('bank-new-name').value = chosen ? state.accounts[index] : '';
-  const needsTarget = chosen && (state.rates[index] > 0 || state.nextRates?.[index] > 0);
+  const needsTarget = chosen;
   el('share-target-label').hidden = !needsTarget;
   el('share-target').innerHTML = '<option value="">Escoge una cuenta</option>'+options(activeIndices().filter(i => i !== index));
   el('delete-bank').disabled = !chosen;
@@ -1890,7 +1979,7 @@ el('edit-bank').addEventListener('submit',event => {
   if (!el('bank-choice').value) return;
   const index = Number(el('bank-choice').value);
   const name = el('bank-new-name').value.trim();
-  if (!name || state.accounts.some((old,i) => i !== index && accountKey(old) === accountKey(name))) {
+  if (!name || state.accounts.some((old,i) => i !== index && activeAccount(i) && accountKey(old) === accountKey(name))) {
     el('bank-account-status').textContent = 'Escribe un nombre único de hasta 60 caracteres.';
     return;
   }
@@ -1901,26 +1990,12 @@ el('edit-bank').addEventListener('submit',event => {
 });
 el('delete-bank').addEventListener('click',() => {
   if (!el('bank-choice').value) return;
-  const index = Number(el('bank-choice').value);
-  const name = state.accounts[index];
-  const status = el('bank-account-status');
-  if (activeIndices().length === 1) {
-    status.textContent = 'Añade otra cuenta antes de eliminar la última cuenta activa.';
-    return;
-  }
-  const needsTarget = state.rates[index] > 0 || state.nextRates?.[index] > 0;
-  const target = el('share-target').value === '' ? null : Number(el('share-target').value);
-  if (needsTarget && (target === null || target === index || !activeAccount(target))) {
-    status.textContent = 'Escoge la cuenta que recibirá su porcentaje para los próximos ingresos.';
-    el('share-target').focus();
-    return;
-  }
-  const detail = needsTarget ? ' Su porcentaje para futuros ingresos pasará a '+state.accounts[target]+'.' : '';
-  if (!confirm('¿Eliminar «'+name+'» de las cuentas activas? Se conservarán sus saldos e historial.'+detail)) return;
-  const redistribute = rates => rates && rates.map((r,i) => i === index ? 0 : i === target ? r+rates[index] : r);
-  finishBankEdit({...state,removedAccounts:[...(state.removedAccounts ?? []),index],rates:redistribute(state.rates),
-    nextRates:redistribute(state.nextRates),coupleSavings:state.coupleSavings?.account === index ? null : state.coupleSavings},
-    'Cuenta eliminada. Puedes consultar sus registros en el historial.');
+  const index=Number(el('bank-choice').value), target=el('share-target').value;
+  try {
+    const next=removeBucket(state,index,target === '' ? -1 : Number(target),localDay());
+    if (!confirm('¿Eliminar «'+state.accounts[index]+'»? Su saldo registrado y porcentaje pasarán a '+state.accounts[Number(target)]+'. Se cancelarán sus transferencias pendientes y se conservará su historial.')) return;
+    finishBankEdit(next,'Cuenta eliminada. Saldo y porcentaje transferidos; historial conservado.');
+  } catch(error) { el('bank-account-status').textContent=error.message; }
 });
 
 el('bank-account-form').addEventListener('submit',event => {
@@ -1933,12 +2008,12 @@ el('bank-account-form').addEventListener('submit',event => {
     return;
   }
   const key = accountKey(name);
-  if (state.accounts.some(account => accountKey(account) === key)) {
-    status.textContent = 'Ese nombre ya pertenece a una cuenta activa o eliminada.';
+  if (state.accounts.some((account,i) => activeAccount(i) && accountKey(account) === key)) {
+    status.textContent = 'Ese nombre ya pertenece a una cuenta activa.';
     return;
   }
   bankAccountSync = el('bank-account-sync');
-  if (!save(extendAccounts(state,[name]))) {
+  if (!save(addBucket(state,name))) {
     status.textContent = 'Revisa la sesión o la sincronización en Respaldo y sesión.';
     return;
   }
@@ -2077,16 +2152,43 @@ el('entry').addEventListener('submit',event => {
     say('Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
 });
-el('reset-balances').addEventListener('click',() => {
-  if (!confirm('¿Poner en $0 los saldos registrados y previstos de todas tus cuentas? Los ingresos, gastos y transferencias actuales quedarán en el historial. Las transferencias pendientes de esos ingresos se archivarán.')) return;
-  const archive = records => records.map(record => ({...record,archived:true}));
-  if (save({...state,opening:state.accounts.map(() => 0),entries:archive(state.entries),
-      expenses:archive(state.expenses),manualTransfers:archive(state.manualTransfers)})) {
-    renderOpening();
-    render();
-    say('Balances restablecidos a $0.');
+let resetTicket=null;
+const resetIdle=()=>ready && cloudUser && !cloudPending && !cloudInFlight && !cloudWriting && !cloudFailed;
+function describeReset() {
+  el('reset-description').textContent = {
+    balances:'Pone los balances bancarios en $0. Conserva cuentas, porcentajes e historial; no cambia tarjetas ni finanzas de pareja.',
+    movements:'Borra tus movimientos bancarios, de tarjetas y de pareja y pone sus balances en $0. Conserva cuentas, tarjetas y porcentajes.',
+    all:'Elimina tus cuentas, buckets, tarjetas, movimientos y configuraciones financieras. Conserva tu acceso y contraseña.'
+  }[el('reset-mode').value];
+}
+el('reset-mode').addEventListener('change',describeReset);
+function openReset() {
+  if(!resetIdle()) return say('Espera a que tus datos estén guardados en la nube antes de reiniciar.',true);
+  el('reset-form').reset(); describeReset(); resetTicket=null; el('reset-status').textContent=''; el('reset-modal').showModal();
+}
+el('open-reset').addEventListener('click',openReset);
+el('reset-balances').addEventListener('click',openReset);
+el('cancel-reset').addEventListener('click',()=>el('reset-modal').close());
+el('reset-backup').addEventListener('click',()=>{
+  if(!resetIdle()) return;
+  const snapshot=JSON.stringify(state);
+  downloadFile(JSON.stringify(state,null,2),'application/json','Mara-Money-respaldo-'+localDay()+'.json');
+  resetTicket={userId:cloudUser.id,epoch:cloudEpoch,snapshot};
+  el('reset-status').textContent='Respaldo solicitado. Comprueba que el archivo se guardó antes de confirmar.';
+});
+el('reset-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!resetIdle() || !resetTicket || resetTicket.userId!==cloudUser.id || resetTicket.epoch!==cloudEpoch || resetTicket.snapshot!==JSON.stringify(state)
+    || !el('backup-confirmed').checked || el('reset-confirmation').value!=='REINICIAR') {
+    el('reset-status').textContent='Descarga un respaldo actualizado, compruébalo y escribe REINICIAR.'; return;
+  }
+  if(save(resetState(state,el('reset-mode').value))) {
+    resetTicket=null; el('reset-modal').close(); resetCardForms(); renderSettings(); renderOpening(); render();
+    say('Reinicio aplicado a tu usuario. Espera la confirmación Guardado en la nube.');
   }
 });
+el('open-buckets').addEventListener('click',()=>{if(ready) el('bucket-modal').showModal();});
+el('close-buckets').addEventListener('click',()=>el('bucket-modal').close());
 const recordLabels = {entries:'el ingreso',expenses:'el gasto',manualTransfers:'la transferencia'};
 for (const section of ['transfers','history','expenses','manual-history']) {
   el(section).addEventListener('click',event => {
@@ -2095,7 +2197,7 @@ for (const section of ['transfers','history','expenses','manual-history']) {
     const collection = button.dataset.remove;
     const index = Number(button.dataset.record);
     const record = state[collection][index];
-    if (!record) return;
+    if (!record || recordTouchesRemoved(collection,index)) return;
     let records;
     if (button.hasAttribute('data-part')) {
       const part = Number(button.dataset.part);
@@ -2122,7 +2224,7 @@ function updateTransfer(event) {
   const entryIndex = Number(button.dataset.entryIndex);
   const index = Number(button.dataset.index);
   const entry = state.entries[entryIndex];
-  if (!entry || !boundedInt(index,0,entry.parts.length-1) || index === entry.source || !entry.parts[index]) return;
+  if (!entry || !activeAccount(entry.source) || !activeAccount(index) || !boundedInt(index,0,entry.parts.length-1) || index === entry.source || !entry.parts[index]) return;
   const done = [...entry.done];
   done[index] = !done[index];
   const completedOn = entry.completedOn ? [...entry.completedOn] : state.accounts.map(() => null);
@@ -2318,8 +2420,10 @@ function scheduleQuickLinkUpdate() {
     if (!ready) return;
     const threshold = Math.max(0,quickBar.getBoundingClientRect().bottom) + 48;
     const bottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-    const current = bottom ? quickDestinations.at(-1)
-      : quickDestinations.findLast(({section}) => section.getBoundingClientRect().top <= threshold) ?? quickDestinations[0];
+    const visible=quickDestinations.filter(({section})=>section.getClientRects().length);
+    if(!visible.length) { el('quick-current').textContent=''; return; }
+    const current = bottom ? visible.at(-1)
+      : visible.findLast(({section}) => section.getBoundingClientRect().top <= threshold) ?? visible[0];
     markQuickLink(current.link);
   };
   if (window.requestAnimationFrame) window.requestAnimationFrame(update);
@@ -2344,7 +2448,38 @@ document.addEventListener('keydown',event => {
 });
 window.addEventListener('scroll',scheduleQuickLinkUpdate,{passive:true});
 window.addEventListener('resize',scheduleQuickLinkUpdate);
+const updateNavHeight = () => document.documentElement.style.setProperty('--nav-height',quickBar.getBoundingClientRect().height+'px');
+new ResizeObserver(updateNavHeight).observe(quickBar);
+updateNavHeight();
 
+function showView(event) {
+  const id=location.hash.slice(1) || 'inicio';
+  const target=el(id);
+  const group=target?.closest('.workspace-group');
+  const heading=group?.getAttribute('aria-labelledby');
+  const view=heading==='preferences-title'?'settings':heading==='tracking-title'?'reports':heading?'operations':'home';
+  el('inicio').hidden=view!=='home';
+  for(const section of document.querySelectorAll('main > .workspace-group')) {
+    const title=section.getAttribute('aria-labelledby');
+    section.hidden=view==='home' || (view==='settings'?title!=='preferences-title':view==='reports'?title!=='tracking-title':!['operations-title','special-accounts-title'].includes(title));
+  }
+  scheduleQuickLinkUpdate();
+  const views=['home','operations','reports','settings'];
+  document.querySelectorAll('.primary-nav a').forEach((link,i)=>{
+    if(views[i]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+  });
+  if (event && ready && target) {
+    if (target.matches('details')) target.open = true;
+    target.tabIndex = -1;
+    requestAnimationFrame(() => {
+      if (!ready || !target.getClientRects().length) return;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    });
+  }
+}
+window.addEventListener('hashchange',showView);
+showView();
 cloudLock();
 renderSettings();
 renderOpening();
@@ -2387,15 +2522,23 @@ window.addEventListener('beforeunload',event => {
     cloudClient = window.supabase.createClient(cloudUrl,cloudPublicKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     cloudClient.auth.onAuthStateChange((event,session) => {
       if (event === 'SIGNED_OUT') {
+        ++authEventVersion;
         ++cloudEpoch; cloudUser = null; cloudPending = null; cloudInFlight = null; cloudFailed = false;
         state = initial(); cloudLock(); renderSettings(); renderOpening(); render();
         cloudMessage('Inicia sesión para ver tus datos.');
-      } else if (event === 'SIGNED_IN' && session?.user && session.user.id !== cloudUser?.id) {
+      } else if (event === 'SIGNED_IN' && session?.user) {
+        const version = ++authEventVersion;
         // Avoid invoking Supabase queries inside the auth callback.
-        setTimeout(() => void cloudLoad(session.user),0);
+        setTimeout(() => {
+          if (version !== authEventVersion || session.user.id === cloudUser?.id) return;
+          void cloudLoad(session.user);
+        },0);
       }
     });
+    const initialAuthVersion = authEventVersion;
     const {data,error} = await cloudClient.auth.getSession();
+    // An auth event received during initialization supersedes this older snapshot.
+    if (initialAuthVersion !== authEventVersion) return;
     if (error) throw error;
     if (data.session?.user && !cloudUser) await cloudLoad(data.session.user);
     else if (!data.session) cloudMessage('Inicia sesión o crea tu cuenta.');

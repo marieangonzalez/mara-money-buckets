@@ -1,0 +1,1 @@
+-- Deliberately empty. The integration test creates synthetic users through local Auth.
