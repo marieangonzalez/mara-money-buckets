@@ -18,4 +18,4 @@ Entorno independiente en `http://127.0.0.1:54321`, sobre WSL 2, Docker y Supabas
 
 La prueba sirve una copia temporal de la aplicación en memoria con el endpoint local. No cambia las constantes de producción. El código rechaza otro API_URL y bloquea solicitudes del navegador a otros destinos, salvo el CDN del SDK y Google Fonts. No usa claves de administración.
 
-Este resultado complementa las pruebas simuladas existentes. No certifica la apariencia en dispositivos físicos ni constituye una publicación: el cambio permanece en la revisión en borrador #3.
+Este resultado complementa las pruebas simuladas existentes. Se repitió después de los ajustes de navegación y presentación del reinicio: PASS. La revisión visual independiente pasó 83 comprobaciones en ventanas de 320, 390, 768 y 1440 píxeles; sus capturas se inspeccionaron. No certifica la apariencia en dispositivos físicos ni constituye una publicación: el cambio permanece en la revisión en borrador #3.

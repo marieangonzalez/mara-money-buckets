@@ -31,7 +31,13 @@ Comprobaciones: saldos positivos/negativos, redistribución, reutilización de n
 
 ## Pendiente antes de publicar
 
-El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Las verificaciones reales de inicio de sesión, RLS con dos usuarios, conflicto por revisión antigua y reinicio individual pasaron en una instancia independiente de Supabase local sobre Docker (11 comprobaciones). Los usuarios y movimientos usados fueron ficticios; no se cambió el plan de Supabase ni el otro proyecto inactivo. El SDK se cargó desde su CDN durante la prueba real de interfaz. Queda pendiente la revisión visual en dispositivos físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
+El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Las verificaciones reales de inicio de sesión, RLS con dos usuarios, conflicto por revisión antigua y reinicio individual pasaron en una instancia independiente de Supabase local sobre Docker (11 comprobaciones). Los usuarios y movimientos usados fueron ficticios; no se cambió el plan de Supabase ni el otro proyecto inactivo. El SDK se cargó desde su CDN durante la prueba real de interfaz. Se inspeccionaron capturas y se comprobaron navegación y teclado en ventanas de 320, 390, 768 y 1440 píxeles; no equivale a una prueba en teléfonos o tabletas físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
+
+## Revisión visual y teclado
+
+`visual-tests.cjs` usa datos ficticios y bloquea producción. Pasaron 83 comprobaciones: cuatro vistas en cuatro tamaños, ausencia de desbordamientos, indicador de navegación, foco en los títulos, apertura y límites de los diálogos, recorrido de Tab dentro del modal, cierre con Escape y devolución del foco. Se corrigió el enlace para saltar al contenido antes de iniciar sesión y la altura usada para evitar que el menú fijo tape los destinos. Las opciones de reinicio tienen nombres breves y una explicación asociada que se actualiza al elegirlas. Se inspeccionaron capturas de las vistas y de los dos diálogos, incluidas pantallas de 320 píxeles.
+
+Ejecutar con `TEST_BROWSER` apuntando a Chrome/Chromium y `VISUAL_OUTPUT` a una carpeta de capturas. Puede reutilizar Playwright de `local-tests/node_modules`. Las capturas y sus datos de ejemplo no forman parte de los datos de producción.
 
 ## Entorno local de ensayo
 

@@ -133,7 +133,7 @@ header::after {
   content: "";
 }
 .hero-art { justify-self: end; display: block; width: min(100%, 450px); height: auto; }
-html { scroll-padding-top: 58px; }
+html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
 .nav-bar {
   position: sticky;
   top: 0;
@@ -437,6 +437,8 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
 dialog { width:min(800px,calc(100% - 24px)); max-height:85vh; overflow:auto; border:1px solid #d9c1f0; border-radius:22px; padding:24px; color:var(--ink); background:var(--surface); }
 dialog::backdrop { background:#32174188; }
 #reset-form { display:grid; }
+#reset-form .backup-check { display:flex; align-items:flex-start; gap:10px; }
+#reset-form .backup-check input { flex:0 0 20px; width:20px; height:20px; min-height:20px; margin:3px 0; }
 body { background:#fff5fb; }
 .hero { display:block; padding:36px 20px; text-align:center; }
 .hero-tag { justify-content:center; letter-spacing:.08em; }
@@ -452,7 +454,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </style>
 </head>
 <body>
-<a class="skip-link" href="#inicio">Saltar al contenido principal</a>
+<a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
 <header>
 <div class="hero">
   <div>
@@ -558,7 +560,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <main>
 <section id="inicio" class="welcome" tabindex="-1"><h2>Organiza tu dinero a tu manera</h2><p>Consulta tus balances, registra tus movimientos y decide cómo distribuir tus ingresos.</p><div id="home-summary" class="analysis-metrics"></div><p class="spaced"><a href="#account-balances">Ver mis buckets</a></p></section>
 <section id="cloud-access" aria-labelledby="cloud-title">
-<h2 id="cloud-title">Mi cuenta · Mara Money</h2>
+<h2 id="cloud-title" tabindex="-1">Mi cuenta · Mara Money</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con Supabase…</p>
 <div id="cloud-login">
   <p class="muted">Inicia sesión para recuperar tus datos desde la nube. Si todavía no tienes una cuenta, créala con tu correo electrónico.</p>
@@ -799,10 +801,11 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <h4>Volver a empezar</h4><p>Estas opciones afectan exclusivamente a tu usuario. Conservan tu acceso y contraseña.</p>
 <button id="open-reset" class="secondary" type="button">Opciones de reinicio</button>
 <dialog id="reset-modal" aria-labelledby="reset-title"><h3 id="reset-title">Volver a empezar</h3>
-<form id="reset-form"><label>Qué deseas hacer <select id="reset-mode"><option value="balances">Restablecer balances a $0 conservando historial</option><option value="movements">Eliminar mis movimientos, conservar cuentas y porcentajes</option><option value="all">Reiniciar mi aplicación sin buckets</option></select></label>
+<form id="reset-form"><label>Qué deseas hacer <select id="reset-mode" aria-describedby="reset-description"><option value="balances">Balances a $0</option><option value="movements">Eliminar movimientos</option><option value="all">Reinicio completo</option></select></label>
+<p id="reset-description" class="note" aria-live="polite"></p>
 <p>Primero descarga y comprueba tu respaldo. Después escribe REINICIAR para confirmar.</p>
 <button id="reset-backup" type="button">Descargar mi respaldo antes de continuar</button>
-<label><input id="backup-confirmed" type="checkbox" required> He guardado y comprobado el respaldo</label>
+<label class="backup-check"><input id="backup-confirmed" type="checkbox" required> He guardado y comprobado el respaldo</label>
 <label>Confirmación <input id="reset-confirmation" required pattern="REINICIAR" autocomplete="off"></label>
 <div class="actions"><button type="submit">Confirmar reinicio de mis datos</button><button id="cancel-reset" type="button" class="secondary">Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
 <div class="actions"><button id="export" type="button">Exportar respaldo JSON</button><label>Archivo de respaldo <input id="backup" type="file" accept=".json,application/json"></label></div>
@@ -1155,6 +1158,7 @@ function cloudMessage(message,error=false) {
   }
 }
 function cloudLock() {
+  document.querySelector('.skip-link').href = '#cloud-title';
   for(const id of ['bucket-modal','reset-modal']) el(id).close();
   ready = false;
   el('quick-menu').open = false;
@@ -1179,6 +1183,7 @@ function cloudLock() {
   renderCouple();
 }
 function cloudUnlock() {
+  document.querySelector('.skip-link').href = '#inicio';
   document.body.classList.remove('cloud-locked');
   el('cloud-access').hidden = true;
   el('cloud-logged').hidden = false;
@@ -2149,9 +2154,17 @@ el('entry').addEventListener('submit',event => {
 });
 let resetTicket=null;
 const resetIdle=()=>ready && cloudUser && !cloudPending && !cloudInFlight && !cloudWriting && !cloudFailed;
+function describeReset() {
+  el('reset-description').textContent = {
+    balances:'Pone los balances bancarios en $0. Conserva cuentas, porcentajes e historial; no cambia tarjetas ni finanzas de pareja.',
+    movements:'Borra tus movimientos bancarios, de tarjetas y de pareja y pone sus balances en $0. Conserva cuentas, tarjetas y porcentajes.',
+    all:'Elimina tus cuentas, buckets, tarjetas, movimientos y configuraciones financieras. Conserva tu acceso y contraseña.'
+  }[el('reset-mode').value];
+}
+el('reset-mode').addEventListener('change',describeReset);
 function openReset() {
   if(!resetIdle()) return say('Espera a que tus datos estén guardados en la nube antes de reiniciar.',true);
-  el('reset-form').reset(); resetTicket=null; el('reset-status').textContent=''; el('reset-modal').showModal();
+  el('reset-form').reset(); describeReset(); resetTicket=null; el('reset-status').textContent=''; el('reset-modal').showModal();
 }
 el('open-reset').addEventListener('click',openReset);
 el('reset-balances').addEventListener('click',openReset);
@@ -2435,8 +2448,11 @@ document.addEventListener('keydown',event => {
 });
 window.addEventListener('scroll',scheduleQuickLinkUpdate,{passive:true});
 window.addEventListener('resize',scheduleQuickLinkUpdate);
+const updateNavHeight = () => document.documentElement.style.setProperty('--nav-height',quickBar.getBoundingClientRect().height+'px');
+new ResizeObserver(updateNavHeight).observe(quickBar);
+updateNavHeight();
 
-function showView() {
+function showView(event) {
   const id=location.hash.slice(1) || 'inicio';
   const target=el(id);
   const group=target?.closest('.workspace-group');
@@ -2452,6 +2468,15 @@ function showView() {
   document.querySelectorAll('.primary-nav a').forEach((link,i)=>{
     if(views[i]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   });
+  if (event && ready && target) {
+    if (target.matches('details')) target.open = true;
+    target.tabIndex = -1;
+    requestAnimationFrame(() => {
+      if (!ready || !target.getClientRects().length) return;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    });
+  }
 }
 window.addEventListener('hashchange',showView);
 showView();
