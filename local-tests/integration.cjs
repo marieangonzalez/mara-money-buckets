@@ -84,7 +84,18 @@ const read=async user=>{const r=await request(rows+'?user_id=eq.'+user.id+'&sele
    await page.locator('.rate').nth(0).fill('65');await page.locator('.rate').nth(1).fill('35');await page.locator('#save-settings').click();
    await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
    const configured=(await read(a)).data;assert.deepEqual(configured.rates,[7500,2500]);assert.deepEqual(configured.nextRates,[6500,3500]);checks++;
+   await page.locator('#open-goal-plan').click();await page.locator('#goal-income').fill('1000');await page.locator('#goal-income-cadence').selectOption('weekly');
+   await page.locator('#goal-purpose-0').fill('Hogar de ejemplo');await page.locator('#goal-amount-0').fill('440');await page.locator('#goal-cadence-0').selectOption('biweekly');
+   await page.locator('.goal-external-fields').first().locator('summary').click();await page.locator('#goal-external-0').fill('400');await page.locator('#goal-external-cadence-0').selectOption('biweekly');await page.locator('#goal-budget-0').fill('800');await page.locator('#goal-budget-cadence-0').selectOption('biweekly');
+   await page.locator('#goal-purpose-1').fill('Ahorro de ejemplo');await page.locator('#goal-remainder').selectOption('1');await page.locator('#goal-plan-form button[type=submit]').click();
+   assert.equal((await read(a)).data.goalPlan,null,'a proposal must not write');checks++;
+   await page.locator('#apply-goal-plan').click();await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   const withGoals=(await read(a)).data;assert.deepEqual(withGoals.rates,[7500,2500]);assert.deepEqual(withGoals.nextRates,[2200,7800]);assert.equal(withGoals.goalPlan.income,100000);assert.equal((await read(b)).data.goalPlan,null);checks++;
+   await page.reload();await page.waitForFunction(()=>ready);await page.locator('.primary-nav a[href="#preferences-title"]').click();await page.locator('#open-goal-plan').click();
+   assert.equal(await page.locator('#goal-income').inputValue(),'1000.00');assert.equal(await page.locator('#goal-external-0').inputValue(),'400.00');await page.locator('#close-goal-plan').click();checks++;
    await page.locator('.primary-nav a[href="#operations-title"]').click();
+   await page.locator('#amount').fill('400');await page.locator('#source').selectOption('0');await page.locator('#income-allocation').selectOption('direct');await page.locator('#save-entry').click();await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   assert.deepEqual((await read(a)).data.entries.at(-1).rates,[10000,0]);assert.equal((await read(a)).data.goalPlan.income,100000);checks++;
    await page.locator('#opening-form').evaluate(e=>{e.closest('details').open=true;});
    await page.locator('#opening-1').fill('20');await page.locator('#save-opening').click();
    await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);

@@ -439,3 +439,21 @@ html { scroll-behavior: smooth; }
 /* Adaptación del menú fijo a las vistas con autenticación. */
 html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
 #feedback-form textarea { width:100%; }
+.goal-plan-modal { width:min(1040px,calc(100% - 24px)); max-height:90dvh; background:#fffaff; }
+.goal-plan-modal h2 { font:500 1.65rem/1.35 var(--heading-font); color:#713b83; }
+.goal-plan-modal .bucket-modal-header button { font-size:1.5rem; min-width:44px; }
+#goal-plan-form { display:grid; gap:18px; }
+.goal-plan-income { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:16px; }
+.goal-plan-items { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:16px; }
+.goal-plan-item { min-width:0; padding:18px; border:1px solid #d9c1f0; border-radius:18px; background:linear-gradient(145deg,#fff,#f1e6fa); }
+.goal-plan-item:nth-child(3n+2) { background:linear-gradient(145deg,#fff,#fce8f1); border-color:#efc5db; }
+.goal-plan-item:nth-child(3n) { background:linear-gradient(145deg,#fff,#edf5e0); border-color:#d0dfa9; }
+.goal-plan-item h3 { margin:0 0 12px; font:700 1.15rem/1.4 var(--body-font); overflow-wrap:anywhere; }
+.goal-plan-item label,.goal-plan-item button { margin-bottom:12px; }
+.goal-plan-item :is(input,select) { width:100%; }
+.goal-plan-item button { width:100%; font-size:.9rem; }
+.goal-plan-item .goal-plan-funded { display:grid; gap:10px; }
+#goal-plan-message { margin-top:18px; font-weight:700; }
+#goal-plan-message:empty { display:none; }
+#goal-plan-result { margin-bottom:18px; }
+.bucket-purpose { margin:0; color:#665171; font-size:.92rem; }

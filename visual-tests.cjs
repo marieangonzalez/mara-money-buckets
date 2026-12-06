@@ -50,6 +50,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#reset-mode').selectOption('balances');assert.match(await page.locator('#reset-description').innerText(),/no cambia tarjetas/);checks++;
    await page.screenshot({path:path.join(out,width+'-reinicio.png')});
    await page.keyboard.press('Escape');assert.equal(await page.locator('#open-reset').evaluate(e=>document.activeElement===e),true);checks++;
+   await page.locator('#open-goal-plan').click();
+   await page.locator('#goal-income').fill('1000');await page.locator('#goal-income-cadence').selectOption('weekly');
+   await page.locator('#goal-amount-0').fill('200');await page.locator('#goal-kind-1').selectOption('goal');await page.locator('#goal-amount-1').fill('500');await page.locator('#goal-months-1').fill('5');await page.locator('#goal-remainder').selectOption('2');
+   await page.locator('#goal-plan-form button[type=submit]').click();
+   assert.equal(await page.locator('#goal-plan-modal').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && e.scrollWidth<=e.clientWidth+1;}),true,'goal planner viewport');checks++;
+   assert.equal(await page.locator('#apply-goal-plan').isEnabled(),true);checks++;
+   await page.screenshot({path:path.join(out,width+'-metas.png')});
+   await page.keyboard.press('Escape');assert.equal(await page.locator('#open-goal-plan').evaluate(e=>document.activeElement===e),true);checks++;
   }
   assert.deepEqual(errors,[]);checks++;
   console.log(JSON.stringify({status:'PASS',visualLayoutChecks:checks,widths:[320,390,768,1440],screenshots:out,production:'blocked'},null,2));

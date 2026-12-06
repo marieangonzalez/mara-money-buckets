@@ -683,6 +683,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Fecha <input id="day" type="date" required></label>
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
+<label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
 <button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
@@ -848,6 +849,12 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="preferences-title">
 <h2 id="preferences-title">Configuración y respaldo</h2>
 <div class="workspace-grid">
+<section id="goal-plan-section" aria-labelledby="goal-plan-title">
+<h3 id="goal-plan-title">Un reparto según tus metas</h3>
+<p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p>
+<p id="goal-plan-summary" class="muted"></p>
+<button id="open-goal-plan" type="button">Planear mis porcentajes</button>
+</section>
 <details id="settings" open>
 <summary><h3>Configurar categorías y reparto</h3></summary>
 <p class="muted">Configura el porcentaje de distribución y la categoría de cada cuenta bancaria. Puedes modificar estos valores en cualquier momento. La suma de los porcentajes debe ser igual al 100 %.</p>
@@ -928,6 +935,26 @@ body.cloud-locked #home-overview { display:none; }
 <p aria-live="polite" id="feedback-status" role="status"></p>
 </form>
 </section>
+<dialog id="goal-plan-modal" class="goal-plan-modal" aria-labelledby="goal-dialog-title">
+<div class="bucket-modal-header"><h2 id="goal-dialog-title">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
+<p>Calcula primero tus aportes. El dinero que quede irá al bucket que elijas. Si los importes superan tus ingresos, podrás ajustar las metas antes de aplicar.</p>
+<form id="goal-plan-form">
+<label>Cargar un borrador preparado<input id="goal-plan-import" type="file" accept=".json,application/json"></label>
+<div class="goal-plan-income">
+<label>Ingreso disponible para repartir ($)<input id="goal-income" type="text" inputmode="decimal" required placeholder="0.00"></label>
+<label>Con qué frecuencia lo recibes<select id="goal-income-cadence"><option value="weekly">Cada semana</option><option value="biweekly">Cada dos semanas</option><option value="monthly" selected>Cada mes</option><option value="quarterly">Cada tres meses</option><option value="yearly">Cada año</option></select></label>
+</div>
+<p class="muted">Usa solo el dinero que tú repartirás. Un aporte de otra persona destinado al hogar se registra directamente en esa cuenta. El promedio usa 52 semanas o 26 aportes de cada dos semanas al año.</p>
+<datalist id="goal-purposes"><option value="Gastos compartidos del hogar"><option value="Vacaciones"><option value="Emergencias"><option value="Negocio"><option value="Gastos personales"><option value="Ahorro general"></datalist>
+<div id="goal-plan-items" class="goal-plan-items"></div>
+<label>Bucket que recibirá el dinero restante<select id="goal-remainder" required></select></label>
+<button type="submit">Calcular propuesta</button>
+</form>
+<p id="goal-plan-message" role="status" aria-live="polite"></p>
+<div id="goal-plan-result"></div>
+<div class="actions"><button id="apply-goal-plan" type="button" disabled>Aplicar a mis próximos ingresos</button><button id="cancel-goal-plan" type="button" class="secondary">Cancelar</button></div>
+<p class="muted spaced">Los importes mensuales son promedios. Los porcentajes se redondean a dos decimales y pueden variar unos centavos. Los ingresos y movimientos anteriores conservan su reparto.</p>
+</dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
 <footer class="assessment-footer">
@@ -951,7 +978,7 @@ const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const key = 'mara-money-v1';
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1125,6 +1152,60 @@ function coupleBudget(entries,month,reversed) {
 }
 
 const accountKey = name => name.trim().normalize('NFKC').toLowerCase();
+const fundingPeriods={weekly:52,biweekly:26,monthly:12,quarterly:4,yearly:1};
+const goalPeriodLabels={weekly:'Cada semana',biweekly:'Cada dos semanas',monthly:'Cada mes',quarterly:'Cada tres meses',yearly:'Cada año'};
+function validateGoalPlan(value,count) {
+  if(value===null || value===undefined)return null;
+  if(!value || !boundedInt(value.income,1,maxIncome) || !Object.hasOwn(fundingPeriods,value.cadence)
+    || !boundedInt(value.remainderAccount,0,count-1) || !Array.isArray(value.items) || value.items.length>count)
+    throw Error('Revisa el ingreso y el destino del dinero restante de tu plan.');
+  const items=value.items.map(item=>{
+    if(!item || !boundedInt(item.account,0,count-1) || typeof item.purpose!=='string' || item.purpose.length>120
+      || !['recurring','goal'].includes(item.kind) || !boundedInt(item.amount,item.kind==='goal'?1:0,maxIncome)
+      || !Object.hasOwn(fundingPeriods,item.cadence) || !boundedInt(item.funded,0,maxIncome) || !boundedInt(item.months,1,600))
+      throw Error('Revisa los importes y plazos de cada bucket.');
+    const externalAmount=item.externalAmount ?? 0,externalCadence=item.externalCadence ?? item.cadence;
+    const budgetAmount=item.budgetAmount ?? null,budgetCadence=item.budgetCadence ?? item.cadence;
+    if(!boundedInt(externalAmount,0,maxIncome) || !Object.hasOwn(fundingPeriods,externalCadence)
+      || !(budgetAmount===null || boundedInt(budgetAmount,0,maxIncome)) || !Object.hasOwn(fundingPeriods,budgetCadence))
+      throw Error('Revisa los aportes externos y el presupuesto compartido.');
+    return {account:item.account,purpose:item.purpose.trim(),kind:item.kind,amount:item.amount,cadence:item.cadence,funded:item.funded,months:item.months,externalAmount,externalCadence,budgetAmount,budgetCadence};
+  });
+  if(new Set(items.map(item=>item.account)).size!==items.length)throw Error('Hay un bucket repetido en el plan.');
+  return {income:value.income,cadence:value.cadence,remainderAccount:value.remainderAccount,items};
+}
+function proposeGoalRates(data,value) {
+  const plan=validateGoalPlan(value,data.accounts.length);
+  if(!plan)throw Error('Completa tu plan para calcular el reparto.');
+  const active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
+  if(!active.includes(plan.remainderAccount))throw Error('Elige un bucket activo para el dinero restante.');
+  const annualIncome=plan.income*fundingPeriods[plan.cadence];
+  const needs=data.accounts.map(()=>0);
+  for(const item of plan.items){
+    if(!active.includes(item.account))continue;
+    needs[item.account]=item.kind==='goal'?Math.ceil(Math.max(0,item.amount-item.funded)/item.months)*12:item.amount*fundingPeriods[item.cadence];
+  }
+  const remaining=annualIncome-sum(needs);
+  if(remaining<0)return {feasible:false,annualIncome,needs,shortfall:Math.ceil(-remaining/12),rates:null,plan};
+  const assigned=[...needs];assigned[plan.remainderAccount]+=remaining;
+  const exact=assigned.map(value=>value*10000);
+  const rates=exact.map(value=>Math.floor(value/annualIncome));
+  const order=active.filter(i=>assigned[i]>0).sort((a,b)=>exact[b]%annualIncome-exact[a]%annualIncome || a-b);
+  for(const index of order.slice(0,10000-sum(rates)))rates[index]++;
+  if(!validRates(rates,data.accounts.length,active.length))throw Error('No se pudo completar el reparto.');
+  return {feasible:true,annualIncome,needs,assigned,remaining,rates,plan};
+}
+function sharedGoalBudgets(data,plan) {
+  if(!plan)return [];
+  return plan.items.filter(item=>item.kind==='recurring' && !data.removedAccounts?.includes(item.account)
+    && (item.externalAmount>0 || item.budgetAmount!==null)).map(item=>{
+      const factor=fundingPeriods[item.budgetCadence];
+      const ownAnnual=item.amount*fundingPeriods[item.cadence],otherAnnual=item.externalAmount*fundingPeriods[item.externalCadence];
+      const total=Math.round((ownAnnual+otherAnnual)/factor);
+      return {account:item.account,cadence:item.budgetCadence,own:Math.round(ownAnnual/factor),other:Math.round(otherAnnual/factor),total,
+        expenses:item.budgetAmount,margin:item.budgetAmount===null?null:total-item.budgetAmount};
+    });
+}
 function validateAccounts(names,removed=[]) {
   if (!Array.isArray(names) || names.length > 1000
       || names.some(name => typeof name !== 'string' || !name.trim() || name.length > 60)
@@ -1217,7 +1298,8 @@ function validate(data) {
   return {version:1,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
-    coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length)};
+    coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length)};
 }
 
 const el = id => document.getElementById(id);
@@ -1279,9 +1361,12 @@ function cloudMessage(message,error=false) {
   }
 }
 function cloudLock() {
+  goalProposalTicket=null;
+  el('income-allocation').value='split';el('save-entry').textContent='Registrar y repartir';
   el('feedback-form').reset();el('feedback-status').textContent='';
+  el('goal-plan-form').reset();el('goal-plan-items').replaceChildren();el('goal-plan-result').replaceChildren();el('goal-plan-message').textContent='';
   document.querySelector('.skip-link').href = '#cloud-title';
-  for(const id of ['bucket-modal','reset-modal']) el(id).close();
+  for(const id of ['bucket-modal','reset-modal','goal-plan-modal']) el(id).close();
   ready = false;
   el('quick-menu').open = false;
   if (bankAccountSync) bankAccountSync.hidden = true;
@@ -1451,12 +1536,16 @@ function resetState(data,mode) {
 function incomeRates(day) {
   return day >= nextPlanStart && state.nextRates ? state.nextRates : state.rates;
 }
+function selectedIncomeRates(day,source) {
+  return el('income-allocation').value==='direct' && boundedInt(source,0,state.accounts.length-1)
+    ? state.accounts.map((_,index)=>index===source?10000:0) : [...incomeRates(day)];
+}
 
 function renderPreview() {
   const day = el('day').value;
-  const rates = incomeRates(day);
+  const rates = selectedIncomeRates(day,el('source').value===''?-1:Number(el('source').value));
   const hasNextPlan = day >= nextPlanStart && state.nextRates !== null;
-  el('plan').textContent = state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
+el('plan').textContent = el('income-allocation').value==='direct' ? 'Este aporte se registra completo en la cuenta elegida; no se reparte entre tus otras metas.' : state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
   const amount = units(el('amount').value);
   if (!boundedInt(amount,1,maxIncome)) {
     el('preview').textContent = '';
@@ -1799,20 +1888,13 @@ function renderCouple(preserveBank=true) {
   balances.innerHTML = table(['Sobrante disponible','Fondo de emergencia de él','Total bajo tu custodia'],
     [row([cash(available),cash(fund),cash(available+fund)])]);
   const actual = coupleBudget(state.coupleFinances,month,reversed);
-  const budgetRow = (label,planned,paid) => row([label,planned === null ? '—' : cash(planned),cash(paid),
-    planned === null ? '—' : cash(planned-paid)]);
-  const initialPaid = sum(entries.filter(({original}) => original.kind === 'clubInitial')
-    .map(({original,direction}) => direction * coupleShare(original)));
-  budget.innerHTML = '<p>Desde enero de 2027, aportación sugerida de '+cash(50000)+' cada dos viernes.</p>'
-    + table(['Concepto','Presupuesto de él','Real de él','Presupuesto − real'],[
-      budgetRow('Obligaciones del mes',actual.recurring ? 103224 : null,actual.regular),
-      budgetRow('Mensualidad del club · incluida arriba',actual.recurring ? 7624 : null,actual.clubMonthly),
-      budgetRow('Pago inicial del club · por separado',month === '2026-11' ? 76450 : null,actual.clubInitial)
-    ])
-    + '<p class="muted">Premium Travel Club. Pago inicial de '+cash(152900)+' con vencimiento el 27 nov 2026. Mensualidad de '
-    + cash(15248)+' desde enero de 2027. Del inicial, se han registrado '+cash(initialPaid)+' a su cargo.</p>'
-    + '<p>Recibido en el mes '+cash(actual.received)+' · Pagado a su cargo '+cash(actual.expenses)
-    + ' · Sobrante del mes antes del fondo '+cash(actual.received-actual.expenses)+'</p>';
+  const planned=sharedGoalBudgets(state,state.goalPlan);
+  budget.innerHTML=planned.length?planned.map(item=>
+    '<h4>'+safe(state.accounts[item.account])+' · '+goalPeriodLabels[item.cadence]+'</h4>'+table(['Concepto','Presupuesto'],[
+      row(['Tu aportación',cash(item.own)]),row(['Aportación de otra persona',cash(item.other)]),row(['Total reservado',cash(item.total)]),
+      row(['Responsabilidades presupuestadas',item.expenses===null?'Por definir':cash(item.expenses)]),row(['Margen previsto',item.margin===null?'Pendiente del presupuesto':cash(item.margin)])])
+  ).join(''):'<p class="muted">Define tus aportes y responsabilidades en Configuración → Planear mis porcentajes para ver aquí tu presupuesto compartido.</p>';
+  budget.innerHTML+='<p>Recibido en el mes '+cash(actual.received)+' · Pagado a su cargo '+cash(actual.expenses)+' · Sobrante del mes antes del fondo '+cash(actual.received-actual.expenses)+'</p>';
   history.innerHTML = entries.length ? table(
     ['N.º / fecha','Movimiento','Importe total','Parte de él','Cuenta o medio','Recibo o referencia','Disponible','Fondo','Corrección'],
     entries.slice().reverse().map(({entry,index,direction,available,fund}) => row([
@@ -1907,10 +1989,13 @@ function bucketCardsMarkup(posted, expected) {
   if (!indices.length) return '';
   return '<div class="bucket-card-grid">'+indices.map((i,n) => {
     const rate = incomeRates(localDay())[i];
+    const goal=state.goalPlan?.items.find(item=>item.account===i);
     const color = bucketColors[n % bucketColors.length];
     const width = Math.min(100, Math.max(0, rate/100));
     return '<article class="bucket-card" data-color="'+(n%bucketColors.length)+'">'+
       '<div class="bucket-card-header"><h5>'+safe(state.accounts[i])+'</h5><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'">Gestionar</button></div>'+
+      (state.purposes[i]?'<p class="bucket-purpose">'+safe(state.purposes[i])+'</p>':'')+
+      (goal?'<p class="bucket-purpose">'+(goal.kind==='goal'?'Meta: '+money(goal.amount)+' en '+goal.months+' meses.':'Aporte previsto: '+money(goal.amount)+' · '+goalPeriodLabels[goal.cadence].toLowerCase()+'.')+'</p>':'')+
       '<span class="bucket-card-label">Saldo registrado</span><strong class="bucket-card-amount">'+money(posted[i])+'</strong>'+
       '<div class="bucket-expected"><span>Saldo previsto</span><strong>'+money(expected[i])+'</strong></div>'+
       '<div class="bucket-caption"><span>Distribución de ingresos</span><strong>'+pct(rate)+'</strong></div>'+
@@ -1919,6 +2004,8 @@ function bucketCardsMarkup(posted, expected) {
 }
 
 function render(openEntryIndex) {
+  el('open-goal-plan').disabled=!ready || !activeIndices().length;
+  el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
   el('home-summary').innerHTML='<div><strong>'+activeIndices().length+'</strong><p>Buckets activos</p></div><div><strong>'+money(sum(balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted.filter((_,i)=>activeAccount(i))))+'</strong><p>Saldo registrado</p></div>';
   renderAccountOptions();
   el('bank-account-add').disabled = !ready;
@@ -2363,6 +2450,7 @@ for (const link of document.querySelectorAll('a[href="#settings"]')) {
   link.addEventListener('click',() => { el('settings').open = true; });
 }
 el('source').addEventListener('change',renderPreview);
+el('income-allocation').addEventListener('change',()=>{el('save-entry').textContent=el('income-allocation').value==='direct'?'Registrar aporte en esta cuenta':'Registrar y repartir';renderPreview();});
 el('entry').addEventListener('submit',event => {
   event.preventDefault();
   const day = el('day').value;
@@ -2376,11 +2464,11 @@ el('entry').addEventListener('submit',event => {
     say('Se alcanzó el límite de registros de esta copia.',true);
     return;
   }
-  const rates = [...incomeRates(day)];
+  const rates = selectedIncomeRates(day,source);
   const entry = {day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(() => false)};
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('amount').value = '';
+    el('amount').value = '';el('income-allocation').value='split';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say('Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
@@ -2711,6 +2799,122 @@ function showView(event) {
     });
   }
 }
+let goalProposalTicket=null;
+function goalPeriodOptions(selected){return Object.keys(fundingPeriods).map(key=>'<option value="'+key+'"'+(key===selected?' selected':'')+'>'+goalPeriodLabels[key]+'</option>').join('');}
+function invalidateGoalProposal(){goalProposalTicket=null;el('apply-goal-plan').disabled=true;el('goal-plan-result').replaceChildren();el('goal-plan-message').textContent='';}
+function updateGoalItemFields(section){
+  const index=Number(section.dataset.goalAccount),goal=el('goal-kind-'+index).value==='goal';
+  section.querySelector('.goal-amount-label').textContent=goal?'Objetivo total ($)':'Gasto o aporte necesario ($)';
+  section.querySelector('.goal-recurring-cadence').hidden=goal;
+  section.querySelector('.goal-savings-fields').hidden=!goal;
+  section.querySelector('.goal-external-fields').hidden=goal;
+  for(const field of section.querySelectorAll('.goal-external-fields input,.goal-external-fields select'))field.disabled=goal;
+  for(const field of section.querySelectorAll('.goal-savings-fields input'))field.disabled=!goal;
+}
+function readGoalForm(){
+  return validateGoalPlan({income:units(el('goal-income').value),cadence:el('goal-income-cadence').value,
+    remainderAccount:el('goal-remainder').value===''?-1:Number(el('goal-remainder').value),
+    items:activeIndices().map(index=>{
+      const kind=el('goal-kind-'+index).value;
+      return {account:index,purpose:el('goal-purpose-'+index).value.trim(),kind,amount:units(el('goal-amount-'+index).value),
+        cadence:kind==='goal'?'monthly':el('goal-cadence-'+index).value,
+        funded:kind==='goal'?units(el('goal-funded-'+index).value):0,months:kind==='goal'?Number(el('goal-months-'+index).value):1,
+        externalAmount:kind==='goal'?0:units(el('goal-external-'+index).value),externalCadence:el('goal-external-cadence-'+index).value,
+        budgetAmount:kind==='goal' || el('goal-budget-'+index).value.trim()===''?null:units(el('goal-budget-'+index).value),budgetCadence:el('goal-budget-cadence-'+index).value};
+    })},state.accounts.length);
+}
+function openGoalPlanner(draft=null){
+  if(!ready || !cloudUser || !activeIndices().length)return;
+  if(cloudWriting || cloudPending || cloudInFlight || cloudFailed)return say('Espera a que tus cambios estén guardados antes de preparar el plan.',true);
+  const plan=draft || state.goalPlan;
+  el('goal-income').value=plan?(plan.income/100).toFixed(2):'';
+  el('goal-income-cadence').value=plan?.cadence || 'monthly';
+  el('goal-remainder').innerHTML='<option value="">Selecciona un bucket</option>'+options();
+  el('goal-remainder').value=plan && activeAccount(plan.remainderAccount)?String(plan.remainderAccount):'';
+  el('goal-plan-items').innerHTML=activeIndices().map(index=>{
+    const item=plan?.items.find(item=>item.account===index) || {purpose:state.purposes[index],kind:'recurring',amount:0,cadence:'monthly',funded:0,months:12};
+    return '<section class="goal-plan-item" data-goal-account="'+index+'" aria-labelledby="goal-name-'+index+'"><h3 id="goal-name-'+index+'">'+safe(state.accounts[index])+'</h3>'
+      +'<label>Para qué usarás este bucket<input id="goal-purpose-'+index+'" maxlength="120" list="goal-purposes" value="'+safe(item.purpose)+'" placeholder="Elige o escribe un destino"></label>'
+      +'<label>Cómo quieres planearlo<select id="goal-kind-'+index+'"><option value="recurring"'+(item.kind==='recurring'?' selected':'')+'>Gasto o aporte periódico</option><option value="goal"'+(item.kind==='goal'?' selected':'')+'>Ahorrar para una meta</option></select></label>'
+      +'<label><span class="goal-amount-label">Importe ($)</span><input id="goal-amount-'+index+'" inputmode="decimal" type="text" value="'+(item.amount/100).toFixed(2)+'" required></label>'
+      +'<label class="goal-recurring-cadence">Frecuencia del gasto o aporte<select id="goal-cadence-'+index+'">'+goalPeriodOptions(item.cadence)+'</select></label>'
+      +'<details class="goal-external-fields"><summary>Presupuesto compartido (opcional)</summary><p class="muted">Los otros aportes se muestran por separado; no se añaden a tu ingreso ni a tu reparto.</p>'
+      +'<label>Aporte de otra persona ($)<input id="goal-external-'+index+'" type="text" inputmode="decimal" value="'+((item.externalAmount ?? 0)/100).toFixed(2)+'"></label><label>Frecuencia de ese aporte<select id="goal-external-cadence-'+index+'">'+goalPeriodOptions(item.externalCadence || item.cadence)+'</select></label>'
+      +'<label>Responsabilidades conjuntas presupuestadas ($)<input id="goal-budget-'+index+'" type="text" inputmode="decimal" value="'+(item.budgetAmount===null || item.budgetAmount===undefined?'':(item.budgetAmount/100).toFixed(2))+'" placeholder="Por definir"></label><label>Frecuencia del presupuesto conjunto<select id="goal-budget-cadence-'+index+'">'+goalPeriodOptions(item.budgetCadence || item.cadence)+'</select></label></details>'
+      +'<div class="goal-savings-fields"><label>Ya reservado para esta meta ($)<input id="goal-funded-'+index+'" inputmode="decimal" type="text" value="'+(item.funded/100).toFixed(2)+'"></label><button class="secondary" type="button" data-goal-use-balance="'+index+'">Usar saldo registrado</button>'
+      +'<label>En cuántos meses quieres completarla<input id="goal-months-'+index+'" type="number" min="1" max="600" step="1" value="'+item.months+'"></label></div></section>';
+  }).join('');
+  for(const section of el('goal-plan-items').children)updateGoalItemFields(section);
+  invalidateGoalProposal();if(!el('goal-plan-modal').open)el('goal-plan-modal').showModal();el('goal-income').focus();
+}
+el('open-goal-plan').addEventListener('click',()=>openGoalPlanner());
+el('goal-plan-import').addEventListener('change',async event=>{
+  const file=event.target.files[0],epoch=cloudEpoch,user=cloudUser?.id;event.target.value='';if(!file)return;
+  try{
+    if(file.size>1024*1024)throw Error('El borrador es demasiado grande.');
+    const raw=JSON.parse(await file.text());
+    if(epoch!==cloudEpoch || user!==cloudUser?.id || !ready)return;
+    if(raw.format!=='money-smart-goal-draft' || raw.version!==1 || !Array.isArray(raw.items) || raw.items.length>1000)throw Error('Este archivo no es un borrador de metas válido.');
+    const match=name=>typeof name==='string'?activeIndices().find(i=>accountKey(state.accounts[i])===accountKey(name)):undefined;
+    const missing=[],items=[];
+    for(const item of raw.items){const account=match(item.accountName);if(account===undefined){missing.push(String(item.accountName || 'Sin nombre'));continue;}items.push({...item,account});}
+    const remainder=match(raw.remainderAccountName);
+    const draft=validateGoalPlan({income:raw.income,cadence:raw.cadence,remainderAccount:remainder ?? activeIndices()[0],items},state.accounts.length);
+    if(remainder===undefined)draft.remainderAccount=-1;
+    openGoalPlanner(draft);
+    el('goal-plan-message').textContent='Borrador cargado. Revisa los destinos, completa tus otras metas y calcula la propuesta. Todavía no se guardó ningún cambio.'+(missing.length?' No se encontraron estos buckets: '+missing.join(', ')+'.':'');
+  }catch(error){if(epoch!==cloudEpoch || user!==cloudUser?.id)return;el('goal-plan-message').textContent='No se pudo cargar el borrador. '+error.message;}
+});
+for(const id of ['close-goal-plan','cancel-goal-plan'])el(id).addEventListener('click',()=>el('goal-plan-modal').close());
+el('goal-plan-form').addEventListener('input',invalidateGoalProposal);
+el('goal-plan-items').addEventListener('change',event=>{
+  if(event.target.id.startsWith('goal-kind-'))updateGoalItemFields(event.target.closest('.goal-plan-item'));
+  invalidateGoalProposal();
+});
+el('goal-plan-items').addEventListener('click',event=>{
+  const button=event.target.closest('[data-goal-use-balance]');if(!button)return;
+  const index=Number(button.dataset.goalUseBalance);
+  if(!boundedInt(index,0,state.accounts.length-1) || !activeAccount(index))return;
+  const balance=balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[index];
+  el('goal-funded-'+index).value=(Math.max(0,balance)/100).toFixed(2);invalidateGoalProposal();
+});
+el('goal-plan-form').addEventListener('submit',event=>{
+  event.preventDefault();invalidateGoalProposal();
+  try{
+    const proposal=proposeGoalRates(state,readGoalForm());
+    if(!proposal.feasible){el('goal-plan-message').textContent='Tus gastos y metas superan el ingreso disponible. Faltan aproximadamente '+money(proposal.shortfall)+' al mes. Ajusta los importes o amplía los plazos para volver a calcular.';return;}
+    const perIncome=allocate(proposal.plan.income,proposal.rates);
+    const rows=activeIndices().map(index=>row([safe(state.accounts[index]),safe(proposal.plan.items.find(item=>item.account===index)?.purpose || state.purposes[index] || 'Sin destino definido'),money(Math.round(proposal.needs[index]/12)),pct(proposal.rates[index]),money(perIncome[index])]));
+    el('goal-plan-result').innerHTML='<p>Ingreso mensual promedio disponible: <strong>'+money(Math.round(proposal.annualIncome/12))+'</strong>.</p>'
+      +table(['Bucket','Destino','Necesidad mensual','Porcentaje propuesto','Por cada ingreso indicado'],rows)
+      +'<p class="spaced">Dinero restante asignado a <strong>'+safe(state.accounts[proposal.plan.remainderAccount])+'</strong>: aproximadamente '+money(Math.round(proposal.remaining/12))+' al mes.</p>';
+    for(const shared of sharedGoalBudgets(state,proposal.plan)){
+      el('goal-plan-result').insertAdjacentHTML('beforeend','<h3>Presupuesto compartido · '+safe(state.accounts[shared.account])+'</h3><p>'+goalPeriodLabels[shared.cadence]+'</p>'+table(['Concepto','Importe'],[
+        row(['Tu aportación',cash(shared.own)]),row(['Otro aporte',cash(shared.other)]),row(['Total reservado',cash(shared.total)]),row(['Responsabilidades',shared.expenses===null?'Por definir':cash(shared.expenses)]),row(['Margen previsto',shared.margin===null?'Pendiente del presupuesto':cash(shared.margin)])])+(shared.margin!==null && shared.margin<0?'<p class="error">Los aportes indicados no cubren este presupuesto compartido. Revisa los importes antes de aplicar.</p>':''));
+    }
+    const zero=activeIndices().filter(i=>proposal.rates[i]===0).length;
+    if(sharedGoalBudgets(state,proposal.plan).some(item=>item.margin!==null && item.margin<0)){
+      el('goal-plan-message').textContent='Los aportes indicados no cubren el presupuesto compartido. Ajusta los importes y vuelve a calcular antes de aplicar.';return;
+    }
+    el('goal-plan-message').textContent='Propuesta completa: 100 % de tus ingresos.'+(zero?' '+zero+' bucket(s) quedan en 0 %. Revisa si necesitan un importe antes de aplicar.':'');
+    goalProposalTicket={proposal,user:cloudUser.id,epoch:cloudEpoch,state:JSON.stringify(state),form:JSON.stringify(proposal.plan)};
+    el('apply-goal-plan').disabled=false;
+  }catch(error){el('goal-plan-message').textContent=error.message;}
+});
+el('apply-goal-plan').addEventListener('click',()=>{
+  try{
+    const ticket=goalProposalTicket;
+    if(!ticket || !ready || !cloudUser || ticket.user!==cloudUser.id || ticket.epoch!==cloudEpoch || ticket.state!==JSON.stringify(state)
+      || ticket.form!==JSON.stringify(readGoalForm()))throw Error('Tu plan o tus datos cambiaron. Calcula de nuevo la propuesta antes de aplicarla.');
+    const proposal=ticket.proposal,plan=localDay()>=nextPlanStart && state.nextRates!==null?'nextRates':'rates';
+    const purposes=state.purposes.map((purpose,index)=>proposal.plan.items.find(item=>item.account===index)?.purpose ?? purpose);
+    if(save({...state,[plan]:proposal.rates,purposes,provisional:false,goalPlan:proposal.plan})){
+      invalidateGoalProposal();el('goal-plan-modal').close();renderSettings();render();say('Propuesta aplicada a tus próximos ingresos. Espera «Guardado en la nube» para confirmar la sincronización.');
+    }else{el('goal-plan-message').textContent=el('status').textContent || 'No se pudo guardar el plan. Revisa tu sesión y la sincronización.';}
+  }catch(error){el('goal-plan-message').textContent=error.message;el('apply-goal-plan').disabled=true;}
+});
+
+
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
 document.addEventListener('click',event=>{
   if(!event.target.closest('[data-new-bucket]'))return;
