@@ -55,7 +55,7 @@ header::after {
   mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.58' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper)'/%3E%3C/svg%3E");
 }
-.hero, main, .quick-menu { max-width: 1380px; margin: auto; }
+.hero, main { max-width: 1380px; margin: auto; }
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(190px, 38%);
@@ -132,84 +132,6 @@ html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
   z-index: 2;
   border-bottom: 1px solid var(--line);
   background: #fff8fa;
-}
-.quick-menu { position: relative; padding: 7px clamp(12px, 3vw, 28px); }
-.quick-menu > summary {
-  display: inline-flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 13px;
-  border: 1px solid #d2abdc;
-  border-radius: 100px;
-  background: #f6e9fb;
-  color: #59266c;
-  box-shadow: 0 2px 0 #e2bee7;
-  font: 400 1.05rem/1.2 var(--display);
-  list-style: none;
-}
-.quick-menu > summary::-webkit-details-marker { display: none; }
-.quick-menu > summary::after {
-  width: .48em;
-  height: .48em;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  content: "";
-  transform: translateY(-.12em) rotate(45deg);
-}
-.quick-menu[open] > summary::after { transform: translateY(.12em) rotate(225deg); }
-.quick-menu > summary:hover { background: #efd9f5; }
-.quick-current {
-  color: var(--muted);
-  font: 650 .79rem/1.25 var(--body-font);
-}
-.quick-links {
-  position: absolute;
-  inset: calc(100% + 5px) auto auto clamp(12px, 3vw, 28px);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  width: min(515px, calc(100% - 24px));
-  max-height: min(70vh, 480px);
-  overflow: auto;
-  padding: 13px;
-  border: 1px solid #e3c8e8;
-  border-radius: 16px;
-  background: #fffaff;
-  box-shadow: 0 8px 25px #48204732;
-}
-.quick-menu:not([open]) .quick-links { display: none; }
-.quick-links a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 39px;
-  padding: 5px 11px;
-  border: 1px solid var(--link-edge, #e7adcf);
-  border-radius: 100px;
-  background: var(--link-fill, #fce0f1);
-  color: var(--link-ink, #752353);
-  box-shadow: 0 2px 0 var(--link-edge, #e7adcf);
-  font: 400 1.02rem/1.2 var(--display);
-  text-align: center;
-  text-decoration: none;
-  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
-}
-.quick-links a:nth-child(3n+2) { --link-fill: #ede1ff; --link-edge: #c6a8e8; --link-ink: #59267d; }
-.quick-links a:nth-child(3n) { --link-fill: #eef5bd; --link-edge: #c5d389; --link-ink: #485020; }
-.quick-links a:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 0 var(--link-edge, #e7adcf), 0 6px 9px #57275925;
-}
-.quick-links a[aria-current="location"] {
-  border-color: #753c84;
-  background: #693578;
-  color: #fff;
-  box-shadow: 0 2px 0 #462251;
-}
-.quick-links a:active { transform: translateY(1px); box-shadow: none; }
-@media (prefers-reduced-motion: reduce) {
-  .quick-links a { transition: none; }
 }
 
 main {
@@ -327,8 +249,6 @@ td button, .money { white-space: nowrap; }
   .hero-art { display: block; width: min(100%, 240px); justify-self: center; margin-top: 14px; }
   .hero-tag { justify-content: center; }
   .brand { justify-content: center; text-align: center; }
-  .quick-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(360px, calc(100% - 24px)); }
-  .quick-links a { padding: 5px 8px; }
   main { gap: 24px; }
   th, td { padding: 7px 8px; }
 }
@@ -467,23 +387,6 @@ body.cloud-locked #home-overview { display:none; }
 </header>
 <div class="nav-bar">
 <nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
-<details id="quick-menu" class="quick-menu">
-<summary>Menú de secciones <span id="quick-current" class="quick-current" aria-hidden="true"></span></summary>
-<nav class="quick-links" aria-label="Accesos rápidos">
-  <a href="#account-balances">Saldos</a>
-  <a href="#income">Ingresos</a>
-  <a href="#spending">Gastos</a>
-  <a href="#moves">Transferencias</a>
-  <a href="#credit-cards">Tarjetas</a>
-  <a href="#couple-finances">Finanzas de pareja</a>
-  <a href="#history-section">Historial</a>
-  <a href="#projection-title">Análisis</a>
-  <a href="#report-title">Reportes</a>
-  <a href="#goal-plan-section">Metas</a>
-  <a href="#settings">Reparto</a>
-  <a href="#backup-section">Respaldo y sesión</a>
-</nav>
-</details>
 <div id="cloud-status-bar" hidden>
   <p id="cloud-sync-state" role="status" aria-live="polite"></p>
   <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
@@ -1318,7 +1221,6 @@ function cloudLock() {
   document.querySelector('.skip-link').href = '#cloud-title';
   for(const id of ['bucket-modal','reset-modal','goal-plan-modal']) el(id).close();
   ready = false;
-  el('quick-menu').open = false;
   if (bankAccountSync) bankAccountSync.hidden = true;
   bankAccountSync = null;
   document.body.classList.add('cloud-locked');
@@ -1352,12 +1254,11 @@ function cloudUnlock() {
   el('cloud-user').textContent = 'Sesión: ' + cloudUser.email;
   ready = true;
   renderSettings(); renderOpening(); render();
-  const target = quickDestinations.find(({link}) => link.hash === location.hash)?.section;
-  if (target) {
+  const target = el(location.hash.slice(1));
+  if (target && target.closest('main') && target.getClientRects().length) {
     if (target.matches('details')) target.open = true;
     target.scrollIntoView?.();
   }
-  scheduleQuickLinkUpdate();
 }
 async function cloudLoad(user,draftId=listCloudDrafts(user.id)[0],discardId=null) {
   const epoch = ++cloudEpoch;
@@ -2714,55 +2615,6 @@ el('backup').addEventListener('change',async event => {
 });
 // Do not expose the dashboard until authentication and cloud loading complete.
 const quickBar = document.querySelector('.nav-bar');
-const quickMenu = el('quick-menu');
-const quickSummary = quickMenu.querySelector('summary');
-const quickDestinations = [...quickMenu.querySelectorAll('a[href^="#"]')].map(link => ({
-  link,section:el(link.hash.slice(1))
-}));
-let quickLinkUpdateQueued = false;
-function markQuickLink(current) {
-  el('quick-current').textContent = '· '+current.textContent;
-  for (const {link} of quickDestinations) {
-    if (link === current) link.setAttribute('aria-current','location');
-    else link.removeAttribute('aria-current');
-  }
-}
-function scheduleQuickLinkUpdate() {
-  if (quickLinkUpdateQueued || !ready) return;
-  quickLinkUpdateQueued = true;
-  const update = () => {
-    quickLinkUpdateQueued = false;
-    if (!ready) return;
-    const threshold = Math.max(0,quickBar.getBoundingClientRect().bottom) + 48;
-    const bottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-    const visible=quickDestinations.filter(({section})=>section.getClientRects().length);
-    if(!visible.length) { el('quick-current').textContent=''; return; }
-    const current = bottom ? visible.at(-1)
-      : visible.findLast(({section}) => section.getBoundingClientRect().top <= threshold) ?? visible[0];
-    markQuickLink(current.link);
-  };
-  if (window.requestAnimationFrame) window.requestAnimationFrame(update);
-  else window.setTimeout(update,0);
-}
-for (const {link,section} of quickDestinations) {
-  section.tabIndex = -1;
-  link.addEventListener('click',() => {
-    quickMenu.open = false;
-    markQuickLink(link);
-    section.focus({preventScroll:true});
-  });
-}
-document.addEventListener('click',event => {
-  if (quickMenu.open && !quickMenu.contains(event.target)) quickMenu.open = false;
-});
-document.addEventListener('keydown',event => {
-  if (event.key === 'Escape' && quickMenu.open) {
-    quickMenu.open = false;
-    quickSummary.focus();
-  }
-});
-window.addEventListener('scroll',scheduleQuickLinkUpdate,{passive:true});
-window.addEventListener('resize',scheduleQuickLinkUpdate);
 const updateNavHeight = () => document.documentElement.style.setProperty('--nav-height',quickBar.getBoundingClientRect().height+'px');
 new ResizeObserver(updateNavHeight).observe(quickBar);
 updateNavHeight();
@@ -2781,7 +2633,6 @@ function showView(event) {
     const title=section.getAttribute('aria-labelledby');
     section.hidden=view==='home' || (view==='settings'?title!=='preferences-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
   }
-  scheduleQuickLinkUpdate();
   const views=['home','operations','reports','settings'];
   document.querySelectorAll('.primary-nav a').forEach((link,i)=>{
     if(views[i]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
