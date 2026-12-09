@@ -748,11 +748,14 @@ body.cloud-locked #home-overview { display:none; }
 <dialog id="reset-modal" aria-labelledby="reset-title"><h3 id="reset-title">Volver a empezar</h3>
 <form id="reset-form"><label>Qué deseas hacer <select id="reset-mode" aria-describedby="reset-description"><option value="balances">Balances a $0</option><option value="movements">Eliminar movimientos</option><option value="all">Reinicio completo</option></select></label>
 <p id="reset-description" class="note" aria-live="polite"></p>
-<p>Primero descarga y comprueba tu respaldo. Después escribe REINICIAR para confirmar.</p>
+<p id="reset-simple-help">Al confirmar, se solicitará automáticamente la descarga de un respaldo de tu información. No necesitas escribir nada.</p>
+<div id="reset-destructive-fields" hidden>
+<p>Esta acción elimina información. Descarga y comprueba tu respaldo, marca la casilla y escribe <strong>REINICIAR</strong> en mayúsculas, sin espacios.</p>
 <button id="reset-backup" type="button">Descargar mi respaldo antes de continuar</button>
-<label class="backup-check"><input id="backup-confirmed" type="checkbox" required> He guardado y comprobado el respaldo</label>
-<label>Confirmación <input id="reset-confirmation" required pattern="REINICIAR" autocomplete="off"></label>
-<div class="actions"><button type="submit">Confirmar reinicio de mis datos</button><button id="cancel-reset" type="button" class="secondary">Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
+<label class="backup-check"><input id="backup-confirmed" type="checkbox" disabled> He guardado y comprobado el respaldo</label>
+<label>Escribe REINICIAR para confirmar <input id="reset-confirmation" disabled pattern="REINICIAR" placeholder="REINICIAR" autocomplete="off"></label>
+</div>
+<div class="actions"><button id="confirm-reset" type="submit">Respaldar y poner balances en $0</button><button id="cancel-reset" type="button" class="secondary" autofocus>Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
 <dialog id="goal-plan-modal" class="goal-plan-modal" aria-labelledby="goal-dialog-title">
 <div class="bucket-modal-header"><h2 id="goal-dialog-title">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
 <p>Calcula primero tus aportes. El dinero que quede irá al bucket que elijas. Si los importes superan tus ingresos, podrás ajustar las metas antes de aplicar.</p>
@@ -2423,13 +2426,29 @@ el('entry').addEventListener('submit',event => {
 let resetTicket=null;
 const resetIdle=()=>ready && cloudUser && !cloudPending && !cloudInFlight && !cloudWriting && !cloudFailed;
 function describeReset() {
+  const mode=el('reset-mode').value;
+  const simple=mode==='balances';
+  el('reset-simple-help').hidden=!simple;
+  el('reset-destructive-fields').hidden=simple;
+  for(const id of ['backup-confirmed','reset-confirmation']) {
+    el(id).disabled=simple;
+    el(id).required=!simple;
+  }
+  el('reset-backup').disabled=simple;
+  el('confirm-reset').textContent=simple?'Respaldar y poner balances en $0':mode==='movements'?'Eliminar mis movimientos':'Reiniciar toda mi información';
   el('reset-description').textContent = {
     balances:'Pone los balances bancarios en $0. Conserva cuentas, porcentajes e historial; no cambia tarjetas ni finanzas de pareja.',
     movements:'Borra tus movimientos bancarios, de tarjetas y de pareja y pone sus balances en $0. Conserva cuentas, tarjetas y porcentajes.',
     all:'Elimina tus cuentas, buckets, tarjetas, movimientos y configuraciones financieras. Conserva tu acceso y contraseña.'
-  }[el('reset-mode').value];
+  }[mode];
 }
-el('reset-mode').addEventListener('change',describeReset);
+el('reset-mode').addEventListener('change',()=>{
+  resetTicket=null;
+  el('backup-confirmed').checked=false;
+  el('reset-confirmation').value='';
+  el('reset-status').textContent='';
+  describeReset();
+});
 function openReset() {
   if(!resetIdle()) return say('Espera a que tus datos estén guardados en la nube antes de reiniciar.',true);
   const modal=el('reset-modal');
@@ -2448,11 +2467,22 @@ el('reset-backup').addEventListener('click',()=>{
 });
 el('reset-form').addEventListener('submit',event=>{
   event.preventDefault();
-  if(!resetIdle() || !resetTicket || resetTicket.userId!==cloudUser.id || resetTicket.epoch!==cloudEpoch || resetTicket.snapshot!==JSON.stringify(state)
-    || !el('backup-confirmed').checked || el('reset-confirmation').value!=='REINICIAR') {
-    el('reset-status').textContent='Descarga un respaldo actualizado, compruébalo y escribe REINICIAR.'; return;
+  if(!resetIdle()) {
+    el('reset-status').textContent='Espera a que tus cambios estén guardados en la nube antes de continuar.'; return;
   }
-  if(save(resetState(state,el('reset-mode').value))) {
+  const mode=el('reset-mode').value;
+  if(!['balances','movements','all'].includes(mode)) return;
+  if(mode==='balances') {
+    try {
+      downloadFile(JSON.stringify(state,null,2),'application/json','Mara-Money-respaldo-'+localDay()+'.json');
+    } catch(error) {
+      el('reset-status').textContent='No se pudo solicitar el respaldo. No se cambió ningún dato.'; return;
+    }
+  } else if(!resetTicket || resetTicket.userId!==cloudUser.id || resetTicket.epoch!==cloudEpoch || resetTicket.snapshot!==JSON.stringify(state)
+    || !el('backup-confirmed').checked || el('reset-confirmation').value!=='REINICIAR') {
+    el('reset-status').textContent='Descarga un respaldo actualizado, compruébalo y escribe REINICIAR en mayúsculas, sin espacios.'; return;
+  }
+  if(save(resetState(state,mode))) {
     resetTicket=null; el('reset-modal').close(); resetCardForms(); renderSettings(); renderOpening(); render();
     say('Reinicio aplicado a tu usuario. Espera la confirmación Guardado en la nube.');
   } else {
