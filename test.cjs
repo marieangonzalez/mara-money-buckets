@@ -1,14 +1,19 @@
 const fs=require('fs'),assert=require('node:assert/strict');
+const {configureAssets,withTestBase,loadTestPage}=require('./test-assets.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER ? {executablePath:process.env.TEST_BROWSER}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}}), errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',route=>route.abort()); // Never contact production, fonts, or Supabase.
- await page.setContent(fs.readFileSync('index.html','utf8'),{waitUntil:'load'});
+ await configureAssets(page); // Never contact production or Supabase.
+ await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
  assert.deepEqual(errors,[],'startup errors');
  const result=await page.evaluate(()=>{
    const check=(v,m)=>{if(!v)throw Error(m);};
+   const assertThrows=(operation,pattern)=>{
+     try { operation(); } catch (error) { check(pattern.test(error.message),error.message); return; }
+     throw Error('Se esperaba un error.');
+   };
    let n=validate(initial());check(n.accounts.length===0,'empty initial');
    n=addBucket(n,'Ahorros');check(n.rates[0]===10000,'first bucket allocation');
    n=addBucket(n,'Gastos');n.opening=[12345,50];
@@ -30,11 +35,36 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
    let pending=false;try{removeBucket({...addBucket(addBucket(initial(),'A'),'B'),entries:[entry]},0,1,'2026-12-04')}catch{pending=true}check(pending,'salidas pendientes bloqueadas');
    const incoming=removeBucket({...addBucket(addBucket(initial(),'A'),'B'),entries:[entry]},1,0,'2026-12-04');
    check(incoming.entries[0].cancelled.includes(1),'entradas pendientes canceladas');
+   const kept=removeBucket({...addBucket(addBucket(initial(),'Uno'),'Dos'),opening:[5000,1000]},0,1,'2026-12-04',{transfer:false});
+   check(kept.manualTransfers.length===0 && kept.opening[0]===5000 && kept.rates[1]===10000,'saldo conservado en histórico con porcentaje redistribuido');
+   const last=removeBucket(addBucket(initial(),'Último'),0,-1,'2026-12-04',{transfer:false});
+   check(last.removedAccounts.length===1 && last.rates[0]===0,'eliminar último bucket conservando identidad histórica');
+   const restarted=addBucket(last,'Último');
+   check(restarted.accounts.length===2 && restarted.rates[1]===10000 && restarted.removedAccounts[0]===0,'nuevo primer bucket tras eliminar todos');
+   const emptyFund={...addBucket(initial(),'Fondo'),coupleSavings:{account:0,label:'Emergencia'}};
+   const closedFund=removeBucket(emptyFund,0,-1,'2026-12-04',{transfer:false});
+   check(closedFund.coupleSavings===null && closedFund.removedAccounts[0]===0,'cerrar el último bucket con fondo vacío');
+   const contribution={day:'2026-12-02',kind:'contribution',amount:2000,note:'Prueba',reference:'',account:'Fondo',reverses:null};
+   const deposit={...contribution,kind:'deposit',account:'',savings:emptyFund.coupleSavings};
+   assertThrows(()=>removeBucket({...emptyFund,coupleFinances:[contribution,deposit]},0,-1,'2026-12-04',{transfer:false}),/saldo reservado/);
+   const multiple=addBucket(addBucket(initial(),'Origen'),'Destino');
+   const largeIncome={...entry,amount:maxIncome,rates:[10000,0],parts:[maxIncome,0]};
+   const closedLarge=removeBucket({...multiple,opening:[100,0],entries:[largeIncome]},0,1,'2026-12-04');
+   const largeBalance=balancesFor(closedLarge.entries,[],closedLarge.opening,closedLarge.manualTransfers).posted;
+   check(closedLarge.manualTransfers.length===2 && largeBalance[0]===0 && largeBalance[1]===maxIncome+100,'trasladar un saldo superior al límite de un movimiento');
+   const three=addBucket(addBucket(addBucket(initial(),'Origen'),'Destino'),'Activo');
+   const threeEntry={...entry,rates:[1000,4000,5000],parts:[1000,4000,5000],done:[false,false,false]};
+   const closedDestination=removeBucket({...three,entries:[threeEntry]},1,2,'2026-12-04',{transfer:false});
+   state=closedDestination;
+   check(recordTouchesRemoved('entries',0) && recordTouchesRemoved('entries',0,1) && !recordTouchesRemoved('entries',0,2),'la otra transferencia activa puede cancelarse');
+   const resetBalances=resetState(closedLarge,'balances');
+   const resetBalance=balancesFor(resetBalances.entries,[],resetBalances.opening,resetBalances.manualTransfers).posted;
+   check(resetBalance.every(amount=>amount===0) && resetBalances.manualTransfers.every(record=>record.archived),'reiniciar saldos conserva los traslados archivados');
    state=n; ready=true;cloudUser={id:'test-user'};document.body.classList.remove('cloud-locked');renderSettings();renderOpening();render();
-   return {tests:14,active:activeIndices().length};
+   return {tests:22,active:activeIndices().length};
  });
  await page.evaluate(()=>{location.hash='operations-title';showView();el('cloud-access').hidden=true;});
- await page.locator('#open-buckets').click();assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
+ await page.locator('[data-manage-bucket]').first().click();assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),false);
  await page.evaluate(()=>{location.hash='preferences-title';showView();document.getElementById('backup-section').open=true;});
  await page.locator('#open-reset').click();

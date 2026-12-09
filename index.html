@@ -2,17 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Money Smart Buckets</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@400..700&amp;family=Quicksand:wght@400;500;600;700&amp;display=swap">
 <style>
-@font-face {
-  font-family: "Mara Shooting Star";
-  src: local("Shooting Star - personal use Regular"), local("Shooting Star - personal use"),
-       local("ShootingStar-personaluse");
-  font-style: normal;
-  font-weight: 400;
-}
 :root {
   color-scheme: light;
   --ink: #321741;
@@ -22,7 +15,6 @@
   --surface: #fffaff;
   --pale: #f9eafa;
   --display: "DynaPuff", cursive;
-  --sticker-font: "Mara Uploaded Font", "DynaPuff", "Mara Shooting Star", "Shooting Star - personal use", var(--display);
   --body-font: "Quicksand", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -100,7 +92,7 @@ header::after {
   margin: 0;
   padding: .04em 0 .10em;
   color: #ffd2eb;
-  font: 400 clamp(2.15rem, 5.1vw, 4.55rem)/1.15 var(--sticker-font);
+  font: 400 clamp(2.15rem, 5.1vw, 4.55rem)/1.15 var(--display);
   letter-spacing: -.035em;
   paint-order: stroke fill;
   -webkit-text-stroke: clamp(2px, .042em, 4px) #50226b;
@@ -153,7 +145,7 @@ html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
   background: #f6e9fb;
   color: #59266c;
   box-shadow: 0 2px 0 #e2bee7;
-  font: 400 1.05rem/1.2 var(--sticker-font);
+  font: 400 1.05rem/1.2 var(--display);
   list-style: none;
 }
 .quick-menu > summary::-webkit-details-marker { display: none; }
@@ -198,7 +190,7 @@ html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
   background: var(--link-fill, #fce0f1);
   color: var(--link-ink, #752353);
   box-shadow: 0 2px 0 var(--link-edge, #e7adcf);
-  font: 400 1.02rem/1.2 var(--sticker-font);
+  font: 400 1.02rem/1.2 var(--display);
   text-align: center;
   text-decoration: none;
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
@@ -279,7 +271,7 @@ main :is(section, h2, h3, h4, details)[id] { scroll-margin-top: 14px; }
   box-shadow: 0 0 0 1px var(--heading-edge, #e7b6db),
     2px 4px 0 var(--heading-edge, #e7b6db), 3px 7px 10px #5c235a30;
   color: #391847;
-  font: 400 clamp(1.27rem, 2.25vw, 1.72rem)/1.24 var(--sticker-font);
+  font: 400 clamp(1.27rem, 2.25vw, 1.72rem)/1.24 var(--display);
   text-align: center;
   text-shadow: 0 1px 0 #b878bb, 0 2px 0 #a56aaa, 1px 3px 1px #70407888,
     1px 5px 7px #43204c66;
@@ -332,7 +324,9 @@ td button, .money { white-space: nowrap; }
 }
 @media (max-width: 620px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .hero-art { display: none; }
+  .hero-art { display: block; width: min(100%, 240px); justify-self: center; margin-top: 14px; }
+  .hero-tag { justify-content: center; }
+  .brand { justify-content: center; text-align: center; }
   .quick-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(360px, calc(100% - 24px)); }
   .quick-links a { padding: 5px 8px; }
   main { gap: 24px; }
@@ -389,7 +383,14 @@ td button, .money { white-space: nowrap; }
 #cloud-access form { margin-top: 12px; }
 #cloud-access input { width: min(100%, 340px); }
 #cloud-access .cloud-message { font-weight: 650; }
-body.cloud-locked main > :not(#cloud-access):not(#status) { display:none !important; }
+#cloud-status-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+  padding: 4px clamp(12px, 3vw, 28px);
+  background: #f6e9fb; color: #442457; font-size: .95rem;
+}
+#cloud-sync-state { margin: 0; font-weight: 700; }
+#cloud-sync-link { color: inherit; text-decoration: underline; }
+body.cloud-locked main > :not(#inicio, #cloud-access, #status) { display:none !important; }
 body.cloud-locked .nav-bar { display:none; }
 
 .field-caption { display: none; }
@@ -424,7 +425,6 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
   .workspace-grid :is(section, details), #cloud-access { padding-inline: 10px; }
   .entries { grid-template-columns: minmax(0, 1fr); }
 }
-/* Adaptado de los archivos académicos recuperados del 29 de noviembre. */
 [hidden] { display:none !important; }
 .skip-link { position:absolute; top:-100px; left:12px; z-index:20; background:white; padding:12px; }
 .skip-link:focus { top:12px; }
@@ -440,106 +440,33 @@ dialog::backdrop { background:#32174188; }
 #reset-form .backup-check { display:flex; align-items:flex-start; gap:10px; }
 #reset-form .backup-check input { flex:0 0 20px; width:20px; height:20px; min-height:20px; margin:3px 0; }
 body { background:#fff5fb; }
-.hero { display:block; padding:36px 20px; text-align:center; }
-.hero-tag { justify-content:center; letter-spacing:.08em; }
-.hero-art { display:none; }
-.brand { display:block; text-align:center; font:500 clamp(2rem,5vw,3.8rem)/1.25 var(--display); color:#713b83; filter:none; -webkit-text-stroke:0; letter-spacing:-1px; }
-.brand span { color:inherit; background:none; filter:none; }
-.brand span:last-child::after { display:none; }
 main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:none; }
 .workspace-group > h2 { color:#713b83; }
 .workspace-grid section > h3:first-child,.workspace-grid > details > summary h3,#cloud-title { display:block; padding:0; background:none; border:0; box-shadow:none; text-shadow:none; text-align:left; font:500 1.4rem/1.4 var(--display); }
 .primary-nav a[aria-current="page"] { background:#ead8f5; }
 .welcome { min-width:0; }
+#inicio.assessment-main { width:100%; margin:10px auto; padding:0; }
+.assessment-header { overflow:hidden; }
+.assessment-nav { margin:0; }
+.assessment-home .workspace-group > h2 { text-shadow:none; }
+.assessment-home .bucket-card h5 { -webkit-text-stroke:0; text-shadow:none; }
+.assessment-home .bucket-card .bucket-manage { margin-top:0; }
+.assessment-home .bucket-card { gap:9px; }
+.assessment-home .bucket-modal #bank-account-form { display:none; }
+body.cloud-locked main > #inicio { display:block !important; }
+body.cloud-locked #home-overview { display:none; }
+.bucket-modal [hidden] { display:none !important; }
 </style>
+<link rel="stylesheet" href="academic.css">
 </head>
-<body>
+<body class="assessment-home assessment-dashboard">
 <a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
-<header>
-<div class="hero">
-  <div>
-    <p class="hero-tag">Tu registro financiero</p>
-    <h1 class="brand"><span>Money</span> <span>Smart</span> <span>Buckets</span></h1>
-  </div>
-  <svg class="hero-art" viewBox="0 0 340 220" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="hero-pink-card" x2="1" y2="1">
-        <stop stop-color="#ffd2ea"/><stop offset=".41" stop-color="#ed70b3"/><stop offset="1" stop-color="#9a3d8a"/>
-      </linearGradient>
-      <linearGradient id="hero-purple-card" x2=".88" y2="1">
-        <stop stop-color="#fff2ff"/><stop offset=".44" stop-color="#d6abea"/><stop offset="1" stop-color="#9871ba"/>
-      </linearGradient>
-      <linearGradient id="hero-chip-metal" x2="1" y2="1">
-        <stop stop-color="#a77838"/><stop offset=".27" stop-color="#fff1b0"/>
-        <stop offset=".57" stop-color="#d8b268"/><stop offset=".77" stop-color="#f9dfa2"/><stop offset="1" stop-color="#ad7a3a"/>
-      </linearGradient>
-      <radialGradient id="hero-coin-face" cx=".35" cy=".24" r=".8">
-        <stop stop-color="#fff5bd"/><stop offset=".6" stop-color="#efcd77"/><stop offset="1" stop-color="#b68034"/>
-      </radialGradient>
-      <linearGradient id="hero-coin-edge" x2="1" y2="0">
-        <stop stop-color="#9a652c"/><stop offset=".38" stop-color="#ebc877"/><stop offset=".73" stop-color="#c38a40"/><stop offset="1" stop-color="#925725"/>
-      </linearGradient>
-      <pattern id="hero-card-grain" width="4" height="4" patternUnits="userSpaceOnUse">
-        <path d="M0 1h4M0 3h4" stroke="#fff" stroke-width=".4" stroke-opacity=".22"/>
-      </pattern>
-      <filter id="hero-object-shadow" x="-30%" y="-35%" width="165%" height="180%">
-        <feDropShadow dx="1" dy="5" stdDeviation="5" flood-color="#52204f" flood-opacity=".35"/>
-      </filter>
-      <g id="hero-card-chip">
-        <rect width="27" height="20" rx="4" fill="url(#hero-chip-metal)" stroke="#996b3d" stroke-width=".65"/>
-        <path d="M0 6h6l4 4-4 4H0m27-8h-6l-4 4 4 4h6M10 0v20M17 0v20" fill="none" stroke="#8b603a" stroke-width=".7"/>
-        <path d="M3 3h21" stroke="#fff4c9" stroke-linecap="round" opacity=".72"/>
-      </g>
-      <g id="hero-stacked-coin">
-        <path d="M-18 0v4c0 4 8 7 18 7s18-3 18-7V0Z" fill="url(#hero-coin-edge)" stroke="#92602c" stroke-width=".75"/>
-        <path d="M-14 6v2m4-1v2m4-1v2m4-1v2m4-2v2m4-3v2m4-3v2m4-3v2" stroke="#815023" stroke-width=".6" opacity=".55"/>
-        <ellipse rx="18" ry="7" fill="url(#hero-coin-face)" stroke="#a77133" stroke-width=".8"/>
-        <ellipse rx="13.8" ry="4.7" fill="none" stroke="#ae7735" stroke-width=".65"/>
-        <path d="M-12-3q10-5 22-1" fill="none" stroke="#fff2bd" stroke-width=".85" stroke-linecap="round"/>
-      </g>
-    </defs>
-    <ellipse cx="184" cy="112" rx="132" ry="90" fill="none" stroke="#c892b8" opacity=".28"/>
-    <path d="m123 29 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#fff4c7"/>
-    <circle cx="294" cy="75" r="3.4" fill="#f9eca6"/>
-    <path d="M57 87v18m-9-9h18M282 27v22m-11-11h22" stroke="#ffe7f6" stroke-width="1.5" stroke-linecap="round"/>
-    <g filter="url(#hero-object-shadow)" transform="rotate(-13 145 102)">
-      <rect x="69" y="55" width="151" height="95" rx="12" fill="#934079"/>
-      <rect x="69" y="53" width="151" height="94" rx="12" fill="url(#hero-pink-card)" stroke="#ffc5e5" stroke-width=".8"/>
-      <rect x="70" y="54" width="149" height="92" rx="11" fill="url(#hero-card-grain)"/>
-      <path d="M77 66q-1-5 6-7h122" fill="none" stroke="#fff4fa" stroke-opacity=".62"/>
-      <path d="M179 65q10 11 31 12m-44-12q14 20 44 23m-54-22q15 27 54 32" fill="none" stroke="#ffe4f3" stroke-opacity=".34"/>
-      <use href="#hero-card-chip" x="83" y="75"/>
-      <path d="M86 117h24m-24 8h39" stroke="#722751" stroke-opacity=".69" stroke-width="2.3" stroke-linecap="round"/>
-    </g>
-    <g filter="url(#hero-object-shadow)" transform="rotate(13 208 128)">
-      <rect x="127" y="84" width="164" height="101" rx="13" fill="#77508c"/>
-      <rect x="127" y="81" width="164" height="101" rx="13" fill="url(#hero-purple-card)" stroke="#fce7ff" stroke-width=".9"/>
-      <rect x="128" y="82" width="162" height="99" rx="12" fill="url(#hero-card-grain)"/>
-      <path d="M134 95q1-8 11-8h131" fill="none" stroke="#fff" stroke-opacity=".62"/>
-      <path d="M179 177q26-49 103-68m-113 67q29-60 113-76m-122 77q34-68 116-84" fill="none" stroke="#fff6ff" stroke-opacity=".25"/>
-      <use href="#hero-card-chip" x="142" y="103"/>
-      <path d="M178 109q3 4 0 8m4-11q5 7 0 14m4-17q7 10 0 20" fill="none" stroke="#593771" stroke-width="1.3" stroke-linecap="round"/>
-      <path d="M144 143h14m9 0h14m9 0h14m9 0h14" stroke="#f8eafa" stroke-width="2.3" stroke-linecap="round"/>
-      <path d="M144 143h14m9 0h14m9 0h14m9 0h14" stroke="#5a376d" stroke-width="1.6" stroke-linecap="round" transform="translate(0 -.8)"/>
-      <path d="M143 159h33m-33 5h22" stroke="#5e3d74" stroke-width="1.3" stroke-opacity=".75" stroke-linecap="round"/>
-      <circle cx="254" cy="157" r="9" fill="#7652aa"/><circle cx="265" cy="157" r="9" fill="#e778b2" fill-opacity=".86"/>
-    </g>
-    <g filter="url(#hero-object-shadow)" transform="translate(109 160) rotate(-11)">
-      <circle cx="1.9" cy="1.7" r="23" fill="url(#hero-coin-edge)" stroke="#97602c"/>
-      <circle r="22.8" fill="url(#hero-coin-face)" stroke="#fff0b8" stroke-width=".9"/>
-      <circle r="19.6" fill="none" stroke="#9c652e" stroke-width="1.2" stroke-dasharray="1 1.45"/>
-      <circle r="16.9" fill="none" stroke="#bb813d" stroke-width=".8"/>
-      <path d="M5-7h-8a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7h-8M0-11v22" fill="none" stroke="#fff0b7" stroke-width="2.4" stroke-linecap="round" transform="translate(0 1)"/>
-      <path d="M5-7h-8a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7h-8M0-11v22" fill="none" stroke="#845023" stroke-width="1.8" stroke-linecap="round"/>
-    </g>
-    <g filter="url(#hero-object-shadow)" transform="translate(299 178) rotate(8)">
-      <use href="#hero-stacked-coin" y="9"/><use href="#hero-stacked-coin" y="4"/><use href="#hero-stacked-coin" y="-1"/>
-    </g>
-  </svg>
-</div>
+<header class="assessment-header">
+<h1>Money Smart Buckets</h1>
+<p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p>
 </header>
 <div class="nav-bar">
-<nav class="primary-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
+<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
 <details id="quick-menu" class="quick-menu">
 <summary>Menú de secciones <span id="quick-current" class="quick-current" aria-hidden="true"></span></summary>
 <nav class="quick-links" aria-label="Accesos rápidos">
@@ -552,16 +479,55 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
   <a href="#history-section">Historial</a>
   <a href="#projection-title">Análisis</a>
   <a href="#report-title">Reportes</a>
+  <a href="#goal-plan-section">Metas</a>
   <a href="#settings">Reparto</a>
   <a href="#backup-section">Respaldo y sesión</a>
 </nav>
 </details>
+<div id="cloud-status-bar" hidden>
+  <p id="cloud-sync-state" role="status" aria-live="polite"></p>
+  <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
 </div>
-<main>
-<section id="inicio" class="welcome" tabindex="-1"><h2>Organiza tu dinero a tu manera</h2><p>Consulta tus balances, registra tus movimientos y decide cómo distribuir tus ingresos.</p><div id="home-summary" class="analysis-metrics"></div><p class="spaced"><a href="#account-balances">Ver mis buckets</a></p></section>
+</div>
+<main class="dashboard-main">
+<section id="inicio" class="assessment-main" tabindex="-1">
+<section class="assessment-hero">
+<div class="hero-content">
+<h2>Organiza tus finanzas</h2>
+<p>Consulta tus saldos y distribuye tus ingresos entre tus cuentas.</p>
+<a class="btn btn-primary" href="#account-balances" data-finance-link>Ver mis buckets</a>
+</div>
+<div class="hero-visual">
+<img alt="Billetera lila con tarjetas bancarias y monedas doradas" class="hero-image" height="400" src="images/finanzas.png" width="400"/>
+</div>
+</section>
+<section class="assessment-benefits">
+<h2>Accesos rápidos</h2>
+<div class="assessment-grid">
+<div class="assessment-card">
+<img alt="Billetes rosados y lilas con monedas doradas" class="benefit-image" height="180" loading="lazy" src="images/ingresos.png" width="180"/>
+<h3><a href="#income" data-finance-link>Registrar ingreso</a></h3>
+</div>
+<div class="assessment-card">
+<img alt="Tarjeta bancaria rosada junto a un recibo de compra" class="benefit-image" height="180" loading="lazy" src="images/gastos.png" width="180"/>
+<h3><a href="#spending" data-finance-link>Registrar gasto</a></h3>
+</div>
+<div class="assessment-card">
+<img alt="Alcancía lila con monedas que representa el ahorro" class="benefit-image" height="180" loading="lazy" src="images/ahorros.png" width="180"/>
+<h3><a href="#goal-plan-section" data-finance-link>Planear metas</a></h3>
+</div>
+</div>
+</section>
+<section id="comenzar" class="bucket-welcome" aria-labelledby="welcome-title" tabindex="-1">
+  <img src="images/ahorros.png" alt="Alcancía lila con monedas doradas" width="180" height="180" class="bucket-welcome-image" loading="lazy">
+  <h2 id="welcome-title">Añade una cuenta</h2>
+  <a class="btn bucket-start-button" href="#bank-account-name" data-finance-link>+ Crear un bucket</a>
+</section>
+<section id="home-overview" class="home-overview"><h2>Mi resumen</h2><div id="home-summary" class="analysis-metrics"></div></section></section>
 <section id="cloud-access" aria-labelledby="cloud-title">
-<h2 id="cloud-title" tabindex="-1">Mi cuenta · Mara Money</h2>
+<h2 id="cloud-title" tabindex="-1">Mi cuenta</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con Supabase…</p>
+<button type="button" class="secondary" id="cloud-load-retry" hidden>Reintentar carga</button>
 <div id="cloud-login">
   <p class="muted">Inicia sesión para recuperar tus datos desde la nube. Si todavía no tienes una cuenta, créala con tu correo electrónico.</p>
   <form id="cloud-form">
@@ -577,32 +543,89 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <h2 id="operations-title">Cuentas y movimientos</h2>
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
-<h3 id="balances-title">Saldos por bucket</h3>
-<button id="open-buckets" type="button">Gestionar mis buckets</button>
-<dialog id="bucket-modal" aria-labelledby="bank-accounts-title"><button id="close-buckets" class="secondary" type="button">Cerrar</button>
-<h4 id="bank-accounts-title">Gestionar mis buckets</h4>
-<p id="bank-accounts-help" class="muted">Las cuentas que añadas aquí aparecen en los saldos y quedan disponibles para ingresos, gastos, transferencias, reportes y Finanzas de pareja.</p>
-<form id="bank-account-form" aria-labelledby="bank-accounts-title" aria-describedby="bank-accounts-help">
-  <label>Nombre de la cuenta <input id="bank-account-name" maxlength="60" required></label>
-  <button type="submit" id="bank-account-add">Añadir cuenta</button>
+<h3 id="balances-title">Gestionar mis buckets</h3>
+<p class="muted" id="bank-accounts-help">Crea las cuentas que necesitas para organizar tus finanzas. Podrás personalizar el reparto de ingresos en Configuración.</p>
+<form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form">
+<label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" maxlength="60" required=""/></label>
+<button id="bank-account-add" type="submit">+ Añadir bucket</button>
 </form>
-<details id="manage-bank" class="spaced">
-<summary>Cambiar nombre o eliminar una cuenta</summary>
-<form id="edit-bank" class="spaced">
-<label>Cuenta registrada <select id="bank-choice" required></select></label>
-<label>Nuevo nombre <input id="bank-new-name" maxlength="60" required></label>
-<button>Guardar nombre</button>
-</form>
-<div class="actions spaced">
-<label id="share-target-label" hidden>Transferir saldo y porcentaje de reparto a <select id="share-target"></select></label>
-<button id="delete-bank" class="secondary" type="button">Eliminar cuenta</button>
-</div>
-</details>
-<p id="bank-account-status" class="muted" role="status"></p>
-<p id="bank-account-sync" class="muted" role="status" hidden></p>
+<dialog id="bucket-modal" class="bucket-modal" aria-labelledby="bucket-modal-title" aria-describedby="bucket-modal-description">
+  <form id="close-buckets-form" method="dialog" novalidate hidden></form>
+  <div class="bucket-modal-header">
+    <div>
+      <span class="bucket-modal-kicker">Mis buckets</span>
+      <h2 id="bucket-modal-title">Gestionar bucket</h2>
+    </div>
+    <button type="submit" form="close-buckets-form" formnovalidate id="close-buckets" class="secondary bucket-modal-close" aria-label="Cerrar ventana">×</button>
+  </div>
+  <div id="bucket-edit-view">
+  <p id="bucket-modal-description" class="muted">Edita el nombre, ajusta el porcentaje de ingresos o elimina el bucket seleccionado.</p>
+  <p class="bucket-modal-account" id="bucket-modal-account"></p>
+  <form id="edit-bank">
+    <label hidden>Cuenta registrada <select id="bank-choice" required></select></label>
+    <label for="bank-new-name">Nombre del bucket</label>
+    <input id="bank-new-name" maxlength="60" required />
+    <div class="bucket-rate-editor">
+      <h3>Distribución de ingresos</h3>
+      <p class="muted" id="bank-rate-current"></p>
+      <label for="bank-rate">Nuevo porcentaje (%)</label>
+      <input id="bank-rate" type="number" min="0" max="100" step="0.01" required />
+      <label id="bank-rate-target-label" hidden>Cuenta para ajustar la diferencia <select id="bank-rate-target"></select></label>
+      <p id="bank-rate-preview" class="bucket-rate-preview" aria-live="polite"></p>
+    </div>
+    <button type="submit" class="bucket-modal-save">Guardar cambios</button>
+  </form>
+  <div class="bucket-modal-delete">
+    <h3>Eliminar bucket</h3>
+    <p class="muted">Si eliminas este bucket, dejará de aparecer en el análisis financiero, las proyecciones y los reportes activos. Si tiene transacciones, podrás descargarlas en Reportes → Reporte para tu contable → Cuentas eliminadas (histórico).</p>
+    <button id="delete-bank" class="bucket-modal-danger" type="button">Eliminar bucket</button>
+  </div>
+  <button id="cancel-bank-modal" type="submit" form="close-buckets-form" formnovalidate class="secondary bucket-modal-cancel">Cancelar</button>
+  </div>
+  <div id="bucket-confirm-view" hidden>
+    <div class="bucket-confirm-icon" aria-hidden="true">!</div>
+    <p class="bucket-confirm-intro">Estás a punto de eliminar el bucket <strong id="bucket-confirm-name"></strong>.</p>
+    <p>Al confirmar esta acción:</p>
+    <ul class="bucket-confirm-list">
+      <li>Dejará de aparecer entre tus buckets activos.</li>
+      <li>No se incluirá en el análisis financiero ni en las proyecciones.</li>
+      <li>Si tiene transacciones, podrás descargar su reporte histórico para tu contable.</li>
+      <li>Sus movimientos anteriores permanecerán en el historial.</li>
+      <li>Las transferencias realizadas seguirán reflejándose en el saldo de las demás cuentas activas.</li>
+    </ul>
+    <div class="bucket-delete-summary">
+      <span>Saldo registrado</span><strong id="bucket-delete-balance">$0.00</strong>
+      <span>Porcentaje actual</span><strong id="bucket-delete-rate">0%</strong>
+    </div>
+    <section class="bucket-delete-options" aria-labelledby="delete-rate-title" id="delete-rate-section" hidden>
+      <h3 id="delete-rate-title">Redistribución del porcentaje</h3>
+      <label hidden id="share-target-label">Pasar su porcentaje de reparto a <select id="share-target"></select></label>
+      <p id="bucket-confirm-target" class="bucket-confirm-target" hidden></p>
+    </section>
+    <section class="bucket-delete-options" aria-labelledby="delete-balance-title">
+      <h3 id="delete-balance-title">Destino del dinero disponible</h3>
+      <fieldset id="delete-balance-options" hidden>
+        <legend>¿Qué deseas hacer con el saldo?</legend>
+        <label class="bucket-delete-radio"><input type="radio" name="delete-balance-action" id="delete-balance-transfer" value="transfer" checked> Transferir el saldo a otro bucket.</label>
+        <label class="bucket-delete-radio"><input type="radio" name="delete-balance-action" id="delete-balance-keep" value="keep"> Eliminar sin transferir el saldo.</label>
+        <label id="delete-balance-target-label" for="delete-balance-target">Cuenta para el traslado de saldo</label>
+        <select id="delete-balance-target" aria-labelledby="delete-balance-target-label"></select>
+      </fieldset>
+      <p id="delete-balance-note" class="bucket-balance-note" aria-live="polite"></p>
+      <p id="delete-pending-note" class="bucket-balance-note warning" hidden></p>
+      <p class="muted">El traslado se registra en la aplicación; no realiza una transferencia bancaria real.</p>
+    </section>
+    <div class="bucket-confirm-actions">
+      <button id="confirm-delete-bank" type="button">Confirmar eliminación</button>
+      <button id="cancel-delete-bank" type="button" class="secondary">Cancelar</button>
+    </div>
+  </div>
+  <p id="bank-modal-status" class="error" role="alert"></p>
 </dialog>
-<p class="muted">El saldo registrado suma los ingresos, resta los gastos y refleja las transferencias completadas. El saldo previsto incluye también las pendientes.</p>
-<div id="balances"></div>
+<p class="muted" id="bank-account-status" role="status"></p>
+
+<p id="bank-account-sync" class="muted" role="status" hidden></p><h4 class="my-buckets-heading">Mis buckets</h4><div id="bucket-distribution"></div><p class="muted">El saldo registrado suma los ingresos, resta los gastos y refleja las transferencias completadas. El saldo previsto incluye también las pendientes.</p>
+<details id="bucket-balance-details" class="spaced"><summary>Ver tabla de saldos</summary><div id="balances"></div></details>
 <button type="button" class="secondary spaced" id="reset-balances" disabled>Restablecer balances a $0</button>
 <details class="spaced">
 <summary>Saldos iniciales</summary>
@@ -619,6 +642,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <label>Fecha <input id="day" type="date" required></label>
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
+<label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
 <button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
@@ -639,7 +663,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <h3 id="transfers-title" tabindex="-1">Registrar transferencias</h3>
 <p class="muted">Después de mover el dinero en tu banco, pulsa <strong>Marcar completada</strong>. Puedes revisar o corregir el estado en el historial.</p>
 <h4>Transferencia manual</h4>
-<p class="muted">Registra aquí dinero que ya moviste entre tus cuentas. Si el movimiento ya aparece como sugerido, márcalo como completado en la lista de abajo.</p>
+<p class="muted">Registra aquí dinero que ya moviste entre tus cuentas. Si la transferencia aparece entre las pendientes, márcala como completada allí.</p>
 <form id="manual-transfer">
 <label>Fecha <input id="manual-day" type="date" required></label>
 <label>Desde <select id="manual-source" required></select></label>
@@ -648,7 +672,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <label>Concepto (opcional) <input id="manual-note" type="text" maxlength="120"></label>
 <button id="save-manual-transfer" type="submit">Registrar transferencia</button>
 </form>
-<h4>Transferencias sugeridas</h4>
+<h4>Transferencias pendientes del reparto</h4>
 <div id="transfers"></div>
 <h4>Transferencias manuales registradas</h4>
 <div id="manual-history"></div>
@@ -656,43 +680,8 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </div>
 </section>
 <section class="workspace-group" aria-labelledby="special-accounts-title">
-<h2 id="special-accounts-title">Tarjetas y pareja</h2>
+<h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="credit-cards" aria-labelledby="cards-title">
-<h3 id="cards-title">Tarjetas de crédito</h3>
-<p class="muted">Registra el saldo que ya debes y añade solo los movimientos que aún no estén incluidos en ese saldo. Los pagos se registran por separado de los gastos bancarios.</p>
-<p id="card-summary" aria-live="polite"></p>
-<div id="card-balances"></div>
-<details id="card-editor" class="spaced">
-<summary>Añadir o editar una tarjeta</summary>
-<form id="card-form" autocomplete="off">
-<label>Tarjeta <select name="card" aria-label="Tarjeta para editar"></select></label>
-<label>Nombre <input name="label" maxlength="60" required></label>
-<label>Banco <input name="bank" maxlength="60"></label>
-<label>Últimos cuatro dígitos <input name="lastFour" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"></label>
-<label>Saldo inicial ($) <input name="opening" inputmode="decimal" value="0" required></label>
-<label>Límite de crédito ($) <input name="limit" inputmode="decimal" required></label>
-<label>Tasa anual (APR %) <input name="apr" inputmode="decimal"></label>
-<label>Pago mínimo ($) <input name="minimum" inputmode="decimal"></label>
-<label>Próximo vencimiento <input name="due" type="date"></label>
-<button type="submit">Guardar tarjeta</button>
-<button type="button" id="remove-card" class="secondary" hidden>Eliminar tarjeta</button>
-</form>
-</details>
-<div id="card-activity" hidden>
-<h4>Registrar movimiento</h4>
-<form id="card-movement-form" autocomplete="off">
-<label>Tarjeta <select name="card" required></select></label>
-<label>Fecha <input name="day" type="date" required></label>
-<label>Tipo <select name="kind"></select></label>
-<label>Importe ($) <input name="amount" inputmode="decimal" required></label>
-<label>Concepto (opcional) <input name="note" maxlength="120"></label>
-<button type="submit">Registrar movimiento</button>
-</form>
-<h4>Historial de la tarjeta seleccionada</h4>
-<div id="card-history"></div>
-</div>
-</section>
 <section id="couple-finances" aria-labelledby="couple-title">
 <h3 id="couple-title">Finanzas de pareja</h3>
 <p class="muted">Registro de sus aportaciones y pagos. Al apartar dinero, registra el movimiento después de hacerlo en tu banco.</p>
@@ -734,6 +723,42 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </section>
 </div>
 </section>
+<section class="workspace-group" aria-labelledby="credit-title"><h2 id="credit-title">Gestión de crédito</h2><div class="workspace-grid"><section id="credit-cards" aria-labelledby="cards-title">
+<h3 id="cards-title">Tarjetas de crédito</h3>
+<p class="muted">Registra el saldo que ya debes y añade solo los movimientos que aún no estén incluidos en ese saldo. Los pagos se registran por separado de los gastos bancarios.</p>
+<p id="card-summary" aria-live="polite"></p>
+<div id="card-balances"></div>
+<details id="card-editor" class="spaced">
+<summary>Añadir o editar una tarjeta</summary>
+<form id="card-form" autocomplete="off">
+<label>Tarjeta <select name="card" aria-label="Tarjeta para editar"></select></label>
+<label>Nombre <input name="label" maxlength="60" required></label>
+<label>Banco <input name="bank" maxlength="60"></label>
+<label>Últimos cuatro dígitos <input name="lastFour" inputmode="numeric" maxlength="4" pattern="[0-9]{4}"></label>
+<label>Saldo inicial ($) <input name="opening" inputmode="decimal" value="0" required></label>
+<label>Límite de crédito ($) <input name="limit" inputmode="decimal" required></label>
+<label>Tasa anual (APR %) <input name="apr" inputmode="decimal"></label>
+<label>Pago mínimo ($) <input name="minimum" inputmode="decimal"></label>
+<label>Próximo vencimiento <input name="due" type="date"></label>
+<button type="submit">Guardar tarjeta</button>
+<button type="button" id="remove-card" class="secondary" hidden>Eliminar tarjeta</button>
+</form>
+</details>
+<div id="card-activity" hidden>
+<h4>Registrar movimiento</h4>
+<form id="card-movement-form" autocomplete="off">
+<label>Tarjeta <select name="card" required></select></label>
+<label>Fecha <input name="day" type="date" required></label>
+<label>Tipo <select name="kind"></select></label>
+<label>Importe ($) <input name="amount" inputmode="decimal" required></label>
+<label>Concepto (opcional) <input name="note" maxlength="120"></label>
+<button type="submit">Registrar movimiento</button>
+</form>
+<h4>Historial de la tarjeta seleccionada</h4>
+<div id="card-history"></div>
+</div>
+</section>
+</div></section>
 <section class="workspace-group" aria-labelledby="tracking-title">
 <h2 id="tracking-title">Historial, análisis y reportes</h2>
 <div class="workspace-grid">
@@ -758,8 +783,12 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <h3 id="report-title">Reporte para tu contable</h3>
 <p class="muted">Descarga un CSV para abrir en Excel. Las transferencias completadas aparecen una vez, con su origen y destino.</p>
 <form id="report-form">
-<label>Desde <input id="report-start" type="date" required></label>
-<label>Hasta <input id="report-end" type="date" required></label>
+<label>Tipo de reporte <select id="report-scope">
+<option value="active">Cuentas activas</option>
+<option value="historical">Cuentas eliminadas (histórico)</option>
+</select></label>
+<label>Desde <input id="report-start" required="" type="date"/></label>
+<label>Hasta <input id="report-end" required="" type="date"/></label>
 <label>Cuenta <select id="report-account"></select></label>
 <label>Movimientos
 <select id="report-type">
@@ -771,6 +800,7 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </label>
 <button id="download-report" type="submit">Descargar CSV</button>
 </form>
+<p id="report-scope-note" class="muted spaced" aria-live="polite"></p>
 <p class="muted spaced">El reporte usa el día en que marcaste la transferencia como completada. Las transferencias antiguas sin esa fecha usan la del ingreso asociado y aparecen identificadas.</p>
 </section>
 </div>
@@ -778,23 +808,30 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 <section class="workspace-group" aria-labelledby="preferences-title">
 <h2 id="preferences-title">Configuración y respaldo</h2>
 <div class="workspace-grid">
-<details id="settings">
+<section id="goal-plan-section" aria-labelledby="goal-plan-title">
+<h3 id="goal-plan-title">Un reparto según tus metas</h3>
+<p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p>
+<p id="goal-plan-summary" class="muted"></p>
+<button id="open-goal-plan" type="button">Planear mis porcentajes</button>
+</section>
+<details id="settings" open>
 <summary><h3>Configurar categorías y reparto</h3></summary>
-<p class="muted">Escribe una categoría para cada cuenta bancaria. Puedes cambiarla en cualquier momento. Cada columna de porcentajes debe sumar 100 %. En la columna desde el 28 de noviembre, puedes dejar en blanco las cuentas que recibirán 0 %. Si dejas toda esa columna en blanco, se seguirá usando el reparto anterior.</p>
+<p class="muted">Configura el porcentaje de distribución y la categoría de cada cuenta bancaria. Puedes modificar estos valores en cualquier momento. La suma de los porcentajes debe ser igual al 100 %.</p>
 <div id="configuration"></div>
-<h4>Letra del título y los encabezados</h4>
-<p class="muted">DynaPuff se carga automáticamente. Si eliges otra letra, se guarda solo en este navegador.</p>
-<label>Archivo de fuente <input id="sticker-font-file" type="file" accept=".ttf,.otf,font/ttf,font/otf"></label>
-<p id="sticker-font-status" class="muted" aria-live="polite"></p>
 </details>
 <details id="backup-section">
 <summary><h3>Respaldo y recuperación</h3></summary>
-<p class="muted">Tus datos se sincronizan con tu cuenta de Supabase cuando aparece «Guardado en la nube». Exporta un respaldo adicional. Importar reemplaza los datos de esta cuenta; espera la confirmación de sincronización.</p>
+<p class="muted">Los cambios se guardan primero en este navegador y luego se sincronizan con Supabase. Espera el estado «Guardado en la nube» antes de continuar en otro dispositivo. Importar un respaldo reemplaza los registros de tu cuenta.</p>
 <div id="cloud-logged" hidden>
   <p id="cloud-user" class="muted"></p>
-  <p id="cloud-sync-state" role="status" aria-live="polite"></p>
+  <p id="cloud-sync-detail" role="status"></p>
+  <label id="cloud-draft-picker" hidden>Borradores en este navegador
+    <select id="cloud-draft-list"></select>
+  </label>
   <div class="actions">
     <button type="button" id="cloud-retry" class="secondary" hidden>Reintentar sincronización</button>
+    <button type="button" id="cloud-draft-export" class="secondary" hidden>Descargar borrador</button>
+    <button type="button" id="cloud-draft-discard" class="secondary" hidden>Descartar borrador y cargar la nube</button>
     <button type="button" id="cloud-signout" class="secondary">Cerrar sesión</button>
   </div>
 </div>
@@ -812,9 +849,32 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 </details>
 </div>
 </section>
+<dialog id="goal-plan-modal" class="goal-plan-modal" aria-labelledby="goal-dialog-title">
+<div class="bucket-modal-header"><h2 id="goal-dialog-title">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
+<p>Calcula primero tus aportes. El dinero que quede irá al bucket que elijas. Si los importes superan tus ingresos, podrás ajustar las metas antes de aplicar.</p>
+<form id="goal-plan-form">
+<label>Cargar un borrador preparado<input id="goal-plan-import" type="file" accept=".json,application/json"></label>
+<div class="goal-plan-income">
+<label>Ingreso disponible para repartir ($)<input id="goal-income" type="text" inputmode="decimal" required placeholder="0.00"></label>
+<label>Con qué frecuencia lo recibes<select id="goal-income-cadence"><option value="weekly">Cada semana</option><option value="biweekly">Cada dos semanas</option><option value="monthly" selected>Cada mes</option><option value="quarterly">Cada tres meses</option><option value="yearly">Cada año</option></select></label>
+</div>
+<p class="muted">Usa solo el dinero que tú repartirás. Un aporte de otra persona destinado al hogar se registra directamente en esa cuenta. El promedio usa 52 semanas o 26 aportes de cada dos semanas al año.</p>
+<div id="goal-plan-items" class="goal-plan-items"></div>
+<label>Bucket que recibirá el dinero restante<select id="goal-remainder" required></select></label>
+<button type="submit">Calcular propuesta</button>
+</form>
+<p id="goal-plan-message" role="status" aria-live="polite"></p>
+<div id="goal-plan-result"></div>
+<div class="actions"><button id="apply-goal-plan" type="button" disabled>Aplicar a mis próximos ingresos</button><button id="cancel-goal-plan" type="button" class="secondary">Cancelar</button></div>
+<p class="muted spaced">Los importes mensuales son promedios. Los porcentajes se redondean a dos decimales y pueden variar unos centavos. Los ingresos y movimientos anteriores conservan su reparto.</p>
+</dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
-<footer class="assessment-footer">Money Smart Buckets · Tu dinero, tus decisiones.</footer>
+<footer class="assessment-footer">
+<p>Money Smart Buckets</p>
+<p>Desarrollado por Marieangieliz Gonzalez de Jesus</p>
+<p>2026</p>
+</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 'use strict';
@@ -828,14 +888,13 @@ const validExpenseCategory = value => value === '' || expenseCategories.includes
 const nextPlanStart = '2026-11-28';
 const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
-const key = 'mara-money-v1';
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
-const validRates = (rates,count) => vector(rates,count,x => boundedInt(x,0,10000)) && sum(rates) === (count ? 10000 : 0);
+const validRates = (rates,count,activeCount=count) => vector(rates,count,x => boundedInt(x,0,10000)) && sum(rates) === (activeCount ? 10000 : 0);
 const validDay = value => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
@@ -1005,6 +1064,60 @@ function coupleBudget(entries,month,reversed) {
 }
 
 const accountKey = name => name.trim().normalize('NFKC').toLowerCase();
+const fundingPeriods={weekly:52,biweekly:26,monthly:12,quarterly:4,yearly:1};
+const goalPeriodLabels={weekly:'Cada semana',biweekly:'Cada dos semanas',monthly:'Cada mes',quarterly:'Cada tres meses',yearly:'Cada año'};
+function validateGoalPlan(value,count) {
+  if(value===null || value===undefined)return null;
+  if(!value || !boundedInt(value.income,1,maxIncome) || !Object.hasOwn(fundingPeriods,value.cadence)
+    || !boundedInt(value.remainderAccount,0,count-1) || !Array.isArray(value.items) || value.items.length>count)
+    throw Error('Revisa el ingreso y el destino del dinero restante de tu plan.');
+  const items=value.items.map(item=>{
+    if(!item || !boundedInt(item.account,0,count-1) || typeof item.purpose!=='string' || item.purpose.length>120
+      || !['recurring','goal'].includes(item.kind) || !boundedInt(item.amount,item.kind==='goal'?1:0,maxIncome)
+      || !Object.hasOwn(fundingPeriods,item.cadence) || !boundedInt(item.funded,0,maxIncome) || !boundedInt(item.months,1,600))
+      throw Error('Revisa los importes y plazos de cada bucket.');
+    const externalAmount=item.externalAmount ?? 0,externalCadence=item.externalCadence ?? item.cadence;
+    const budgetAmount=item.budgetAmount ?? null,budgetCadence=item.budgetCadence ?? item.cadence;
+    if(!boundedInt(externalAmount,0,maxIncome) || !Object.hasOwn(fundingPeriods,externalCadence)
+      || !(budgetAmount===null || boundedInt(budgetAmount,0,maxIncome)) || !Object.hasOwn(fundingPeriods,budgetCadence))
+      throw Error('Revisa los aportes externos y el presupuesto compartido.');
+    return {account:item.account,purpose:item.purpose.trim(),kind:item.kind,amount:item.amount,cadence:item.cadence,funded:item.funded,months:item.months,externalAmount,externalCadence,budgetAmount,budgetCadence};
+  });
+  if(new Set(items.map(item=>item.account)).size!==items.length)throw Error('Hay un bucket repetido en el plan.');
+  return {income:value.income,cadence:value.cadence,remainderAccount:value.remainderAccount,items};
+}
+function proposeGoalRates(data,value) {
+  const plan=validateGoalPlan(value,data.accounts.length);
+  if(!plan)throw Error('Completa tu plan para calcular el reparto.');
+  const active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
+  if(!active.includes(plan.remainderAccount))throw Error('Elige un bucket activo para el dinero restante.');
+  const annualIncome=plan.income*fundingPeriods[plan.cadence];
+  const needs=data.accounts.map(()=>0);
+  for(const item of plan.items){
+    if(!active.includes(item.account))continue;
+    needs[item.account]=item.kind==='goal'?Math.ceil(Math.max(0,item.amount-item.funded)/item.months)*12:item.amount*fundingPeriods[item.cadence];
+  }
+  const remaining=annualIncome-sum(needs);
+  if(remaining<0)return {feasible:false,annualIncome,needs,shortfall:Math.ceil(-remaining/12),rates:null,plan};
+  const assigned=[...needs];assigned[plan.remainderAccount]+=remaining;
+  const exact=assigned.map(value=>value*10000);
+  const rates=exact.map(value=>Math.floor(value/annualIncome));
+  const order=active.filter(i=>assigned[i]>0).sort((a,b)=>exact[b]%annualIncome-exact[a]%annualIncome || a-b);
+  for(const index of order.slice(0,10000-sum(rates)))rates[index]++;
+  if(!validRates(rates,data.accounts.length,active.length))throw Error('No se pudo completar el reparto.');
+  return {feasible:true,annualIncome,needs,assigned,remaining,rates,plan};
+}
+function sharedGoalBudgets(data,plan) {
+  if(!plan)return [];
+  return plan.items.filter(item=>item.kind==='recurring' && !data.removedAccounts?.includes(item.account)
+    && (item.externalAmount>0 || item.budgetAmount!==null)).map(item=>{
+      const factor=fundingPeriods[item.budgetCadence];
+      const ownAnnual=item.amount*fundingPeriods[item.cadence],otherAnnual=item.externalAmount*fundingPeriods[item.externalCadence];
+      const total=Math.round((ownAnnual+otherAnnual)/factor);
+      return {account:item.account,cadence:item.budgetCadence,own:Math.round(ownAnnual/factor),other:Math.round(otherAnnual/factor),total,
+        expenses:item.budgetAmount,margin:item.budgetAmount===null?null:total-item.budgetAmount};
+    });
+}
 function validateAccounts(names,removed=[]) {
   if (!Array.isArray(names) || names.length > 1000
       || names.some(name => typeof name !== 'string' || !name.trim() || name.length > 60)
@@ -1031,12 +1144,13 @@ function extendAccounts(data,added) {
 
 function validate(data) {
   const accounts = validateAccounts(data && Object.hasOwn(data,'accounts') ? data.accounts : baseAccounts, data?.removedAccounts ?? []);
-  if (!data || data.version !== 1 || typeof data.provisional !== 'boolean' || !validRates(data.rates,accounts.length)
+  const activeCount=accounts.length-(data?.removedAccounts?.length ?? 0);
+  if (!data || data.version !== 1 || typeof data.provisional !== 'boolean' || !validRates(data.rates,accounts.length,activeCount)
       || !vector(data.purposes,accounts.length,x => typeof x === 'string' && x.length <= 120)
       || !vector(data.buckets,legacyBucketCount,x => boundedInt(x,-1,accounts.length-1))
       || !Array.isArray(data.entries) || data.entries.length > maxEntries) throw Error('El formato del respaldo no es válido.');
   const nextRates = Object.hasOwn(data,'nextRates') ? data.nextRates : null;
-  if (nextRates !== null && !validRates(nextRates,accounts.length)) {
+  if (nextRates !== null && !validRates(nextRates,accounts.length,activeCount)) {
     throw Error('El reparto desde el 28 de noviembre debe sumar 100 %.');
   }
   const entries = data.entries.map(entry => {
@@ -1062,7 +1176,7 @@ function validate(data) {
     return result;
   });
   const removedAccounts = data.removedAccounts ?? [];
-  if (!Array.isArray(removedAccounts) || (accounts.length > 0 && removedAccounts.length >= accounts.length)
+  if (!Array.isArray(removedAccounts) || removedAccounts.length > accounts.length
       || new Set(removedAccounts).size !== removedAccounts.length
       || !removedAccounts.every(i => boundedInt(i,0,accounts.length-1) && !data.rates[i] && !nextRates?.[i])) {
     throw Error('Revisa las cuentas eliminadas y sus porcentajes de reparto.');
@@ -1096,7 +1210,8 @@ function validate(data) {
   return {version:1,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
-    coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length)};
+    coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length)};
 }
 
 const el = id => document.getElementById(id);
@@ -1129,28 +1244,62 @@ const say = (message,error=false) => {
   el('status').classList.toggle('error',error);
 };
 let state = initial();
-let stored = null;
 let ready = false;
-let unreadable = false;
 let cloudClient = null;
 let cloudUser = null;
 let cloudPending = null;
 let cloudInFlight = null;
+let cloudAttempt = null;
 let cloudWriting = false;
 let cloudFailed = false;
+let cloudConflict = false;
 let cloudEpoch = 0;
 let authEventVersion = 0;
 let cloudRowExists = false;
 let cloudRevision = null;
+let cloudDraftKey = null;
 let bankAccountSync = null;
 const cloudUrl = 'https://qkasvabnygwlfqagafqd.supabase.co';
 const cloudPublicKey = 'sb_publishable_tIJPllX5jnvmufNe53d1Dw_f9rFTx3g';
-// Original browser data is read but never automatically uploaded or overwritten.
-try { stored = localStorage.getItem(key); } catch { /* Safari may restrict localStorage */ }
-function cloudMessage(message,error=false) {
+const draftPrefix = userId => 'mara-money-outbox-v1:' + userId + ':';
+const syncId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
+function listCloudDrafts(userId) {
+  try {
+    return Object.keys(localStorage).filter(id => id.startsWith(draftPrefix(userId))).sort().reverse();
+  } catch { return []; }
+}
+function removeCloudDraft(id) {
+  if (id) localStorage.removeItem(id);
+}
+function persistCloudDraft(inFlight,pending) {
+  // Each snapshot has its own key so tabs never overwrite one another's work.
+  const id = draftPrefix(cloudUser.id) + new Date().toISOString() + ':' + syncId();
+  localStorage.setItem(id,JSON.stringify({exists:cloudRowExists,revision:cloudRevision,attempt:cloudAttempt,inFlight,pending}));
+  const previous = cloudDraftKey;
+  cloudDraftKey = id;
+  removeCloudDraft(previous);
+}
+function showCloudDrafts() {
+  const select = el('cloud-draft-list');
+  const prefix = draftPrefix(cloudUser.id);
+  const ids = listCloudDrafts(cloudUser.id);
+  const placeholder = new Option('Selecciona un borrador guardado','');
+  placeholder.disabled = true;
+  select.replaceChildren(placeholder,...ids.map((id,index) => {
+    const date = new Date(id.slice(prefix.length,prefix.length+24));
+    return new Option((id===cloudDraftKey?'Actual · ':'')+'Borrador '+(index+1)+' · '+date.toLocaleString('es'),id);
+  }));
+  select.value = ids.includes(cloudDraftKey) ? cloudDraftKey : '';
+  el('cloud-draft-picker').hidden = !ids.some(id=>id!==cloudDraftKey);
+}
+function cloudMessage(message,error=false,detail='') {
   const status = el(ready ? 'cloud-sync-state' : 'cloud-state');
   status.textContent = message;
   status.classList.toggle('error',error);
+  if (ready) {
+    el('cloud-sync-link').hidden = !error;
+    el('cloud-sync-detail').textContent = detail;
+  }
   if (ready && bankAccountSync) {
     bankAccountSync.hidden = false;
     bankAccountSync.textContent = message;
@@ -1158,8 +1307,16 @@ function cloudMessage(message,error=false) {
   }
 }
 function cloudLock() {
+  goalProposalTicket=null;
+  for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
+  const today = localDay();
+  for (const id of ['day','expense-day','manual-day','report-end']) el(id).value = today;
+  el('manual-day').max = today;
+  el('report-start').value = today.slice(0,4)+'-01-01';
+  el('save-entry').textContent='Registrar y repartir';
+  el('goal-plan-form').reset();el('goal-plan-items').replaceChildren();el('goal-plan-result').replaceChildren();el('goal-plan-message').textContent='';
   document.querySelector('.skip-link').href = '#cloud-title';
-  for(const id of ['bucket-modal','reset-modal']) el(id).close();
+  for(const id of ['bucket-modal','reset-modal','goal-plan-modal']) el(id).close();
   ready = false;
   el('quick-menu').open = false;
   if (bankAccountSync) bankAccountSync.hidden = true;
@@ -1168,10 +1325,14 @@ function cloudLock() {
   el('cloud-access').hidden = false;
   el('backup-section').open = false;
   el('cloud-user').textContent = '';
-  el('cloud-sync-state').textContent = '';
+  el('cloud-status-bar').hidden = true;
   el('cloud-logged').hidden = true;
   say('');
   el('cloud-retry').hidden = true;
+  el('cloud-load-retry').hidden = true;
+  el('cloud-draft-export').hidden = true;
+  el('cloud-draft-discard').hidden = true;
+  el('cloud-draft-picker').hidden = true;
   resetCardForms();
   el('couple-form').reset();
   el('couple-savings-form').reset();
@@ -1187,6 +1348,7 @@ function cloudUnlock() {
   document.body.classList.remove('cloud-locked');
   el('cloud-access').hidden = true;
   el('cloud-logged').hidden = false;
+  el('cloud-status-bar').hidden = false;
   el('cloud-user').textContent = 'Sesión: ' + cloudUser.email;
   ready = true;
   renderSettings(); renderOpening(); render();
@@ -1197,31 +1359,60 @@ function cloudUnlock() {
   }
   scheduleQuickLinkUpdate();
 }
-async function cloudLoad(user) {
+async function cloudLoad(user,draftId=listCloudDrafts(user.id)[0],discardId=null) {
   const epoch = ++cloudEpoch;
   cloudLock();
   cloudUser = user;
   cloudPending = null;
   cloudInFlight = null;
+  cloudAttempt = null;
   cloudFailed = false;
+  cloudConflict = false;
+  cloudDraftKey = null;
   cloudMessage('Cargando tus datos desde Supabase…');
   try {
+    const rawDraft = draftId?.startsWith(draftPrefix(user.id)) ? localStorage.getItem(draftId) : null;
+    if (rawDraft) {
+      const draft = JSON.parse(rawDraft);
+      if (typeof draft.exists !== 'boolean' || !(draft.revision === null || Number.isFinite(Date.parse(draft.revision)))
+          || (draft.inFlight && !/^[0-9a-f]{32}$/.test(draft.attempt))
+          || !(draft.inFlight || draft.pending)) throw Error('No se pudo leer el borrador local.');
+      const inFlight = draft.inFlight ? validate(draft.inFlight) : null;
+      const pending = draft.pending ? validate(draft.pending) : null;
+      cloudRowExists = draft.exists;
+      cloudRevision = draft.revision;
+      cloudInFlight = inFlight;
+      cloudAttempt = draft.attempt;
+      cloudPending = pending;
+      cloudDraftKey = draftId;
+      state = pending || inFlight;
+      cloudUnlock();
+      showCloudDrafts();
+      cloudMessage('Pendiente de sincronización',false,'Se recuperaron los cambios guardados en este navegador.');
+      void cloudFlush();
+      return;
+    }
     const {data,error} = await cloudClient.from('mara_money_data').select('data,updated_at').eq('user_id',user.id).maybeSingle();
     if (error) throw error;
     if (epoch !== cloudEpoch) return;
     state = data ? validate(data.data) : initial();
     cloudRowExists = !!data;
     cloudRevision = data?.updated_at ?? null;
+    removeCloudDraft(discardId);
     cloudUnlock();
-    cloudMessage(data ? 'Datos recuperados de la nube ✓' : 'Cuenta lista. Todavía no hay datos en la nube; importa tu respaldo JSON para recuperar tu historial.');
+    showCloudDrafts();
+    cloudMessage(data ? 'Guardado en la nube ✓' : 'Sin cambios pendientes',false,
+      data ? '' : 'Si tienes un respaldo JSON, puedes importarlo para recuperar tu historial.');
   } catch (error) {
     if (epoch !== cloudEpoch) return;
-    cloudMessage('No se pudo cargar la nube: '+error.message+'. Revisa tu conexión y vuelve a iniciar sesión.',true);
+    el('cloud-load-retry').hidden = false;
+    cloudMessage('No se pudieron cargar tus datos. '+error.message,true);
   }
 }
-async function writeCloudState(payload,userId) {
+class CloudConflict extends Error {}
+async function writeCloudState(payload,userId,attempt) {
   const updatedAt = new Date(Math.max(Date.now(),Date.parse(cloudRevision || '') + 1 || 0)).toISOString();
-  const values = {data:payload,updated_at:updatedAt};
+  const values = {data:{...payload,syncWriteId:attempt},updated_at:updatedAt};
   const source = cloudClient.from('mara_money_data');
   let write;
   if (cloudRowExists) {
@@ -1237,10 +1428,10 @@ async function writeCloudState(payload,userId) {
   // A retry can follow a successful write whose response never arrived.
   const current = await cloudClient.from('mara_money_data').select('data,updated_at').eq('user_id',userId).maybeSingle();
   if (current.error) throw current.error;
-  if (current.data && JSON.stringify(validate(current.data.data)) === JSON.stringify(payload)) {
+  if (current.data?.data?.syncWriteId === attempt) {
     return current.data.updated_at;
   }
-  throw Error('Hay otra versión de tus datos en la nube. Exporta este respaldo, recarga y vuelve a registrar solo los cambios pendientes');
+  throw new CloudConflict();
 }
 
 async function cloudFlush() {
@@ -1250,44 +1441,66 @@ async function cloudFlush() {
   try {
     while ((cloudInFlight || cloudPending) && epoch === cloudEpoch) {
       if (!cloudInFlight) {
+        cloudAttempt = syncId();
+        persistCloudDraft(cloudPending,null);
         cloudInFlight = cloudPending;
         cloudPending = null;
       }
-      const revision = await writeCloudState(cloudInFlight,cloudUser.id);
+      const revision = await writeCloudState(cloudInFlight,cloudUser.id,cloudAttempt);
       if (epoch !== cloudEpoch) return;
       cloudRowExists = true;
       cloudRevision = revision;
       cloudInFlight = null;
+      cloudAttempt = null;
+      if (cloudPending) persistCloudDraft(null,cloudPending);
+      else {
+        removeCloudDraft(cloudDraftKey);
+        cloudDraftKey = null;
+      }
     }
     if (epoch === cloudEpoch) {
       cloudFailed = false;
+      cloudConflict = false;
       el('cloud-retry').hidden = true;
+      el('cloud-draft-export').hidden = true;
+      el('cloud-draft-discard').hidden = true;
+      showCloudDrafts();
       cloudMessage('Guardado en la nube ✓');
     }
   } catch (error) {
     if (epoch === cloudEpoch) {
       cloudFailed = true;
-      el('cloud-retry').hidden = false;
+      cloudConflict = error instanceof CloudConflict;
+      el('cloud-retry').hidden = cloudConflict;
+      el('cloud-draft-export').hidden = false;
+      el('cloud-draft-discard').hidden = false;
       el('backup-section').open = true;
-      say('Hay cambios sin sincronizar. Usa «Reintentar sincronización» en Respaldo y sesión.',true);
-      cloudMessage('Sin sincronizar: '+error.message+'. No cierres esta pestaña; toca «Reintentar sincronización».',true);
+      showCloudDrafts();
+      cloudMessage(cloudConflict ? 'Conflicto de sincronización' : 'Error de sincronización',true,
+        cloudConflict
+          ? 'La nube contiene cambios de otra sesión. Descarga tu borrador, carga la versión de la nube y vuelve a registrar los cambios que falten.'
+          : 'Tus cambios pendientes se conservan en este navegador. Reintenta la sincronización cuando tengas conexión.');
     }
   } finally {
     cloudWriting = false;
     if ((cloudInFlight || cloudPending) && !cloudFailed) void cloudFlush();
   }
 }
-function save(next,recover=false) {
-  if (!ready || !cloudUser || cloudFailed) {
-    say('No se guardó el cambio. Inicia sesión o reintenta la sincronización pendiente.',true);
+function save(next) {
+  if (!ready || !cloudUser || cloudConflict) {
+    say('No se registró el cambio. Revisa la sesión o el conflicto de sincronización.',true);
     return false;
   }
   try {
     const checked = validate(next);
+    try { persistCloudDraft(cloudInFlight,checked); }
+    catch { throw Error('No fue posible guardar el borrador en este navegador. Revisa el almacenamiento disponible.'); }
     state = checked;
     cloudPending = checked;
-    cloudMessage('Sincronizando cambios…');
-    void cloudFlush();
+    if (!cloudFailed) {
+      cloudMessage('Pendiente de sincronización…');
+      void cloudFlush();
+    }
     return true;
   } catch (error) {
     say('No se guardó el cambio. '+error.message,true);
@@ -1296,25 +1509,38 @@ function save(next,recover=false) {
 }
 function addBucket(data,name) {
   const next=extendAccounts(data,[name]);
-  if (!data.accounts.length) next.rates[0]=10000;
+  if (!data.accounts.some((_,i)=>!data.removedAccounts?.includes(i))) { next.rates[next.rates.length-1]=10000; if(next.nextRates)next.nextRates[next.nextRates.length-1]=10000; }
   return validate(next);
 }
-function removeBucket(data,index,target,day) {
+function removeBucket(data,index,target,day,options={}) {
   const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
-  if (!active(index) || !active(target) || index===target) throw Error('Escoge otra cuenta activa para recibir el saldo y porcentaje.');
-  if (data.coupleSavings?.account===index || (coupleLedger(data.coupleFinances).locations.get(index)?.balance ?? 0)>0)
-    throw Error('Mueve primero el fondo de pareja de esta cuenta y cambia su apartado.');
-  if (data.entries.some(e => !e.archived && e.source===index && e.parts.some((p,i) => i!==index && p && !e.done[i] && !e.cancelled?.includes(i))))
+  const remaining=data.accounts.map((_,i)=>i).filter(i=>active(i) && i!==index);
+  const transfer=options.transfer!==false, balanceTarget=options.balanceTarget ?? target;
+  if (!active(index) || (remaining.length && (!active(target) || index===target))) throw Error('Escoge otra cuenta activa para recibir el porcentaje.');
+  if(transfer && (!active(balanceTarget) || index===balanceTarget))throw Error('Escoge otra cuenta activa para recibir el saldo o conserva el saldo en el histórico.');
+  if ((coupleLedger(data.coupleFinances).locations.get(index)?.balance ?? 0)>0)
+    throw Error('Retira primero el saldo reservado en el fondo de pareja de esta cuenta.');
+  if (data.entries.some(entry => entry.source===index && entry.parts.some((_,i) => pendingTransfer(entry,i))))
     throw Error('Completa o elimina primero las transferencias pendientes que salen de esta cuenta.');
   const entries=data.entries.map(e => {
-    if (e.archived || e.source===index || !e.parts[index] || e.done[index] || e.cancelled?.includes(index)) return e;
+    if (!pendingTransfer(e,index)) return e;
     return {...e,cancelled:[...(e.cancelled ?? []),index]};
   });
   const balance=balancesFor(entries,data.expenses,data.opening,data.manualTransfers).posted[index];
   const manualTransfers=[...data.manualTransfers];
-  if (balance) manualTransfers.push({day,source:balance>0?index:target,destination:balance>0?target:index,amount:Math.abs(balance),note:'Saldo al eliminar '+data.accounts[index]});
+  if (balance && transfer) {
+    const total = Math.abs(balance);
+    if (manualTransfers.length + Math.ceil(total/maxIncome) > maxEntries)
+      throw Error('El historial alcanzaría su límite de transferencias. Puedes conservar el saldo en la cuenta eliminada.');
+    const source = balance > 0 ? index : balanceTarget;
+    const destination = balance > 0 ? balanceTarget : index;
+    for (let remainingBalance=total; remainingBalance>0; remainingBalance-=maxIncome) {
+      manualTransfers.push({day,source,destination,amount:Math.min(remainingBalance,maxIncome),note:'Saldo al eliminar '+data.accounts[index]});
+    }
+  }
   const redistribute=rates => rates && rates.map((r,i) => i===index?0:i===target?r+rates[index]:r);
-  return validate({...data,entries,manualTransfers,removedAccounts:[...(data.removedAccounts ?? []),index],rates:redistribute(data.rates),nextRates:redistribute(data.nextRates)});
+  const coupleSavings = data.coupleSavings?.account===index ? null : data.coupleSavings;
+  return validate({...data,entries,manualTransfers,coupleSavings,removedAccounts:[...(data.removedAccounts ?? []),index],rates:redistribute(data.rates),nextRates:redistribute(data.nextRates)});
 }
 function resetState(data,mode) {
   if(mode==='all') return initial();
@@ -1326,14 +1552,16 @@ function resetState(data,mode) {
 function incomeRates(day) {
   return day >= nextPlanStart && state.nextRates ? state.nextRates : state.rates;
 }
+function selectedIncomeRates(day,source) {
+  return el('income-allocation').value==='direct' && boundedInt(source,0,state.accounts.length-1)
+    ? state.accounts.map((_,index)=>index===source?10000:0) : [...incomeRates(day)];
+}
 
 function renderPreview() {
   const day = el('day').value;
-  const rates = incomeRates(day);
+  const rates = selectedIncomeRates(day,el('source').value===''?-1:Number(el('source').value));
   const hasNextPlan = day >= nextPlanStart && state.nextRates !== null;
-  el('plan').textContent = hasNextPlan ? 'Reparto del 28 de noviembre de 2026 en adelante.'
-    : day >= nextPlanStart ? 'Se usa el reparto anterior hasta que guardes los porcentajes para el 28 de noviembre en adelante.'
-    : 'Reparto hasta el 27 de noviembre de 2026.';
+el('plan').textContent = el('income-allocation').value==='direct' ? 'Este aporte se registra completo en la cuenta elegida; no se reparte entre tus otras metas.' : state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
   const amount = units(el('amount').value);
   if (!boundedInt(amount,1,maxIncome)) {
     el('preview').textContent = '';
@@ -1345,14 +1573,22 @@ function renderPreview() {
 }
 const stateChip = (label,tone) => '<span class="state-chip chip-'+tone+'">'+label+'</span>';
 const balanceChip = (amount,tone) => '<span class="balance-chip chip-'+(amount < 0 ? 'negative' : tone)+'">'+money(amount)+'</span>';
-function recordTouchesRemoved(collection,index) {
+function pendingTransfer(entry,index) {
+  return index !== entry.source && entry.parts[index] > 0 && !entry.done[index] && !entry.archived && !entry.cancelled?.includes(index);
+}
+function recordTouchesRemoved(collection,index,part) {
   const record=state[collection][index];
-  if(collection==='entries') return !activeAccount(record.source) || record.parts.some((amount,i)=>amount && !activeAccount(i));
+  if(collection==='entries') {
+    const removedDestination = part === undefined
+      ? record.parts.some((amount,i)=>amount && !activeAccount(i))
+      : !activeAccount(part);
+    return !activeAccount(record.source) || removedDestination;
+  }
   if(collection==='expenses') return !activeAccount(record.account);
   return !activeAccount(record.source) || !activeAccount(record.destination);
 }
 function removeButton(collection,index,label,part) {
-  if(recordTouchesRemoved(collection,index)) return '<span class="muted">Historial de cuenta eliminada</span>';
+  if(recordTouchesRemoved(collection,index,part)) return '<span class="muted">Historial de cuenta eliminada</span>';
   const target = part === undefined ? '' : ' data-part="'+part+'"';
   return '<button type="button" class="secondary" data-remove="'+collection+'" data-record="'+index+'"'+target+'>'+label+'</button>';
 }
@@ -1364,7 +1600,7 @@ function transferButton(entry,entryIndex,index) {
 function renderTransfers() {
   const rows = state.entries.map((entry,entryIndex) => ({entry,entryIndex}))
     .sort((a,b) => a.entry.day.localeCompare(b.entry.day)).flatMap(({entry,entryIndex}) =>
-    entry.parts.flatMap((part,index) => index !== entry.source && part > 0 && !entry.done[index] && !entry.archived && !entry.cancelled?.includes(index)
+    entry.parts.flatMap((part,index) => pendingTransfer(entry,index)
       ? [row([entry.day+' · Ingreso '+(entryIndex+1)+' ('+money(entry.amount)+')',bucketLabel(entry.source),bucketLabel(index),cash(part),'<div class="transfer-action">'+stateChip('Pendiente','pending')+transferButton(entry,entryIndex,index)+'</div>'])]
       : []));
   el('transfers').innerHTML = rows.length ? table(['Ingreso del','Desde','Hacia','Importe','Acción'],rows)
@@ -1563,18 +1799,48 @@ function reportRows(data,start,end,account,type) {
   }
   return rows.sort((a,b) => a.day.localeCompare(b.day));
 }
-function reportCsv(rows) {
+function reportCsv(rows,historical=false) {
   const csvCell = value => {
     const text = String(value);
     const escaped = /^\s*[=+@-]|^[\t\r\n]/.test(text) ? "'"+text : text;
     return '"'+escaped.replace(/"/g,'""')+'"';
   };
-  const name = index => index === null ? '' : state.accounts[index]+(activeAccount(index)?'':' (eliminada #'+(index+1)+')');
-  const category = index => index === null ? '' : state.purposes[index];
+  const name = index => index === null ? '' : historical ? state.accounts[index] + (activeAccount(index) ? ' (activa)' : ' (eliminada)') : activeAccount(index) ? state.accounts[index] : 'Cuenta fuera del análisis';
+  const category = index => index === null || (!historical && !activeAccount(index)) ? '' : state.purposes[index];
   const header = ['Fecha','Tipo','Cuenta origen','Categoría origen','Cuenta destino','Categoría destino','Concepto','Importe USD','Referencia de fecha'];
+  if (historical) header.push('ID cuenta origen','ID cuenta destino','Estado del registro');
   const lines = rows.map(item => [item.day,item.kind,name(item.source),category(item.source),
-    name(item.destination),category(item.destination),item.note,(item.amount/100).toFixed(2),item.dateBasis]);
+    name(item.destination),category(item.destination),item.note,(item.amount/100).toFixed(2),item.dateBasis,
+    ...(historical ? [item.source === null ? '' : item.source+1,item.destination === null ? '' : item.destination+1,item.archived ? 'Archivado (saldo restablecido)' : 'Registrado'] : [])]);
   return '\uFEFF'+[header,...lines].map(cells => cells.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+// Las cuentas eliminadas mantienen su índice original para distinguir nombres reutilizados.
+function historicalAccountIndices() {
+  const used = new Set();
+  for (const item of reportRows(state,'0000-01-01','9999-12-31',-1,'')) {
+    if (item.source !== null) used.add(item.source);
+    if (item.destination !== null) used.add(item.destination);
+  }
+  return (state.removedAccounts ?? []).filter(i => used.has(i));
+}
+function renderReportOptions(resetDates=false) {
+  const select = el('report-account');
+  if (!select) return;
+  const historical = el('report-scope')?.value === 'historical';
+  const indices = historical ? historicalAccountIndices() : activeIndices();
+  const previous = resetDates ? '' : select.value;
+  select.innerHTML = '<option value="">'+(historical ? 'Todas las cuentas eliminadas' : 'Todas las cuentas activas')+'</option>'+
+    (historical ? indices.map(i => '<option value="'+i+'">'+safe(state.accounts[i])+' (eliminada · #'+(i+1)+')</option>').join('') : options(indices));
+  select.value = indices.some(i => String(i) === previous) ? previous : '';
+  select.disabled = !indices.length;
+  el('download-report').disabled = !ready || !indices.length;
+  const note = el('report-scope-note');
+  if (note) note.textContent = historical ? (indices.length ? 'Histórico: '+indices.length+' cuenta(s) eliminada(s) con movimientos. El CSV incluye identificadores para distinguir nombres reutilizados y el estado del registro.' : 'No hay cuentas eliminadas con transacciones registradas.') : (indices.length ? 'Reporte de cuentas activas. Las contrapartes eliminadas se identifican como Cuenta fuera del análisis.' : 'No tienes cuentas activas. Puedes consultar el histórico si hay cuentas eliminadas con movimientos.');
+  if (resetDates) {
+    const rows = historical ? reportRows(state,'0000-01-01','9999-12-31',-1,'').filter(r => indices.includes(r.source) || indices.includes(r.destination)) : [];
+    el('report-start').value = rows.length ? rows[0].day : localDay().slice(0,4)+'-01-01';
+    el('report-end').value = rows.length && rows[rows.length-1].day > localDay() ? rows[rows.length-1].day : localDay();
+  }
 }
 function coupleLocationName(account,label) {
   if (account === null) return 'Sin apartado asignado';
@@ -1646,20 +1912,13 @@ function renderCouple(preserveBank=true) {
   balances.innerHTML = table(['Sobrante disponible','Fondo de emergencia de él','Total bajo tu custodia'],
     [row([cash(available),cash(fund),cash(available+fund)])]);
   const actual = coupleBudget(state.coupleFinances,month,reversed);
-  const budgetRow = (label,planned,paid) => row([label,planned === null ? '—' : cash(planned),cash(paid),
-    planned === null ? '—' : cash(planned-paid)]);
-  const initialPaid = sum(entries.filter(({original}) => original.kind === 'clubInitial')
-    .map(({original,direction}) => direction * coupleShare(original)));
-  budget.innerHTML = '<p>Desde enero de 2027, aportación sugerida de '+cash(50000)+' cada dos viernes.</p>'
-    + table(['Concepto','Presupuesto de él','Real de él','Presupuesto − real'],[
-      budgetRow('Obligaciones del mes',actual.recurring ? 103224 : null,actual.regular),
-      budgetRow('Mensualidad del club · incluida arriba',actual.recurring ? 7624 : null,actual.clubMonthly),
-      budgetRow('Pago inicial del club · por separado',month === '2026-11' ? 76450 : null,actual.clubInitial)
-    ])
-    + '<p class="muted">Premium Travel Club. Pago inicial de '+cash(152900)+' con vencimiento el 27 nov 2026. Mensualidad de '
-    + cash(15248)+' desde enero de 2027. Del inicial, se han registrado '+cash(initialPaid)+' a su cargo.</p>'
-    + '<p>Recibido en el mes '+cash(actual.received)+' · Pagado a su cargo '+cash(actual.expenses)
-    + ' · Sobrante del mes antes del fondo '+cash(actual.received-actual.expenses)+'</p>';
+  const planned=sharedGoalBudgets(state,state.goalPlan);
+  budget.innerHTML=planned.length?planned.map(item=>
+    '<h4>'+safe(state.accounts[item.account])+' · '+goalPeriodLabels[item.cadence]+'</h4>'+table(['Concepto','Presupuesto'],[
+      row(['Tu aportación',cash(item.own)]),row(['Aportación de otra persona',cash(item.other)]),row(['Total reservado',cash(item.total)]),
+      row(['Responsabilidades presupuestadas',item.expenses===null?'Por definir':cash(item.expenses)]),row(['Margen previsto',item.margin===null?'Pendiente del presupuesto':cash(item.margin)])])
+  ).join(''):'<p class="muted">Define tus aportes y responsabilidades en Configuración → Planear mis porcentajes para ver aquí tu presupuesto compartido.</p>';
+  budget.innerHTML+='<p>Recibido en el mes '+cash(actual.received)+' · Pagado a su cargo '+cash(actual.expenses)+' · Sobrante del mes antes del fondo '+cash(actual.received-actual.expenses)+'</p>';
   history.innerHTML = entries.length ? table(
     ['N.º / fecha','Movimiento','Importe total','Parte de él','Cuenta o medio','Recibo o referencia','Disponible','Fondo','Corrección'],
     entries.slice().reverse().map(({entry,index,direction,available,fund}) => row([
@@ -1673,14 +1932,17 @@ function renderCouple(preserveBank=true) {
 }
 
 function recordCouple(entry) {
-  if (!ready || !cloudUser || cloudFailed) {
+  if (!ready || !cloudUser || cloudConflict) {
     el('couple-status').textContent = 'Revisa la sesión o la sincronización en Respaldo y sesión.';
     return false;
   }
   try {
     const entries = [...state.coupleFinances,entry];
     validateCouple(entries,state.accounts.length);
-    if (!save({...state,coupleFinances:entries})) return false;
+    if (!save({...state,coupleFinances:entries})) {
+      el('couple-status').textContent = el('status').textContent;
+      return false;
+    }
     renderCouple();
     el('couple-status').textContent = 'Movimiento registrado. Consulta el estado de sincronización en Respaldo y sesión.';
     return true;
@@ -1738,7 +2000,7 @@ el('couple-history').addEventListener('click',event => {
 
 function renderAccountOptions() {
   const accountOptions = options();
-  for (const id of ['source','expense-account','manual-source','manual-destination','report-account']) {
+  for (const id of ['source','expense-account','manual-source','manual-destination']) {
     const select = el(id);
     const selected = ready ? select.value : '';
     const placeholder = id === 'report-account' ? '<option value="">Todas las cuentas</option>'
@@ -1748,7 +2010,29 @@ function renderAccountOptions() {
   }
 }
 
+const bucketColors = ['#dca4ca','#b39ad9','#b5cc91','#edc18c','#a4bfdc'];
+function bucketCardsMarkup(posted, expected) {
+  const indices = activeIndices();
+  if (!indices.length) return '';
+  return '<div class="bucket-card-grid">'+indices.map((i,n) => {
+    const rate = incomeRates(localDay())[i];
+    const goal=state.goalPlan?.items.find(item=>item.account===i);
+    const color = bucketColors[n % bucketColors.length];
+    const width = Math.min(100, Math.max(0, rate/100));
+    return '<article class="bucket-card" data-color="'+(n%bucketColors.length)+'">'+
+      '<div class="bucket-card-header"><h5>'+safe(state.accounts[i])+'</h5><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'">Gestionar</button></div>'+
+      (state.purposes[i]?'<p class="bucket-purpose">'+safe(state.purposes[i])+'</p>':'')+
+      (goal?'<p class="bucket-purpose">'+(goal.kind==='goal'?'Meta: '+money(goal.amount)+' en '+goal.months+' meses.':'Aporte previsto: '+money(goal.amount)+' · '+goalPeriodLabels[goal.cadence].toLowerCase()+'.')+'</p>':'')+
+      '<span class="bucket-card-label">Saldo registrado</span><strong class="bucket-card-amount">'+money(posted[i])+'</strong>'+
+      '<div class="bucket-expected"><span>Saldo previsto</span><strong>'+money(expected[i])+'</strong></div>'+
+      '<div class="bucket-caption"><span>Distribución de ingresos</span><strong>'+pct(rate)+'</strong></div>'+
+      '<div class="bucket-track" aria-hidden="true"><div class="bucket-fill" style="width:'+width+'%;background:'+color+'"></div></div></article>';
+  }).join('')+'</div><div class="bucket-total"><strong>Total distribuido</strong><span class="bucket-valid">'+pct(sum(indices.map(i=>incomeRates(localDay())[i])))+' ✓</span></div><a class="bucket-edit-link" href="#settings">Editar porcentajes de reparto</a>';
+}
+
 function render(openEntryIndex) {
+  el('open-goal-plan').disabled=!ready || !activeIndices().length;
+  el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
   el('home-summary').innerHTML='<div><strong>'+activeIndices().length+'</strong><p>Buckets activos</p></div><div><strong>'+money(sum(balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted.filter((_,i)=>activeAccount(i))))+'</strong><p>Saldo registrado</p></div>';
   renderAccountOptions();
   el('bank-account-add').disabled = !ready;
@@ -1762,8 +2046,11 @@ function render(openEntryIndex) {
   const balanceTable = indices => table(['Bucket','Saldo registrado','Saldo previsto'],indices.map(i =>
     row([bucketLabel(i),balanceChip(posted[i],'posted'),balanceChip(expected[i],'forecast')])).concat(
     row(['<strong>Total</strong>',cash(sum(indices.map(i => posted[i]))),cash(sum(indices.map(i => expected[i])))])));
-  el('balances').innerHTML = (activeIndices().length ? balanceTable(activeIndices()) : '<p class="note">Todavía no tienes ningún bucket registrado. Pulsa Gestionar mis buckets para crear el primero.</p>')+(state.removedAccounts?.length
+  el('bucket-distribution').innerHTML = activeIndices().length ? bucketCardsMarkup(posted,expected) : '<div class="bucket-empty"><p><strong>Todavía no tienes ningún bucket registrado.</strong></p><p>Crea uno utilizando el formulario de arriba.</p></div>';
+  el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
+  el('bucket-distribution').insertAdjacentHTML('beforeend','<div class="bucket-summary"><span>Balance total registrado</span><strong>'+money(sum(activeIndices().map(i=>posted[i])))+'</strong><span>Balance total previsto</span><strong>'+money(sum(activeIndices().map(i=>expected[i])))+'</strong></div>');
+  renderReportOptions();
   renderBankChoice();
   renderPreview();
   renderTransfers();
@@ -1776,17 +2063,15 @@ function render(openEntryIndex) {
   renderCouple(false);
 }
 function renderSettings() {
-  const accountRows = activeIndices().map(index => { const name = state.accounts[index]; return row([safe(name),
-    '<input class="rate" type="text" inputmode="decimal" required size="6" aria-label="Porcentaje hasta el 27 de noviembre para '+safe(name)+'" value="'+(state.rates[index]/100)+'">',
-    '<input class="next-rate" type="text" inputmode="decimal" size="6" aria-label="Porcentaje desde el 28 de noviembre para '+safe(name)+'" value="'+(state.nextRates ? state.nextRates[index]/100 : '')+'">',
-    '<input class="purpose" type="text" maxlength="120" aria-label="Categoría de '+safe(name)+'" placeholder="Sin categoría" value="'+safe(state.purposes[index])+'">']); });
-  el('configuration').innerHTML = '<form id="preferences" style="display:block">'+table(['Cuenta bancaria','Hasta el 27 nov 2026 (%)','Desde el 28 nov 2026 (%)','Categoría del bucket'],accountRows)
-    +'<p id="rate-total" class="spaced" aria-live="polite"></p>'
-    +'<p id="next-rate-total" aria-live="polite"></p>'
-    +'<p class="note">Plan temporal para Premium Travel Club · meta de $1,529 antes del 27 de noviembre de 2026. Usa los porcentajes hasta completar la meta y ajusta el último importe a lo que falte.</p>'
-    +'<div class="actions spaced"><button id="load-travel-plan" type="button" class="secondary">Cargar plan temporal de viajes</button><button id="save-settings">Guardar configuración</button></div></form>';
-  el('save-settings').disabled = !ready;
-  updateTotal();
+  if(!activeIndices().length){
+    el('configuration').innerHTML='<div class="bucket-empty-settings"><p>Todavía no tienes buckets registrados. Crea tu primera cuenta para configurar el reparto.</p><a class="bucket-edit-link" href="#bank-account-name">Crear mi primer bucket</a></div>';return;
+  }
+  const rates=incomeRates(localDay());
+  const rows=activeIndices().map(index=>row([safe(state.accounts[index]),
+    '<input class="rate" type="text" inputmode="decimal" required size="6" aria-label="Porcentaje de '+safe(state.accounts[index])+'" value="'+rates[index]/100+'">',
+    '<input class="purpose" type="text" maxlength="120" aria-label="Categoría de '+safe(state.accounts[index])+'" value="'+safe(state.purposes[index])+'" placeholder="Sin categoría">']));
+  el('configuration').innerHTML='<form id="preferences" style="display:block">'+table(['Cuenta bancaria','Porcentaje de distribución (%)','Categoría del bucket'],rows)+'<p id="rate-total" class="spaced" aria-live="polite"></p><button id="save-settings">Guardar configuración</button></form>';
+  el('save-settings').disabled=!ready;updateTotal();
 }
 const fields = selector => Array.from(el('configuration').querySelectorAll(selector));
 function accountValues(selector,read,inactive) {
@@ -1800,14 +2085,9 @@ function readNextRates() {
   return values.some(Boolean) ? accountValues('.next-rate',input => units(input.value.trim() || '0'),() => 0) : null;
 }
 function updateTotal() {
-  const rates = readRates();
-  el('rate-total').textContent = rates.every(Number.isFinite) ? 'Total hasta el 27 nov · '+pct(sum(rates)) : 'Escribe porcentajes con hasta dos decimales.';
-  el('rate-total').classList.toggle('error',!validRates(rates,state.accounts.length));
-  const next = readNextRates();
-  const total = el('next-rate-total');
-  total.textContent = next === null ? 'Reparto desde el 28 nov pendiente de configurar.'
-    : next.every(Number.isFinite) ? 'Total desde el 28 nov · '+pct(sum(next)) : 'Escribe porcentajes con hasta dos decimales.';
-  total.classList.toggle('error',next !== null && !validRates(next,state.accounts.length));
+  const total=el('rate-total');if(!total)return;
+  const rates=readRates();total.textContent=rates.every(Number.isFinite)?'Total distribuido: '+pct(sum(rates)):'Escribe porcentajes con hasta dos decimales.';
+  total.classList.toggle('error',!validRates(rates,state.accounts.length,activeIndices().length));
 }
 
 function localDay() {
@@ -1959,14 +2239,50 @@ function updateBankFields() {
   const index = Number(value);
   const chosen = value !== '' && ready && activeAccount(index);
   el('bank-new-name').value = chosen ? state.accounts[index] : '';
+  el('bucket-modal-account').textContent=chosen?state.accounts[index]:'';
+  el('bank-modal-status').textContent='';
+  el('bank-rate').value=chosen?incomeRates(localDay())[index]/100:'';
+  el('bank-rate').readOnly=activeIndices().length<2;
+  el('bank-rate-current').textContent=chosen?'Porcentaje actual: '+pct(incomeRates(localDay())[index]):'';
+  el('bank-rate-target').innerHTML='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>i!==index));
+  el('delete-balance-target').innerHTML='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>i!==index));
   const needsTarget = chosen;
   el('share-target-label').hidden = !needsTarget;
   el('share-target').innerHTML = '<option value="">Escoge una cuenta</option>'+options(activeIndices().filter(i => i !== index));
   el('delete-bank').disabled = !chosen;
+  updateRatePreview();
 }
+function rateAdjustment() {
+  const value = el('bank-choice').value;
+  const index = Number(value);
+  if (value === '' || !activeIndices().includes(index)) return {error:'Selecciona un bucket activo.'};
+  const input = el('bank-rate');
+  const rate = units(input.value);
+  if (!boundedInt(rate,0,10000)) return {error:'Escribe un porcentaje de 0 a 100 con hasta dos decimales.'};
+  const delta = rate-incomeRates(localDay())[index];
+  if (!delta) return {index,delta,rates:[...incomeRates(localDay())]};
+  const targetValue = el('bank-rate-target').value;
+  const target = Number(targetValue);
+  if (targetValue === '' || target === index || !activeIndices().includes(target)) return {index,delta,error:'Selecciona el bucket que recibirá o cederá la diferencia.'};
+  if (!boundedInt(incomeRates(localDay())[target]-delta,0,10000)) return {index,delta,error:'El bucket seleccionado no tiene suficiente porcentaje para realizar ese ajuste.'};
+  const rates = incomeRates(localDay()).map((r,i)=>i===index?rate:i===target?r-delta:r);
+  return {index,delta,target,rates};
+}
+function updateRatePreview() {
+  const result = rateAdjustment();
+  const label = el('bank-rate-target-label');
+  label.hidden = !result.delta;
+  const preview = el('bank-rate-preview');
+  preview.classList.toggle('error',!!result.error);
+  preview.textContent = result.error || (result.delta ? state.accounts[result.target]+' '+(result.delta<0?'recibirá ':'cederá ')+pct(Math.abs(result.delta))+' (nuevo reparto: '+pct(result.rates[result.target])+'). Total: 100 %.' : 'Total distribuido: 100 %. Los cambios aplican a ingresos futuros.');
+}
+el('bank-rate')?.addEventListener('input',updateRatePreview);
+el('bank-rate-target')?.addEventListener('change',updateRatePreview);
+
 function finishBankEdit(next,message) {
   bankAccountSync = el('bank-account-sync');
-  if (!save(next)) return;
+  if (!save(next)) { el('bank-modal-status').textContent=el('status').textContent;return; }
+  el('bucket-modal').close();
   el('bank-choice').value = '';
   renderSettings();
   renderOpening();
@@ -1979,23 +2295,65 @@ el('edit-bank').addEventListener('submit',event => {
   if (!el('bank-choice').value) return;
   const index = Number(el('bank-choice').value);
   const name = el('bank-new-name').value.trim();
-  if (!name || state.accounts.some((old,i) => i !== index && activeAccount(i) && accountKey(old) === accountKey(name))) {
-    el('bank-account-status').textContent = 'Escribe un nombre único de hasta 60 caracteres.';
+  if (!name || name.length > 60 || state.accounts.some((old,i) => i !== index && activeAccount(i) && accountKey(old) === accountKey(name))) {
+    el('bank-modal-status').textContent = 'Escribe un nombre único de hasta 60 caracteres.';
     return;
   }
   const accounts = state.accounts.map((old,i) => i === index ? name : old);
-  const coupleFinances = state.coupleFinances.map(entry => entry.kind === 'contribution' && entry.account === state.accounts[index]
-    ? {...entry,account:name} : entry);
-  finishBankEdit({...state,accounts,coupleFinances},'Nombre guardado: '+name+'.');
+  const adjustment=rateAdjustment();
+  if(adjustment.error){el('bank-modal-status').textContent=adjustment.error;return;}
+  const plan=localDay()>=nextPlanStart && state.nextRates!==null?'nextRates':'rates';
+  finishBankEdit({...state,accounts,[plan]:adjustment.rates,provisional:false},'Bucket actualizado: '+name+'.');
 });
-el('delete-bank').addEventListener('click',() => {
+function showBucketEdit() {
+  el('bucket-edit-view').hidden=false;el('bucket-confirm-view').hidden=true;
+  el('bucket-modal-title').textContent='Gestionar bucket';el('bank-modal-status').textContent='';
+}
+function updateDeletePreview() {
+  const index=Number(el('bank-choice').value);
+  const target=el('delete-balance-target').value;
+  const transfer=el('delete-balance-transfer').checked;
+  el('delete-balance-target-label').hidden=!transfer;el('delete-balance-target').hidden=!transfer;
+  const balance=balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[index];
+  const note=el('delete-balance-note');
+  if (!transfer) {
+    note.textContent='El saldo quedará en el histórico de la cuenta eliminada.';
+  } else if (!target) {
+    note.textContent='Selecciona la cuenta para el traslado.';
+  } else if (balance < 0) {
+    note.textContent='Se descontarán '+money(-balance)+' de '+state.accounts[Number(target)]+' para cubrir el saldo negativo.';
+  } else {
+    note.textContent='Se añadirán '+money(balance)+' a '+state.accounts[Number(target)]+'.';
+  }
+}
+el('delete-bank').addEventListener('click',()=>{
+  if(!el('bank-choice').value)return;
+  const index=Number(el('bank-choice').value),targets=activeIndices().filter(i=>i!==index);
+  el('bucket-confirm-name').textContent=state.accounts[index];
+  el('bucket-delete-balance').textContent=money(balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[index]);
+  el('bucket-delete-rate').textContent=pct(incomeRates(localDay())[index]);
+  const pending=el('delete-pending-note');
+  pending.hidden=!state.entries.some(entry=>pendingTransfer(entry,index));
+  pending.textContent='Las transferencias pendientes hacia este bucket se cancelarán. Esos importes permanecerán en sus cuentas de origen.';
+  el('delete-rate-section').hidden=!targets.length;el('share-target-label').hidden=!targets.length;
+  el('delete-balance-options').hidden=false;
+  el('delete-balance-transfer').disabled=!targets.length;
+  el('delete-balance-transfer').checked=!!targets.length;el('delete-balance-keep').checked=!targets.length;
+  el('share-target').value=targets.length===1?String(targets[0]):'';
+  el('delete-balance-target').value=targets.length===1?String(targets[0]):'';
+  el('bucket-edit-view').hidden=true;el('bucket-confirm-view').hidden=false;
+  el('bucket-modal-title').textContent='¿Eliminar bucket?';el('bank-modal-status').textContent='';
+  updateDeletePreview();el('cancel-delete-bank').focus();
+});
+el('delete-balance-options').addEventListener('change',updateDeletePreview);
+el('cancel-delete-bank').addEventListener('click',()=>{showBucketEdit();el('delete-bank').focus();});
+el('confirm-delete-bank').addEventListener('click',()=>{
   if (!el('bank-choice').value) return;
-  const index=Number(el('bank-choice').value), target=el('share-target').value;
-  try {
-    const next=removeBucket(state,index,target === '' ? -1 : Number(target),localDay());
-    if (!confirm('¿Eliminar «'+state.accounts[index]+'»? Su saldo registrado y porcentaje pasarán a '+state.accounts[Number(target)]+'. Se cancelarán sus transferencias pendientes y se conservará su historial.')) return;
-    finishBankEdit(next,'Cuenta eliminada. Saldo y porcentaje transferidos; historial conservado.');
-  } catch(error) { el('bank-account-status').textContent=error.message; }
+  const index=Number(el('bank-choice').value),target=el('share-target').value;
+  try{
+    const next=removeBucket(state,index,target===''?-1:Number(target),localDay(),{transfer:el('delete-balance-transfer').checked,balanceTarget:el('delete-balance-target').value===''?-1:Number(el('delete-balance-target').value)});
+    finishBankEdit(next,'Bucket eliminado. Su historial permanece disponible en Reportes.');
+  }catch(error){el('bank-modal-status').textContent=error.message;}
 });
 
 el('bank-account-form').addEventListener('submit',event => {
@@ -2013,8 +2371,13 @@ el('bank-account-form').addEventListener('submit',event => {
     return;
   }
   bankAccountSync = el('bank-account-sync');
-  if (!save(addBucket(state,name))) {
-    status.textContent = 'Revisa la sesión o la sincronización en Respaldo y sesión.';
+  try {
+    if (!save(addBucket(state,name))) {
+      status.textContent = el('status').textContent;
+      return;
+    }
+  } catch (error) {
+    status.textContent = error.message;
     return;
   }
   field.value = '';
@@ -2037,12 +2400,14 @@ el('report-form').addEventListener('submit',event => {
     return;
   }
   const account = el('report-account').value === '' ? -1 : Number(el('report-account').value);
-  const rows = reportRows(state,start,end,account,el('report-type').value);
+  const historical=el('report-scope').value==='historical';
+  const indices=historical?historicalAccountIndices():activeIndices();
+  const rows = reportRows(state,start,end,account,el('report-type').value).filter(r=>indices.includes(r.source)||indices.includes(r.destination));
   if (!rows.length) {
     say('No hay movimientos que coincidan con ese período y esos filtros.',true);
     return;
   }
-  downloadFile(reportCsv(rows),'text/csv;charset=utf-8','Mara-Money-movimientos-'+start+'-a-'+end+'.csv');
+  downloadFile(reportCsv(rows,historical),'text/csv;charset=utf-8','Mara-Money-movimientos-'+start+'-a-'+end+'.csv');
   say('Reporte descargado con '+rows.length+' movimientos.');
 });
 el('source').required = true;
@@ -2130,6 +2495,7 @@ for (const link of document.querySelectorAll('a[href="#settings"]')) {
   link.addEventListener('click',() => { el('settings').open = true; });
 }
 el('source').addEventListener('change',renderPreview);
+el('income-allocation').addEventListener('change',()=>{el('save-entry').textContent=el('income-allocation').value==='direct'?'Registrar aporte en esta cuenta':'Registrar y repartir';renderPreview();});
 el('entry').addEventListener('submit',event => {
   event.preventDefault();
   const day = el('day').value;
@@ -2143,11 +2509,11 @@ el('entry').addEventListener('submit',event => {
     say('Se alcanzó el límite de registros de esta copia.',true);
     return;
   }
-  const rates = [...incomeRates(day)];
+  const rates = selectedIncomeRates(day,source);
   const entry = {day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(() => false)};
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('amount').value = '';
+    el('amount').value = '';el('income-allocation').value='split';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say('Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
@@ -2185,9 +2551,19 @@ el('reset-form').addEventListener('submit',event=>{
   if(save(resetState(state,el('reset-mode').value))) {
     resetTicket=null; el('reset-modal').close(); resetCardForms(); renderSettings(); renderOpening(); render();
     say('Reinicio aplicado a tu usuario. Espera la confirmación Guardado en la nube.');
+  } else {
+    el('reset-status').textContent = el('status').textContent;
   }
 });
-el('open-buckets').addEventListener('click',()=>{if(ready) el('bucket-modal').showModal();});
+function openBucketEditor(index) {
+  if(!ready || !activeAccount(index))return;
+  renderBankChoice();el('bank-choice').value=String(index);updateBankFields();showBucketEdit();
+  el('bucket-modal').showModal();el('bank-new-name').focus();
+}
+el('bucket-distribution').addEventListener('click',event=>{
+  const manage=event.target.closest('button[data-manage-bucket]');
+  if(manage){const index=Number(manage.dataset.manageBucket);if(boundedInt(index,0,state.accounts.length-1))openBucketEditor(index);}
+});
 el('close-buckets').addEventListener('click',()=>el('bucket-modal').close());
 const recordLabels = {entries:'el ingreso',expenses:'el gasto',manualTransfers:'la transferencia'};
 for (const section of ['transfers','history','expenses','manual-history']) {
@@ -2197,10 +2573,11 @@ for (const section of ['transfers','history','expenses','manual-history']) {
     const collection = button.dataset.remove;
     const index = Number(button.dataset.record);
     const record = state[collection][index];
-    if (!record || recordTouchesRemoved(collection,index)) return;
+    const part = button.hasAttribute('data-part') ? Number(button.dataset.part) : undefined;
+    if (!record || recordTouchesRemoved(collection,index,part)) return;
     let records;
-    if (button.hasAttribute('data-part')) {
-      const part = Number(button.dataset.part);
+    if (part !== undefined) {
+      if (!boundedInt(part,0,record.parts.length-1) || part === record.source || !record.parts[part]) return;
       if (record.archived || record.cancelled?.includes(part)) return;
       if (!confirm('¿Eliminar la transferencia de '+money(record.parts[part])+' hacia '+state.accounts[part]+' del ingreso del '+record.day+'? Ese importe quedará en '+state.accounts[record.source]+'.')) return;
       const done = [...record.done];
@@ -2224,7 +2601,7 @@ function updateTransfer(event) {
   const entryIndex = Number(button.dataset.entryIndex);
   const index = Number(button.dataset.index);
   const entry = state.entries[entryIndex];
-  if (!entry || !activeAccount(entry.source) || !activeAccount(index) || !boundedInt(index,0,entry.parts.length-1) || index === entry.source || !entry.parts[index]) return;
+  if (!entry || entry.archived || entry.cancelled?.includes(index) || !activeAccount(entry.source) || !activeAccount(index) || !boundedInt(index,0,entry.parts.length-1) || index === entry.source || !entry.parts[index]) return;
   const done = [...entry.done];
   done[index] = !done[index];
   const completedOn = entry.completedOn ? [...entry.completedOn] : state.accounts.map(() => null);
@@ -2288,24 +2665,12 @@ el('configuration').addEventListener('click',event => {
   updateTotal();
   say('Plan temporal cargado en la columna hasta el 27 de noviembre. Pulsa Guardar configuración para aplicarlo.');
 });
-el('configuration').addEventListener('submit',event => {
-  event.preventDefault();
-  const rates = readRates();
-  if (!validRates(rates,state.accounts.length)) {
-    say('Cada porcentaje debe estar entre 0 y 100, y el total debe ser exactamente 100 %. ',true);
-    return;
-  }
-  const nextRates = readNextRates();
-  if (nextRates !== null && !validRates(nextRates,state.accounts.length)) {
-    say('El reparto desde el 28 de noviembre debe sumar exactamente 100 %.',true);
-    return;
-  }
-  const purposes = accountValues('.purpose',input => input.value.trim(),index => state.purposes[index]);
-  const provisional = state.provisional && rates.every((rate,index) => rate === state.rates[index]);
-  if (save({...state,rates,nextRates,purposes,provisional})) {
-    render();
-    say('Categorías y reparto guardados.');
-  }
+el('configuration').addEventListener('submit',event=>{
+  event.preventDefault();const rates=readRates();
+  if(!validRates(rates,state.accounts.length,activeIndices().length)){say('Los porcentajes deben sumar exactamente 100 %. ',true);return;}
+  const purposes=accountValues('.purpose',input=>input.value.trim(),index=>state.purposes[index]);
+  const plan=localDay()>=nextPlanStart && state.nextRates!==null?'nextRates':'rates';
+  if(save({...state,[plan]:rates,purposes,provisional:false})){render();say('Categorías y reparto guardados.');}
 });
 function downloadFile(contents,type,filename) {
   const url = URL.createObjectURL(new Blob([contents],{type}));
@@ -2334,7 +2699,7 @@ el('backup').addEventListener('change',async event => {
       if (!Object.hasOwn(raw,'coupleSavings')) restored.coupleSavings = state.coupleSavings;
     }
     if (!confirm('El respaldo contiene '+restored.entries.length+' ingresos, '+restored.expenses.length+' gastos y '+restored.creditCards.length+' tarjetas y '+restored.coupleFinances.length+' movimientos de pareja. ¿Reemplazar los registros y la configuración de esta cuenta?')) return;
-    if (save(restored,true)) {
+    if (save(restored)) {
       resetCardForms();
       renderSettings();
       renderOpening();
@@ -2345,58 +2710,6 @@ el('backup').addEventListener('change',async event => {
     say('No se importó el respaldo. '+error.message,true);
   }
 });
-const fontKey = 'mara-money-sticker-font-v1';
-const maxFontBytes = 512 * 1024;
-let activeStickerFont;
-async function loadStickerFont(bytes) {
-  const format = new DataView(bytes);
-  if (bytes.byteLength < 12 || bytes.byteLength > maxFontBytes
-      || ![0x00010000,0x4f54544f].includes(format.getUint32(0))) {
-    throw Error('Selecciona un archivo de fuente TTF u OTF válido.');
-  }
-  const font = new FontFace('Mara Uploaded Font',bytes);
-  await font.load();
-  if (activeStickerFont) document.fonts.delete(activeStickerFont);
-  document.fonts.add(font);
-  activeStickerFont = font;
-}
-async function restoreStickerFont() {
-  try {
-    const encoded = localStorage.getItem(fontKey);
-    if (!encoded) return;
-    if (encoded.length > Math.ceil(maxFontBytes/3)*4) throw Error('Fuente demasiado grande.');
-    await loadStickerFont(Uint8Array.from(atob(encoded),char => char.charCodeAt(0)).buffer);
-    el('sticker-font-status').textContent = 'Letra cargada en este navegador.';
-  } catch {
-    el('sticker-font-status').textContent = 'Vuelve a seleccionar el archivo de la fuente.';
-  }
-}
-const fontInput = el('sticker-font-file');
-fontInput.addEventListener('change',async () => {
-  const file = fontInput.files[0];
-  fontInput.value = '';
-  if (!file) return;
-  fontInput.disabled = true;
-  const status = el('sticker-font-status');
-  try {
-    if (file.size > maxFontBytes) throw Error('El archivo de la fuente supera el límite de 512 KB.');
-    const bytes = await file.arrayBuffer();
-    await loadStickerFont(bytes);
-    let raw = '';
-    for (const byte of new Uint8Array(bytes)) raw += String.fromCharCode(byte);
-    try {
-      localStorage.setItem(fontKey,btoa(raw));
-      status.textContent = 'Letra aplicada y guardada en este navegador.';
-    } catch {
-      status.textContent = 'Letra aplicada por ahora. El navegador no pudo guardarla.';
-    }
-  } catch (error) {
-    status.textContent = 'No se pudo cargar la letra. '+error.message;
-  } finally {
-    fontInput.disabled = false;
-  }
-});
-restoreStickerFont();
 // Do not expose the dashboard until authentication and cloud loading complete.
 const quickBar = document.querySelector('.nav-bar');
 const quickMenu = el('quick-menu');
@@ -2457,11 +2770,14 @@ function showView(event) {
   const target=el(id);
   const group=target?.closest('.workspace-group');
   const heading=group?.getAttribute('aria-labelledby');
-  const view=heading==='preferences-title'?'settings':heading==='tracking-title'?'reports':heading?'operations':'home';
+  const view=heading==='preferences-title'?'settings':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
   el('inicio').hidden=view!=='home';
+  document.body.classList.toggle('assessment-settings',view==='settings');
+  document.body.classList.toggle('assessment-reports',view==='reports');
+  el('header-tagline').textContent={home:'Organiza tu dinero y alcanza tus metas financieras.',operations:'Administra tus cuentas, ingresos y gastos.',reports:'Analiza tus movimientos y tu progreso financiero.',settings:'Personaliza la distribución de tu dinero.'}[view];
   for(const section of document.querySelectorAll('main > .workspace-group')) {
     const title=section.getAttribute('aria-labelledby');
-    section.hidden=view==='home' || (view==='settings'?title!=='preferences-title':view==='reports'?title!=='tracking-title':!['operations-title','special-accounts-title'].includes(title));
+    section.hidden=view==='home' || (view==='settings'?title!=='preferences-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
   }
   scheduleQuickLinkUpdate();
   const views=['home','operations','reports','settings'];
@@ -2470,7 +2786,7 @@ function showView(event) {
   });
   if (event && ready && target) {
     if (target.matches('details')) target.open = true;
-    target.tabIndex = -1;
+    if (target.tabIndex < 0) target.tabIndex = -1;
     requestAnimationFrame(() => {
       if (!ready || !target.getClientRects().length) return;
       target.focus({preventScroll:true});
@@ -2478,6 +2794,129 @@ function showView(event) {
     });
   }
 }
+let goalProposalTicket=null;
+function goalPeriodOptions(selected){return Object.keys(fundingPeriods).map(key=>'<option value="'+key+'"'+(key===selected?' selected':'')+'>'+goalPeriodLabels[key]+'</option>').join('');}
+function invalidateGoalProposal(){goalProposalTicket=null;el('apply-goal-plan').disabled=true;el('goal-plan-result').replaceChildren();el('goal-plan-message').textContent='';}
+function updateGoalItemFields(section){
+  const index=Number(section.dataset.goalAccount),goal=el('goal-kind-'+index).value==='goal';
+  section.querySelector('.goal-amount-label').textContent=goal?'Objetivo total ($)':'Gasto o aporte necesario ($)';
+  section.querySelector('.goal-recurring-cadence').hidden=goal;
+  section.querySelector('.goal-savings-fields').hidden=!goal;
+  section.querySelector('.goal-external-fields').hidden=goal;
+  for(const field of section.querySelectorAll('.goal-external-fields input,.goal-external-fields select'))field.disabled=goal;
+  for(const field of section.querySelectorAll('.goal-savings-fields input'))field.disabled=!goal;
+}
+function readGoalForm(){
+  return validateGoalPlan({income:units(el('goal-income').value),cadence:el('goal-income-cadence').value,
+    remainderAccount:el('goal-remainder').value===''?-1:Number(el('goal-remainder').value),
+    items:activeIndices().map(index=>{
+      const kind=el('goal-kind-'+index).value;
+      return {account:index,purpose:el('goal-purpose-'+index).value.trim(),kind,amount:units(el('goal-amount-'+index).value),
+        cadence:kind==='goal'?'monthly':el('goal-cadence-'+index).value,
+        funded:kind==='goal'?units(el('goal-funded-'+index).value):0,months:kind==='goal'?Number(el('goal-months-'+index).value):1,
+        externalAmount:kind==='goal'?0:units(el('goal-external-'+index).value),externalCadence:el('goal-external-cadence-'+index).value,
+        budgetAmount:kind==='goal' || el('goal-budget-'+index).value.trim()===''?null:units(el('goal-budget-'+index).value),budgetCadence:el('goal-budget-cadence-'+index).value};
+    })},state.accounts.length);
+}
+function openGoalPlanner(draft=null){
+  if(!ready || !cloudUser || !activeIndices().length)return;
+  if(cloudWriting || cloudPending || cloudInFlight || cloudFailed)return say('Espera a que tus cambios estén guardados antes de preparar el plan.',true);
+  const plan=draft || state.goalPlan;
+  el('goal-income').value=plan?(plan.income/100).toFixed(2):'';
+  el('goal-income-cadence').value=plan?.cadence || 'monthly';
+  el('goal-remainder').innerHTML='<option value="">Selecciona un bucket</option>'+options();
+  el('goal-remainder').value=plan && activeAccount(plan.remainderAccount)?String(plan.remainderAccount):'';
+  el('goal-plan-items').innerHTML=activeIndices().map(index=>{
+    const item=plan?.items.find(item=>item.account===index) || {purpose:state.purposes[index],kind:'recurring',amount:0,cadence:'monthly',funded:0,months:12};
+    return '<section class="goal-plan-item" data-goal-account="'+index+'" aria-labelledby="goal-name-'+index+'"><h3 id="goal-name-'+index+'">'+safe(state.accounts[index])+'</h3>'
+      +'<label>Para qué usarás este bucket<input id="goal-purpose-'+index+'" maxlength="120" value="'+safe(item.purpose)+'" placeholder="Escribe un destino"></label>'
+      +'<label>Cómo quieres planearlo<select id="goal-kind-'+index+'"><option value="recurring"'+(item.kind==='recurring'?' selected':'')+'>Gasto o aporte periódico</option><option value="goal"'+(item.kind==='goal'?' selected':'')+'>Ahorrar para una meta</option></select></label>'
+      +'<label><span class="goal-amount-label">Importe ($)</span><input id="goal-amount-'+index+'" inputmode="decimal" type="text" value="'+(item.amount/100).toFixed(2)+'" required></label>'
+      +'<label class="goal-recurring-cadence">Frecuencia del gasto o aporte<select id="goal-cadence-'+index+'">'+goalPeriodOptions(item.cadence)+'</select></label>'
+      +'<details class="goal-external-fields"><summary>Presupuesto compartido (opcional)</summary><p class="muted">Los otros aportes se muestran por separado; no se añaden a tu ingreso ni a tu reparto.</p>'
+      +'<label>Aporte de otra persona ($)<input id="goal-external-'+index+'" type="text" inputmode="decimal" value="'+((item.externalAmount ?? 0)/100).toFixed(2)+'"></label><label>Frecuencia de ese aporte<select id="goal-external-cadence-'+index+'">'+goalPeriodOptions(item.externalCadence || item.cadence)+'</select></label>'
+      +'<label>Responsabilidades conjuntas presupuestadas ($)<input id="goal-budget-'+index+'" type="text" inputmode="decimal" value="'+(item.budgetAmount===null || item.budgetAmount===undefined?'':(item.budgetAmount/100).toFixed(2))+'" placeholder="Por definir"></label><label>Frecuencia del presupuesto conjunto<select id="goal-budget-cadence-'+index+'">'+goalPeriodOptions(item.budgetCadence || item.cadence)+'</select></label></details>'
+      +'<div class="goal-savings-fields"><label>Ya reservado para esta meta ($)<input id="goal-funded-'+index+'" inputmode="decimal" type="text" value="'+(item.funded/100).toFixed(2)+'"></label><button class="secondary" type="button" data-goal-use-balance="'+index+'">Usar saldo registrado</button>'
+      +'<label>En cuántos meses quieres completarla<input id="goal-months-'+index+'" type="number" min="1" max="600" step="1" value="'+item.months+'"></label></div></section>';
+  }).join('');
+  for(const section of el('goal-plan-items').children)updateGoalItemFields(section);
+  invalidateGoalProposal();if(!el('goal-plan-modal').open)el('goal-plan-modal').showModal();el('goal-income').focus();
+}
+el('open-goal-plan').addEventListener('click',()=>openGoalPlanner());
+el('goal-plan-import').addEventListener('change',async event=>{
+  const file=event.target.files[0],epoch=cloudEpoch,user=cloudUser?.id;event.target.value='';if(!file)return;
+  try{
+    if(file.size>1024*1024)throw Error('El borrador es demasiado grande.');
+    const raw=JSON.parse(await file.text());
+    if(epoch!==cloudEpoch || user!==cloudUser?.id || !ready)return;
+    if(raw.format!=='money-smart-goal-draft' || raw.version!==1 || !Array.isArray(raw.items) || raw.items.length>1000)throw Error('Este archivo no es un borrador de metas válido.');
+    const match=name=>typeof name==='string'?activeIndices().find(i=>accountKey(state.accounts[i])===accountKey(name)):undefined;
+    const missing=[],items=[];
+    for(const item of raw.items){const account=match(item.accountName);if(account===undefined){missing.push(String(item.accountName || 'Sin nombre'));continue;}items.push({...item,account});}
+    const remainder=match(raw.remainderAccountName);
+    const draft=validateGoalPlan({income:raw.income,cadence:raw.cadence,remainderAccount:remainder ?? activeIndices()[0],items},state.accounts.length);
+    if(remainder===undefined)draft.remainderAccount=-1;
+    openGoalPlanner(draft);
+    el('goal-plan-message').textContent='Borrador cargado. Revisa los destinos, completa tus otras metas y calcula la propuesta. Todavía no se guardó ningún cambio.'+(missing.length?' No se encontraron estos buckets: '+missing.join(', ')+'.':'');
+  }catch(error){if(epoch!==cloudEpoch || user!==cloudUser?.id)return;el('goal-plan-message').textContent='No se pudo cargar el borrador. '+error.message;}
+});
+for(const id of ['close-goal-plan','cancel-goal-plan'])el(id).addEventListener('click',()=>el('goal-plan-modal').close());
+el('goal-plan-form').addEventListener('input',invalidateGoalProposal);
+el('goal-plan-items').addEventListener('change',event=>{
+  if(event.target.id.startsWith('goal-kind-'))updateGoalItemFields(event.target.closest('.goal-plan-item'));
+  invalidateGoalProposal();
+});
+el('goal-plan-items').addEventListener('click',event=>{
+  const button=event.target.closest('[data-goal-use-balance]');if(!button)return;
+  const index=Number(button.dataset.goalUseBalance);
+  if(!boundedInt(index,0,state.accounts.length-1) || !activeAccount(index))return;
+  const balance=balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[index];
+  el('goal-funded-'+index).value=(Math.max(0,balance)/100).toFixed(2);invalidateGoalProposal();
+});
+el('goal-plan-form').addEventListener('submit',event=>{
+  event.preventDefault();invalidateGoalProposal();
+  try{
+    const proposal=proposeGoalRates(state,readGoalForm());
+    if(!proposal.feasible){el('goal-plan-message').textContent='Tus gastos y metas superan el ingreso disponible. Faltan aproximadamente '+money(proposal.shortfall)+' al mes. Ajusta los importes o amplía los plazos para volver a calcular.';return;}
+    const perIncome=allocate(proposal.plan.income,proposal.rates);
+    const rows=activeIndices().map(index=>row([safe(state.accounts[index]),safe(proposal.plan.items.find(item=>item.account===index)?.purpose || state.purposes[index] || 'Sin destino definido'),money(Math.round(proposal.needs[index]/12)),pct(proposal.rates[index]),money(perIncome[index])]));
+    el('goal-plan-result').innerHTML='<p>Ingreso mensual promedio disponible: <strong>'+money(Math.round(proposal.annualIncome/12))+'</strong>.</p>'
+      +table(['Bucket','Destino','Necesidad mensual','Porcentaje propuesto','Por cada ingreso indicado'],rows)
+      +'<p class="spaced">Dinero restante asignado a <strong>'+safe(state.accounts[proposal.plan.remainderAccount])+'</strong>: aproximadamente '+money(Math.round(proposal.remaining/12))+' al mes.</p>';
+    for(const shared of sharedGoalBudgets(state,proposal.plan)){
+      el('goal-plan-result').insertAdjacentHTML('beforeend','<h3>Presupuesto compartido · '+safe(state.accounts[shared.account])+'</h3><p>'+goalPeriodLabels[shared.cadence]+'</p>'+table(['Concepto','Importe'],[
+        row(['Tu aportación',cash(shared.own)]),row(['Otro aporte',cash(shared.other)]),row(['Total reservado',cash(shared.total)]),row(['Responsabilidades',shared.expenses===null?'Por definir':cash(shared.expenses)]),row(['Margen previsto',shared.margin===null?'Pendiente del presupuesto':cash(shared.margin)])])+(shared.margin!==null && shared.margin<0?'<p class="error">Los aportes indicados no cubren este presupuesto compartido. Revisa los importes antes de aplicar.</p>':''));
+    }
+    const zero=activeIndices().filter(i=>proposal.rates[i]===0).length;
+    if(sharedGoalBudgets(state,proposal.plan).some(item=>item.margin!==null && item.margin<0)){
+      el('goal-plan-message').textContent='Los aportes indicados no cubren el presupuesto compartido. Ajusta los importes y vuelve a calcular antes de aplicar.';return;
+    }
+    el('goal-plan-message').textContent='Propuesta completa: 100 % de tus ingresos.'+(zero?' '+zero+' bucket(s) quedan en 0 %. Revisa si necesitan un importe antes de aplicar.':'');
+    goalProposalTicket={proposal,user:cloudUser.id,epoch:cloudEpoch,state:JSON.stringify(state),form:JSON.stringify(proposal.plan)};
+    el('apply-goal-plan').disabled=false;
+  }catch(error){el('goal-plan-message').textContent=error.message;}
+});
+el('apply-goal-plan').addEventListener('click',()=>{
+  try{
+    const ticket=goalProposalTicket;
+    if(!ticket || !ready || !cloudUser || ticket.user!==cloudUser.id || ticket.epoch!==cloudEpoch || ticket.state!==JSON.stringify(state)
+      || ticket.form!==JSON.stringify(readGoalForm()))throw Error('Tu plan o tus datos cambiaron. Calcula de nuevo la propuesta antes de aplicarla.');
+    const proposal=ticket.proposal,plan=localDay()>=nextPlanStart && state.nextRates!==null?'nextRates':'rates';
+    const purposes=state.purposes.map((purpose,index)=>proposal.plan.items.find(item=>item.account===index)?.purpose ?? purpose);
+    if(save({...state,[plan]:proposal.rates,purposes,provisional:false,goalPlan:proposal.plan})){
+      invalidateGoalProposal();el('goal-plan-modal').close();renderSettings();render();say('Propuesta aplicada a tus próximos ingresos. Espera «Guardado en la nube» para confirmar la sincronización.');
+    }else{el('goal-plan-message').textContent=el('status').textContent || 'No se pudo guardar el plan. Revisa tu sesión y la sincronización.';}
+  }catch(error){el('goal-plan-message').textContent=error.message;el('apply-goal-plan').disabled=true;}
+});
+
+
+el('report-scope').addEventListener('change',()=>renderReportOptions(true));
+document.addEventListener('click',event=>{
+  if (ready || !event.target.closest('[data-finance-link]')) return;
+  event.preventDefault();
+  location.hash='cloud-title';
+  el('cloud-title').focus();
+});
 window.addEventListener('hashchange',showView);
 showView();
 cloudLock();
@@ -2500,21 +2939,46 @@ el('cloud-signup').addEventListener('click',async () => {
   el('cloud-password').value = '';
   cloudMessage(error ? 'No se pudo crear la cuenta: '+error.message : data.session ? 'Cuenta creada. Cargando tus datos…' : 'Revisa tu correo y confirma la cuenta. Después inicia sesión.',!!error);
 });
-document.querySelector('a[href="#backup-section"]').addEventListener('click',() => {
-  el('backup-section').open = true;
+for (const link of document.querySelectorAll('a[href="#backup-section"]')) {
+  link.addEventListener('click',() => { el('backup-section').open = true; });
+}
+el('backup-section').addEventListener('toggle',() => {
+  if (ready && el('backup-section').open) showCloudDrafts();
 });
 el('cloud-signout').addEventListener('click',async () => {
-  if (cloudPending || cloudInFlight || cloudWriting || cloudFailed) return cloudMessage('Hay cambios pendientes. Sincroniza antes de cerrar sesión.',true);
-  await cloudClient.auth.signOut();
+  if (cloudPending || cloudInFlight || cloudWriting) {
+    if (!confirm('Tus cambios pendientes permanecerán en este navegador y se recuperarán al iniciar sesión con esta cuenta. ¿Cerrar sesión?')) return;
+  }
+  const {error} = await cloudClient.auth.signOut({scope:'local'});
+  if (error) say('No se pudo cerrar sesión. '+error.message,true);
 });
-el('cloud-retry').addEventListener('click',() => {
-  if (!cloudUser) return;
+el('cloud-load-retry').addEventListener('click',() => {
+  if (cloudUser) void cloudLoad(cloudUser);
+});
+function retryCloudSync() {
+  if (!ready || !cloudFailed || cloudConflict || cloudWriting) return;
   cloudFailed = false;
-  cloudMessage('Reintentando sincronización…');
+  el('cloud-retry').hidden = true;
+  el('cloud-draft-export').hidden = true;
+  el('cloud-draft-discard').hidden = true;
+  cloudMessage('Pendiente de sincronización…');
   void cloudFlush();
+}
+el('cloud-retry').addEventListener('click',retryCloudSync);
+window.addEventListener('online',retryCloudSync);
+el('cloud-draft-list').addEventListener('change',event => {
+  const id = event.target.value;
+  if (!ready || cloudWriting || !id || id === cloudDraftKey) return showCloudDrafts();
+  void cloudLoad(cloudUser,id);
 });
-window.addEventListener('beforeunload',event => {
-  if (cloudPending || cloudInFlight || cloudWriting || cloudFailed) { event.preventDefault(); event.returnValue = ''; }
+el('cloud-draft-export').addEventListener('click',() => {
+  if (ready && cloudDraftKey) downloadFile(JSON.stringify(state,null,2),'application/json','Mara-Money-borrador-'+localDay()+'.json');
+});
+el('cloud-draft-discard').addEventListener('click',() => {
+  if (!ready || cloudWriting || !cloudDraftKey) return;
+  if (confirm('¿Descartar este borrador local y cargar los datos guardados en la nube?')) {
+    void cloudLoad(cloudUser,null,cloudDraftKey);
+  }
 });
 (async () => {
   if (!window.supabase?.createClient) return cloudMessage('No se pudo cargar la librería de Supabase. Verifica Internet y recarga.',true);
@@ -2524,6 +2988,7 @@ window.addEventListener('beforeunload',event => {
       if (event === 'SIGNED_OUT') {
         ++authEventVersion;
         ++cloudEpoch; cloudUser = null; cloudPending = null; cloudInFlight = null; cloudFailed = false;
+        cloudDraftKey = null; cloudConflict = false; cloudAttempt = null;
         state = initial(); cloudLock(); renderSettings(); renderOpening(); render();
         cloudMessage('Inicia sesión para ver tus datos.');
       } else if (event === 'SIGNED_IN' && session?.user) {

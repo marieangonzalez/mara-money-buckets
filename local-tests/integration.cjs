@@ -14,6 +14,9 @@ assert.equal(config.API_URL,api,'Only the local test API is allowed');
 const key=config.ANON_KEY || config.PUBLISHABLE_KEY;
 assert.ok(key,'Missing local public key');
 const source=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const sdkUrl=source.match(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js[^"]+)"><\/script>/)?.[1];
+assert.ok(sdkUrl,'Missing Supabase SDK URL');
+const sdkSource=process.env.TEST_SUPABASE_SDK ? fs.readFileSync(process.env.TEST_SUPABASE_SDK) : null;
 const model={};vm.createContext(model);vm.runInContext(source.split('<script>')[1].split('const el =')[0]+';this.empty=initial();',model);
 const empty=JSON.parse(JSON.stringify(model.empty));
 let checks=0;
@@ -30,6 +33,7 @@ async function createUser(){
 }
 const rows='/rest/v1/mara_money_data';
 const read=async user=>{const r=await request(rows+'?user_id=eq.'+user.id+'&select=*',{token:user.token});assert.ok(r.ok);return r.data[0];};
+const financialData=({syncWriteId,...data})=>data;
 (async()=>{
  const a=await createUser(),b=await createUser();checks++;
  for(const user of [a,b]){
@@ -43,34 +47,269 @@ const read=async user=>{const r=await request(rows+'?user_id=eq.'+user.id+'&sele
  const one=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(saved.updated_at),{token:a.token,method:'PATCH',body:{data:empty,updated_at:'2026-12-02T00:00:00.000Z'},prefer:'return=representation'});assert.equal(one.data.length,1);
  const stale=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(saved.updated_at),{token:a.token,method:'PATCH',body:{data:{stale:true},updated_at:'2026-12-03T00:00:00.000Z'},prefer:'return=representation'});assert.deepEqual(stale.data,[]);assert.deepEqual((await read(a)).data,empty);checks++;
  // Serve a memory-only copy, replacing exactly the cloud endpoint and public key.
- let html=source.replace(/const cloudUrl = '[^']+';/,"const cloudUrl = '"+api+"';").replace(/const cloudPublicKey = '[^']+';/,"const cloudPublicKey = '"+key+"';");
+ const html=source.replace(/const cloudUrl = '[^']+';/,"const cloudUrl = '"+api+"';").replace(/const cloudPublicKey = '[^']+';/,"const cloudPublicKey = '"+key+"';");
  assert.ok(!html.includes('qkasvabnygwlfqagafqd.supabase.co'));
- const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});
+ const server=http.createServer((req,res)=>{
+   const asset=new URL(req.url,'http://127.0.0.1').pathname.slice(1);
+   const assetType=asset==='academic.css'?'text/css'
+     : /^images\/[a-z]+\.png$/.test(asset)?'image/png'
+     : /^fonts\/[a-z]+\.woff2$/.test(asset)?'font/woff2':null;
+   if(assetType){
+     res.setHeader('Content-Type',assetType);res.end(fs.readFileSync(path.join(__dirname,'..',asset)));return;
+   }
+   res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);
+ });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  let browser;
  try{
    browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER?{executablePath:process.env.TEST_BROWSER}:{})});
-   const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/*',route=>{
-     const url=new URL(route.request().url());
-     if(url.hostname==='127.0.0.1' || ['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname))return route.continue();
-     return route.abort();
-   });
-   await page.goto('http://127.0.0.1:'+server.address().port);
-   await page.locator('#cloud-email').fill(a.email);await page.locator('#cloud-password').fill(a.password);await page.locator('#cloud-signin').click();
-   await page.waitForFunction(()=>ready);assert.equal(await page.evaluate(()=>state.accounts.length),0);checks++;
-   await page.locator('.primary-nav a[href="#operations-title"]').click();await page.locator('#open-buckets').click();
+   const page=await browser.newPage();
+   const errors=[];
+   const app='http://127.0.0.1:'+server.address().port;
+   const signIn=async(device,user)=>{
+     device.on('pageerror',error=>errors.push(error.message));
+     await device.route('**/*',route=>{
+       const requestUrl=route.request().url();
+       const url=new URL(requestUrl);
+       if(sdkSource && requestUrl===sdkUrl)return route.fulfill({body:sdkSource,contentType:'text/javascript'});
+       if([api,app].includes(url.origin) || requestUrl===sdkUrl)return route.continue();
+       return route.abort();
+     });
+     await device.goto(app);
+     await device.locator('#cloud-email').fill(user.email);
+     await device.locator('#cloud-password').fill(user.password);
+     await device.locator('#cloud-signin').click();
+     try{await device.waitForFunction(()=>ready);}
+     catch(error){throw Error('El inicio de sesión local no completó: '+await device.locator('#cloud-state').innerText(),{cause:error});}
+   };
+   const synced=(device=page)=>device.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight && !cloudFailed);
+   const navigate=(hash,device=page)=>device.locator('.primary-nav a[href="#'+hash+'"]').click();
+   const downloadText=async(button,device=page)=>{
+     const pending=device.waitForEvent('download');
+     await device.locator(button).click();
+     return fs.readFileSync(await (await pending).path(),'utf8');
+   };
+   await signIn(page,a);
+   assert.equal(await page.evaluate(()=>state.accounts.length),0);checks++;
+   await page.locator('.primary-nav a[href="#operations-title"]').click();
    await page.locator('#bank-account-name').fill('Bucket ficticio');await page.locator('#bank-account-add').click();
    await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);assert.equal((await read(a)).data.accounts[0],'Bucket ficticio');checks++;
-   await page.keyboard.press('Escape');await page.locator('.primary-nav a[href="#preferences-title"]').click();
-   await page.locator('#backup-section > summary').click();await page.locator('#open-reset').click();
-   const download=page.waitForEvent('download');await page.locator('#reset-backup').click();await download;
-   await page.locator('#backup-confirmed').check();await page.locator('#reset-confirmation').fill('REINICIAR');await page.locator('#reset-mode').selectOption('all');await page.locator('#reset-form button[type=submit]').click();
+   await page.locator('#bank-account-name').fill('Ahorros');await page.locator('#bank-account-add').click();
    await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   await page.locator('[data-manage-bucket="1"]').click();
+   assert.equal(await page.locator('#bank-choice').inputValue(),'1');
+   await page.locator('#bank-new-name').fill('Ahorros de prueba');await page.locator('#bank-rate').fill('25');await page.locator('#bank-rate-target').selectOption('0');
+   await page.locator('#edit-bank button[type=submit]').click();
+   await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   assert.deepEqual((await read(a)).data.rates,[7500,2500]);assert.equal((await read(a)).data.accounts[1],'Ahorros de prueba');checks++;
+   const scheduled=(await read(a)).data;scheduled.nextRates=[7000,3000];
+   const scheduledWrite=await request(rows+'?user_id=eq.'+a.id,{token:a.token,method:'PATCH',body:{data:scheduled,updated_at:new Date().toISOString()}});assert.ok(scheduledWrite.ok);
+   await page.reload();await page.waitForFunction(()=>ready);await page.locator('.primary-nav a[href="#preferences-title"]').click();
+   assert.equal(await page.locator('.rate').nth(0).inputValue(),'70');
+   await page.locator('.rate').nth(0).fill('65');await page.locator('.rate').nth(1).fill('35');await page.locator('#save-settings').click();
+   await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   const configured=(await read(a)).data;assert.deepEqual(configured.rates,[7500,2500]);assert.deepEqual(configured.nextRates,[6500,3500]);checks++;
+   await page.locator('#open-goal-plan').click();await page.locator('#goal-income').fill('1000');await page.locator('#goal-income-cadence').selectOption('weekly');
+   await page.locator('#goal-purpose-0').fill('Hogar de ejemplo');await page.locator('#goal-amount-0').fill('440');await page.locator('#goal-cadence-0').selectOption('biweekly');
+   await page.locator('.goal-external-fields').first().locator('summary').click();await page.locator('#goal-external-0').fill('400');await page.locator('#goal-external-cadence-0').selectOption('biweekly');await page.locator('#goal-budget-0').fill('800');await page.locator('#goal-budget-cadence-0').selectOption('biweekly');
+   await page.locator('#goal-purpose-1').fill('Ahorro de ejemplo');await page.locator('#goal-remainder').selectOption('1');await page.locator('#goal-plan-form button[type=submit]').click();
+   assert.equal((await read(a)).data.goalPlan,null,'a proposal must not write');checks++;
+   await page.locator('#apply-goal-plan').click();await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   const withGoals=(await read(a)).data;assert.deepEqual(withGoals.rates,[7500,2500]);assert.deepEqual(withGoals.nextRates,[2200,7800]);assert.equal(withGoals.goalPlan.income,100000);assert.equal((await read(b)).data.goalPlan,null);checks++;
+   await page.reload();await page.waitForFunction(()=>ready);await page.locator('.primary-nav a[href="#preferences-title"]').click();await page.locator('#open-goal-plan').click();
+   assert.equal(await page.locator('#goal-income').inputValue(),'1000.00');assert.equal(await page.locator('#goal-external-0').inputValue(),'400.00');await page.locator('#close-goal-plan').click();checks++;
+   await page.locator('.primary-nav a[href="#operations-title"]').click();
+   await page.locator('#amount').fill('400');await page.locator('#source').selectOption('0');await page.locator('#income-allocation').selectOption('direct');await page.locator('#save-entry').click();await synced();
+   assert.deepEqual((await read(a)).data.entries.at(-1).rates,[10000,0]);assert.equal((await read(a)).data.goalPlan.income,100000);checks++;
+   await page.locator('#amount').fill('100');
+   await page.locator('#source').selectOption('1');
+   await page.locator('#save-entry').click();
+   await synced();
+   assert.deepEqual((await read(a)).data.entries.at(-1).parts,[2200,7800]);checks++;
+   await page.locator('#transfers button[data-entry-index]').click();
+   await synced();
+   const completed=(await read(a)).data.entries.at(-1);
+   assert.equal(completed.done[0],true);
+   assert.match(completed.completedOn[0],/^\d{4}-\d{2}-\d{2}$/);
+   assert.equal(await page.locator('#transfers button[data-entry-index]').count(),0);checks++;
+   await page.locator('#expense-account').selectOption('0');
+   await page.locator('#expense-amount').fill('16.25');
+   await page.locator('#expense-note').fill('Compra ficticia');
+   await page.locator('#expense-category').selectOption('Comida y supermercado');
+   await page.locator('#save-expense').click();
+   await synced();
+   assert.equal((await read(a)).data.expenses[0].amount,1625);checks++;
+   await page.locator('#manual-source').selectOption('0');
+   await page.locator('#manual-destination').selectOption('1');
+   await page.locator('#manual-amount').fill('12');
+   await page.locator('#manual-note').fill('Traslado ficticio');
+   await page.locator('#save-manual-transfer').click();
+   await synced();
+   assert.equal((await read(a)).data.manualTransfers[0].amount,1200);checks++;
+   await page.locator('#couple-savings-account').selectOption('1');
+   await page.locator('#couple-savings-label').fill('Fondo ficticio');
+   await page.locator('#couple-savings-form button').click();
+   await synced();
+   assert.deepEqual((await read(a)).data.coupleSavings,{account:1,label:'Fondo ficticio'});checks++;
+   for(const [kind,amount,note] of [
+     ['contribution','300','Aporte ficticio'],
+     ['shared','100','Gasto compartido ficticio'],
+     ['deposit','40','Reserva ficticia']
+   ]){
+     await page.locator('#couple-kind').selectOption(kind);
+     await page.locator('#couple-amount').fill(amount);
+     await page.locator('#couple-note').fill(note);
+     await page.locator('#couple-save').click();
+     await synced();
+   }
+   assert.equal((await read(a)).data.coupleFinances.length,3);
+   assert.match(await page.locator('#couple-balances').innerText(),/\$210\.00/);
+   assert.match(await page.locator('#couple-savings-balances').innerText(),/\$40\.00/);
+   assert.match(await page.locator('#couple-budget').innerText(),/Aportación de otra persona/);checks++;
+   page.once('dialog',dialog=>dialog.accept('Corrección ficticia'));
+   await page.locator('[data-couple-reverse="1"]').click();
+   await synced();
+   assert.equal((await read(a)).data.coupleFinances.at(-1).reverses,1);
+   assert.match(await page.locator('#couple-balances').innerText(),/\$260\.00/);checks++;
+   await navigate('tracking-title');
+   await page.locator('#card-editor > summary').click();
+   await page.locator('#card-form input[name=label]').fill('Tarjeta ficticia');
+   await page.locator('#card-form input[name=opening]').fill('100');
+   await page.locator('#card-form input[name=limit]').fill('500');
+   await page.locator('#card-form button[type=submit]').click();
+   await synced();
+   assert.equal((await read(a)).data.creditCards[0].limit,50000);checks++;
+   for(const [kind,amount] of [['purchase','30'],['payment','25']]){
+     await page.locator('#card-movement-form select[name=kind]').selectOption(kind);
+     await page.locator('#card-movement-form input[name=amount]').fill(amount);
+     await page.locator('#card-movement-form button[type=submit]').click();
+     await synced();
+   }
+   assert.deepEqual((await read(a)).data.creditCards[0].movements.map(({kind,amount})=>[kind,amount]),[['purchase',3000],['payment',2500]]);
+   assert.match(await page.locator('#card-summary').innerText(),/\$105\.00/);checks++;
+   assert.match(await page.locator('#projection-result').innerText(),/Bucket ficticio/);
+   assert.match(await page.locator('#expenses').innerText(),/Compra ficticia/);
+   await page.locator('#report-scope').selectOption('active');
+   const activeCsv=await downloadText('#download-report');
+   assert.match(activeCsv,/Compra ficticia/);
+   assert.equal((activeCsv.match(/Traslado ficticio/g)||[]).length,1);
+   assert.match(activeCsv,/Fecha en que se marcó completada/);checks++;
+   await navigate('operations-title');
+   await page.locator('#opening-form').evaluate(e=>{e.closest('details').open=true;});
+   await page.locator('#opening-1').fill('20');await page.locator('#save-opening').click();
+   await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+   await page.locator('[data-manage-bucket="1"]').click();await page.locator('#delete-bank').click();
+   await page.locator('#confirm-delete-bank').click();
+   assert.match(await page.locator('#bank-modal-status').innerText(),/Retira primero el saldo reservado/);
+   assert.equal((await read(a)).data.removedAccounts,undefined);checks++;
+   await page.keyboard.press('Escape');
+   await page.locator('#couple-kind').selectOption('withdrawal');
+   await page.locator('#couple-bank').selectOption('1');
+   await page.locator('#couple-amount').fill('40');
+   await page.locator('#couple-note').fill('Retiro ficticio');
+   await page.locator('#couple-save').click();
+   await synced();
+   assert.equal((await read(a)).data.coupleFinances.at(-1).kind,'withdrawal');checks++;
+   await page.locator('[data-manage-bucket="1"]').click();await page.locator('#delete-bank').click();
+   await page.locator('#confirm-delete-bank').click();await synced();
+   const afterDelete=(await read(a)).data;assert.deepEqual(afterDelete.removedAccounts,[1]);assert.deepEqual(afterDelete.rates,[10000,0]);
+   assert.equal(afterDelete.manualTransfers.at(-1).amount,11000);assert.equal(afterDelete.manualTransfers.at(-1).destination,0);assert.equal(await page.locator('[data-manage-bucket]').count(),1);checks++;
+   await page.locator('#bank-account-name').fill('Ahorros de prueba');
+   await page.locator('#bank-account-add').click();
+   await synced();
+   const reused=(await read(a)).data;
+   assert.equal(reused.accounts[1],reused.accounts[2]);
+   assert.deepEqual(reused.removedAccounts,[1]);
+   assert.equal(await page.locator('[data-manage-bucket="2"]').count(),1);checks++;
+   await page.locator('.primary-nav a[href="#tracking-title"]').click();await page.locator('#report-scope').selectOption('historical');
+   const csv=await downloadText('#download-report');
+   assert.match(csv,/Ahorros de prueba \(eliminada\)/);assert.match(csv,/ID cuenta origen/);checks++;
+   await page.locator('.primary-nav a[href="#preferences-title"]').click();
+   assert.equal(await page.locator('#feedback-form').count(),0);checks++;
+   await page.locator('#backup-section > summary').click();
+   for(const mode of ['balances','movements','all']){
+     await page.locator('#open-reset').click();
+     const backup=JSON.parse(await downloadText('#reset-backup'));
+     assert.deepEqual(backup,financialData((await read(a)).data));
+     await page.locator('#backup-confirmed').check();
+     await page.locator('#reset-confirmation').fill('REINICIAR');
+     await page.locator('#reset-mode').selectOption(mode);
+     await page.locator('#reset-form button[type=submit]').click();
+     await synced();
+     const reset=(await read(a)).data;
+     if(mode==='balances'){
+       assert.equal(reset.entries.length,2);
+       assert.ok(reset.entries.every(entry=>entry.archived));
+       assert.deepEqual(reset.opening,[0,0,0]);
+       assert.deepEqual(reset.coupleFinances,backup.coupleFinances);
+       assert.deepEqual(reset.creditCards,backup.creditCards);
+     }
+     if(mode==='movements'){
+       assert.deepEqual(reset.accounts,backup.accounts);
+       for(const collection of [reset.entries,reset.expenses,reset.manualTransfers,reset.coupleFinances,reset.creditCards[0].movements])assert.deepEqual(collection,[]);
+     }
+     assert.deepEqual((await read(b)).data,empty);checks++;
+   }
    assert.deepEqual((await read(a)).data.accounts,[]);assert.deepEqual((await read(b)).data,empty);checks++;
    const login=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:a.email,password:a.password}});assert.ok(login.ok && login.data.access_token);checks++;
+   await navigate('operations-title');
+   const addAccount=async(device,name)=>{
+     await device.locator('#bank-account-name').fill(name);
+     await device.locator('#bank-account-add').click();
+   };
+   const savedStatus=device=>device.waitForFunction(()=>/Guardado en la nube/.test(el('cloud-sync-state').textContent));
+   const restRoute=api+rows+'?**';
+   let blockWrites=true;
+   let releaseWrite;
+   const delayedWrite=new Promise(resolve=>{releaseWrite=resolve;});
+   await page.route(restRoute,async route=>{
+     if(route.request().method()==='GET')return route.continue();
+     await delayedWrite;
+     return blockWrites ? route.abort('internetdisconnected') : route.continue();
+   });
+   await addAccount(page,'Pendiente tras recarga');
+   try{
+     assert.match(await page.locator('#cloud-sync-state').innerText(),/Pendiente de sincronización/);
+     assert.deepEqual((await read(a)).data.accounts,[]);
+   }finally{releaseWrite();}
+   await page.waitForFunction(()=>/Error de sincronización/.test(el('cloud-sync-state').textContent));
+   checks++;
+   await page.reload();
+   await page.waitForFunction(()=>/Error de sincronización/.test(el('cloud-sync-state').textContent));
+   assert.deepEqual(await page.evaluate(()=>state.accounts),['Pendiente tras recarga']);
+   assert.deepEqual((await read(a)).data.accounts,[]);
+   blockWrites=false;
+   await page.locator('#cloud-sync-link').click();
+   await page.locator('#cloud-retry').click();
+   await savedStatus(page);
+   assert.deepEqual((await read(a)).data.accounts,['Pendiente tras recarga']);checks++;
+   await page.unroute(restRoute);
+   await navigate('operations-title');
+
+   const otherDevice=await browser.newPage();
+   await signIn(otherDevice,a);
+   await navigate('operations-title',otherDevice);
+   await addAccount(page,'Guardado en el primer dispositivo');
+   await savedStatus(page);
+   await addAccount(otherDevice,'Borrador en el segundo dispositivo');
+   const waitConflict=()=>otherDevice.waitForFunction(()=>/Conflicto de sincronización/.test(el('cloud-sync-state').textContent));
+   await waitConflict();
+   const expectedAccounts=['Pendiente tras recarga','Guardado en el primer dispositivo'];
+   assert.deepEqual((await read(a)).data.accounts,expectedAccounts);checks++;
+   await otherDevice.reload();
+   await waitConflict();
+   assert.deepEqual((await read(a)).data.accounts,expectedAccounts);
+   await otherDevice.locator('#cloud-sync-link').click();
+   const localDraft=JSON.parse(await downloadText('#cloud-draft-export',otherDevice));
+   assert.deepEqual(localDraft.accounts,['Pendiente tras recarga','Borrador en el segundo dispositivo']);checks++;
+   otherDevice.once('dialog',dialog=>dialog.accept());
+   await otherDevice.locator('#cloud-draft-discard').click();
+   await savedStatus(otherDevice);
+   assert.deepEqual(await otherDevice.evaluate(()=>state.accounts),expectedAccounts);
+   assert.deepEqual((await read(a)).data.accounts,expectedAccounts);
+   assert.deepEqual((await read(b)).data,empty);checks++;
    assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
  console.log(JSON.stringify({status:'PASS',localIntegrationChecks:checks,endpoint:api,production:'never contacted'},null,2));
-})().catch(error=>{console.error(error.message);process.exitCode=1;});
+})().catch(error=>{console.error(error.stack);process.exitCode=1;});

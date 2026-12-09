@@ -1,0 +1,68 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_modules/playwright');
+const {configureAssets,loadTestPage}=require('./test-assets.cjs');
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER?{executablePath:process.env.TEST_BROWSER}:{})});
+ let checks=0;
+ try{
+  const page=await browser.newPage({reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await configureAssets(page);await loadTestPage(page,fs.readFileSync('index.html','utf8'));
+  const pure=await page.evaluate(()=>{
+   let n=addBucket(addBucket(initial(),'Cuenta A'),'Cuenta B');
+   const item={account:0,purpose:'Hogar de ejemplo',kind:'recurring',amount:44000,cadence:'biweekly',funded:0,months:1,externalAmount:40000,externalCadence:'biweekly',budgetAmount:80000,budgetCadence:'biweekly'};
+   const p={income:100000,cadence:'weekly',remainderAccount:1,items:[item]};
+   const check=(v,m)=>{if(!v)throw Error(m);};let count=0;
+   const proposal=proposeGoalRates(n,p);check(proposal.rates[0]===2200 && proposal.rates[1]===7800,'frequencies and percentage');count++;
+   check(proposal.annualIncome===5200000,'external contribution must not enter own income');count++;
+   const shared=sharedGoalBudgets(n,proposal.plan)[0];check(shared.total===84000 && shared.margin===4000,'shared margin by period');count++;
+   const large=proposeGoalRates(n,{...p,items:[{...item,amount:200000,cadence:'weekly'}]});check(!large.feasible && large.rates===null && large.shortfall>0,'over budget');count++;
+   n=addBucket(n,'Cuenta C');
+   const saving={account:2,purpose:'Meta de ejemplo',kind:'goal',amount:120000,cadence:'monthly',funded:20000,months:10};
+   const withGoal=proposeGoalRates(n,{...p,items:[item,saving]});check(withGoal.needs[2]===120000 && sum(withGoal.rates)===10000,'funded savings target');count++;
+   const completed=proposeGoalRates(n,{...p,items:[item,{...saving,funded:120000}]});check(completed.needs[2]===0,'completed target');count++;
+   const quarterly=proposeGoalRates(n,{...p,items:[item,{...saving,kind:'recurring',amount:60000,cadence:'quarterly'}]});check(quarterly.needs[2]===240000,'quarterly material reserve');count++;
+   check(sum(allocate(p.income,withGoal.rates))===p.income,'cent preservation');count++;
+   let invalid=0;for(const value of [{...p,income:0},{...p,items:[item,item]},{...p,items:[{...saving,months:0}]}]){try{proposeGoalRates(n,value);}catch{invalid++;}}
+   check(invalid===3,'invalid and duplicate input');count++;
+   check(validate({...n,goalPlan:undefined}).goalPlan===null,'legacy backup compatibility');count++;
+   const stored=validate({...n,goalPlan:withGoal.plan});check(validate(JSON.parse(JSON.stringify(stored))).goalPlan.items[0].externalAmount===40000,'plan roundtrip');count++;
+   state=addBucket(addBucket(initial(),'Cuenta A'),'Cuenta B');state.nextRates=[6000,4000];
+   state.entries=[{day:localDay(),amount:10000,source:0,rates:[10000,0],parts:[10000,0],done:[false,false]}];
+   cloudUser={id:'test-A',email:'example@example.invalid'};cloudRowExists=true;cloudRevision='2026-12-01T00:00:00.000Z';ready=true;
+   window.goalWrites=[];
+   cloudClient={from(){return {update(values){const write={values,filters:[]};goalWrites.push(write);return {eq(k,v){write.filters.push([k,v]);return this;},is(k,v){return this.eq(k,v);},select(){return this;},async maybeSingle(){return {data:{updated_at:values.updated_at},error:null};}};}};}};
+   cloudUnlock();return count;
+  });checks+=pure;
+  await page.locator('.primary-nav a[href="#preferences-title"]').click();await page.locator('#open-goal-plan').click();
+  const draft={format:'money-smart-goal-draft',version:1,income:100000,cadence:'weekly',remainderAccountName:'Cuenta B',items:[{accountName:'Cuenta A',purpose:'Hogar de ejemplo',kind:'recurring',amount:44000,cadence:'biweekly',funded:0,months:1,externalAmount:40000,externalCadence:'biweekly',budgetAmount:80000,budgetCadence:'biweekly'}]};
+  await page.locator('#goal-plan-import').setInputFiles({name:'borrador-ficticio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(draft))});
+  await page.waitForFunction(()=>document.getElementById('goal-income').value==='1000.00');
+  assert.equal(await page.evaluate(()=>goalWrites.length),0);assert.equal(await page.locator('#goal-remainder').inputValue(),'1');checks++;
+  await page.locator('#goal-plan-import').setInputFiles({name:'invalido.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+  await page.waitForFunction(()=>document.getElementById('goal-plan-message').textContent.startsWith('No se pudo cargar'));
+  assert.equal(await page.locator('#goal-income').inputValue(),'1000.00');assert.equal(await page.evaluate(()=>goalWrites.length),0);checks++;
+  await page.locator('#goal-income').fill('1000');await page.locator('#goal-income-cadence').selectOption('weekly');
+  await page.locator('#goal-purpose-0').fill('Hogar de ejemplo');await page.locator('#goal-amount-0').fill('440');await page.locator('#goal-cadence-0').selectOption('biweekly');
+  await page.locator('.goal-external-fields').first().locator('summary').click();
+  await page.locator('#goal-external-0').fill('400');await page.locator('#goal-external-cadence-0').selectOption('biweekly');await page.locator('#goal-budget-0').fill('800');await page.locator('#goal-budget-cadence-0').selectOption('biweekly');
+  await page.locator('#goal-purpose-1').fill('Ahorro de ejemplo');await page.locator('#goal-remainder').selectOption('1');
+  await page.locator('#goal-budget-0').fill('900');await page.locator('#goal-plan-form button[type=submit]').click();assert.equal(await page.locator('#apply-goal-plan').isEnabled(),false);assert.match(await page.locator('#goal-plan-message').innerText(),/presupuesto compartido/);checks++;
+  await page.locator('#goal-budget-0').fill('800');
+  await page.locator('#goal-plan-form button[type=submit]').click();assert.match(await page.locator('#goal-plan-message').innerText(),/100 %/);checks++;
+  assert.equal(await page.evaluate(()=>goalWrites.length),0,'calculating must not save');checks++;
+  await page.locator('#apply-goal-plan').click();await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+  const applied=await page.evaluate(()=>({old:state.rates,current:state.nextRates,oldEntry:state.entries[0].rates,income:state.goalPlan.income,filters:goalWrites[0].filters}));
+  assert.deepEqual(applied.old,[10000,0]);assert.deepEqual(applied.current,[2200,7800]);assert.deepEqual(applied.oldEntry,[10000,0]);assert.equal(applied.income,100000);assert.ok(applied.filters.some(([k,v])=>k==='user_id' && v==='test-A'));checks++;
+  await page.locator('.primary-nav a[href="#operations-title"]').click();
+  await page.locator('#amount').fill('100');await page.locator('#source').selectOption('0');await page.locator('#income-allocation').selectOption('direct');await page.locator('#save-entry').click();
+  await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+  assert.deepEqual(await page.evaluate(()=>state.entries.at(-1).rates),[10000,0]);assert.equal(await page.locator('#income-allocation').inputValue(),'split');checks++;
+  await page.locator('#amount').fill('100');await page.locator('#save-entry').click();await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
+  assert.deepEqual(await page.evaluate(()=>state.entries.at(-1).rates),[2200,7800]);checks++;
+  await page.locator('.primary-nav a[href="#preferences-title"]').click();await page.locator('#open-goal-plan').click();
+  await page.locator('#goal-plan-form button[type=submit]').click();await page.evaluate(()=>{cloudUser={id:'test-B'};});
+  const before=await page.evaluate(()=>goalWrites.length);await page.locator('#apply-goal-plan').click();assert.equal(await page.evaluate(()=>goalWrites.length),before);assert.match(await page.locator('#goal-plan-message').innerText(),/cambiaron/);checks++;
+  assert.deepEqual(errors,[]);checks++;
+  console.log(JSON.stringify({status:'PASS',goalPlannerChecks:checks,production:'blocked'},null,2));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,14 +1,20 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {configureAssets,withTestBase,loadTestPage}=require('./test-assets.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_modules/playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER?{executablePath:process.env.TEST_BROWSER}:{})});
  const out=process.env.VISUAL_OUTPUT || path.join(__dirname,'visual-output');fs.mkdirSync(out,{recursive:true});
  let checks=0;const errors=[];
  try{
-  const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',route=>{const host=new URL(route.request().url()).hostname;return ['fonts.googleapis.com','fonts.gstatic.com'].includes(host)?route.continue():route.abort();});
-  await page.setContent(fs.readFileSync('index.html','utf8'),{waitUntil:'load'});
+  const page=await browser.newPage({reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
+  await configureAssets(page,{fonts:true});
+  await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
   assert.equal(await page.locator('.skip-link').getAttribute('href'),'#cloud-title');checks++;
+  assert.equal(await page.locator('#feedback-section, .assessment-tip').count(),0);checks++;
+  assert.doesNotMatch(await page.locator('main, footer').allTextContents().then(parts=>parts.join(' ')),/proyecto académico|cómo funciona el sistema de buckets|consejo financiero/i);checks++;
+  await page.locator('.assessment-card a[href="#income"]').click();
+  assert.equal(await page.evaluate(()=>location.hash),'#cloud-title');checks++;
+  assert.equal(await page.locator('#cloud-title').evaluate(e=>document.activeElement===e),true);checks++;
   await page.evaluate(()=>{
    let data=addBucket(addBucket(addBucket(initial(),'Cuenta principal de ejemplo'),'Ahorros para emergencias'),'Gastos del hogar');
    data.rates=[5000,3000,2000];data.opening=[185050,65000,32025];
@@ -17,9 +23,31 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    state=validate(data);ready=true;cloudUser={id:'visual-test',email:'ejemplo@example.invalid'};cloudUnlock();
   });
   await page.evaluate(()=>document.fonts.ready);
+  for(const [heading,font] of [['h1','DynaPuff'],['p','Quicksand']]){
+   assert.equal(await page.locator('header '+heading).evaluate((e,family)=>{
+    return getComputedStyle(e).fontFamily.includes(family)
+      && [...document.fonts].some(face=>face.family===family && face.status==='loaded');
+   },font),true,font+' se carga y se aplica');checks++;
+  }
+  assert.equal(await page.locator('#inicio img').evaluateAll(async images=>{await Promise.all(images.map(image=>{image.loading='eager';return image.decode().catch(()=>{});}));return images.length===5 && images.every(image=>image.naturalWidth>0);}),true,'all reference illustrations load');checks++;
   assert.equal(await page.locator('.skip-link').getAttribute('href'),'#inicio');checks++;
+  for(const [label,target] of [['Ver mis buckets','account-balances'],['Registrar ingreso','income'],['Registrar gasto','spending'],['Planear metas','goal-plan-section']]){
+   await page.locator('.primary-nav a[href="#inicio"]').click();
+   await page.getByRole('link',{name:label,exact:true}).click();
+   await page.locator('#'+target).waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>location.hash),'#'+target);checks++;
+  }
+  await page.locator('.primary-nav a[href="#inicio"]').click();
+  await page.locator('.bucket-start-button').click();
+  await page.waitForFunction(()=>document.activeElement?.id==='bank-account-name');
+  assert.equal(await page.locator('#bank-account-name').evaluate(e=>e.tabIndex),0);checks++;
   for(const width of [320,390,768,1440]){
    await page.setViewportSize({width,height:900});
+   await page.locator('.primary-nav a[href="#inicio"]').click();
+   await page.locator('.hero-image').waitFor({state:'visible'});
+   assert.equal(await page.locator('.hero-image').isVisible(),true,'reference wallet illustration '+width);checks++;
+   assert.equal(await page.locator('.hero-image').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth;}),true,'wallet illustration bounds '+width);checks++;
+   await page.locator('header').screenshot({path:path.join(out,width+'-header.png')});
    for(const [view,hash] of [['inicio','inicio'],['cuentas','operations-title'],['reportes','tracking-title'],['configuracion','preferences-title']]){
     await page.locator('.primary-nav a[href="#'+hash+'"]').click();
     await page.waitForTimeout(80);
@@ -29,13 +57,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
     checks++;
     await page.screenshot({path:path.join(out,width+'-'+view+'.png'),fullPage:width===1440});
    }
-   await page.locator('.primary-nav a[href="#operations-title"]').click();await page.locator('#open-buckets').click();
+   await page.locator('.primary-nav a[href="#operations-title"]').click();await page.locator('[data-manage-bucket]').first().click();
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);checks++;
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
    await page.screenshot({path:path.join(out,width+'-modal.png')});
    for(let i=0;i<20;i++)await page.keyboard.press('Tab');
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.contains(document.activeElement)),true,'modal keyboard containment');checks++;
-   await page.keyboard.press('Escape');assert.equal(await page.locator('#open-buckets').evaluate(e=>document.activeElement===e),true);checks++;
+   await page.keyboard.press('Escape');assert.equal(await page.locator('[data-manage-bucket]').first().evaluate(e=>document.activeElement===e),true);checks++;
    await page.locator('.primary-nav a[href="#preferences-title"]').click();
    await page.locator('#backup-section').evaluate(e=>{e.open=true;});await page.locator('#open-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open && e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
@@ -43,6 +71,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#reset-mode').selectOption('balances');assert.match(await page.locator('#reset-description').innerText(),/no cambia tarjetas/);checks++;
    await page.screenshot({path:path.join(out,width+'-reinicio.png')});
    await page.keyboard.press('Escape');assert.equal(await page.locator('#open-reset').evaluate(e=>document.activeElement===e),true);checks++;
+   await page.locator('#open-goal-plan').click();
+   await page.locator('#goal-income').fill('1000');await page.locator('#goal-income-cadence').selectOption('weekly');
+   await page.locator('#goal-amount-0').fill('200');await page.locator('#goal-kind-1').selectOption('goal');await page.locator('#goal-amount-1').fill('500');await page.locator('#goal-months-1').fill('5');await page.locator('#goal-remainder').selectOption('2');
+   await page.locator('#goal-plan-form button[type=submit]').click();
+   assert.equal(await page.locator('#goal-plan-modal').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && e.scrollWidth<=e.clientWidth+1;}),true,'goal planner viewport');checks++;
+   assert.equal(await page.locator('#apply-goal-plan').isEnabled(),true);checks++;
+   await page.screenshot({path:path.join(out,width+'-metas.png')});
+   await page.keyboard.press('Escape');assert.equal(await page.locator('#open-goal-plan').evaluate(e=>document.activeElement===e),true);checks++;
   }
   assert.deepEqual(errors,[]);checks++;
   console.log(JSON.stringify({status:'PASS',visualLayoutChecks:checks,widths:[320,390,768,1440],screenshots:out,production:'blocked'},null,2));

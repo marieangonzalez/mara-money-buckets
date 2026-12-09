@@ -1,21 +1,16 @@
-# Resultado de integración local
+# Integración financiera con Supabase local
 
-Resultado: **PASS — 11 comprobaciones**.
+**PASS · 41 comprobaciones** con dos usuarios ficticios, Chromium y los servicios reales de Supabase Auth, PostgREST y PostgreSQL en Docker. La aplicación de prueba usó exclusivamente `http://127.0.0.1:54321` para autenticarse y guardar.
 
-Entorno independiente en `http://127.0.0.1:54321`, sobre WSL 2, Docker y Supabase CLI 3.5.0. Tabla vacía creada con la estructura y las políticas de producción; todos los usuarios se generaron con identidades ficticias.
+| Área | Comprobaciones realizadas |
+| --- | --- |
+| Autenticación y permisos | Registro e inicio de sesión. Inserción de datos propios, lectura y edición ajenas bloqueadas por RLS, cambio de propietario rechazado y acceso anónimo sin registros privados. |
+| Buckets y reparto | Alta, cambio de nombre y porcentajes, saldos iniciales, redistribución, eliminación con traslado de saldo y reutilización del nombre con un identificador nuevo. |
+| Ingresos, gastos y transferencias | Aporte íntegro y reparto automático, confirmación de una transferencia pendiente, gasto categorizado y traslado manual. |
+| Tarjetas de crédito | Registro de tarjeta, compra, pago y comprobación de la deuda. |
+| Finanzas de pareja | Aporte, gasto compartido, presupuesto, reserva y retiro, anulación y protección frente a la eliminación de un bucket con saldo reservado. |
+| Metas y reportes | Propuesta sin escritura, guardado y recuperación del plan aplicado, aportes externos, análisis y CSV de cuentas activas e históricas. |
+| Respaldo y reinicio | Respaldo JSON y confirmación para cada modo de reinicio. El segundo usuario mantuvo intactos sus datos y el primero conservó su acceso. |
+| Sincronización | Rechazo de una revisión obsoleta. Estados pendiente, error y guardado, recuperación tras recargar y reintento. Un conflicto entre dos sesiones conserva el guardado remoto y permite descargar el borrador local antes de descartarlo. |
 
-1. Registro de dos usuarios mediante Auth local real.
-2. Inserción de los datos propios de cada usuario.
-3. RLS impide leer los datos del otro usuario.
-4. RLS impide actualizar los datos del otro usuario.
-5. WITH CHECK impide cambiar el propietario de un registro.
-6. Una solicitud anónima no obtiene datos de los usuarios.
-7. Una revisión antigua no sobrescribe una actualización posterior.
-8. Inicio de sesión real en la interfaz mediante el SDK de Supabase.
-9. Creación de un bucket desde la interfaz y guardado confirmado en PostgreSQL local.
-10. Reinicio completo mediante descarga de respaldo y confirmación escrita, conservando los datos del segundo usuario.
-11. El usuario reiniciado vuelve a autenticarse con su misma contraseña.
-
-La prueba sirve una copia temporal de la aplicación en memoria con el endpoint local. No cambia las constantes de producción. El código rechaza otro API_URL y bloquea solicitudes del navegador a otros destinos, salvo el CDN del SDK y Google Fonts. No usa claves de administración.
-
-Este resultado complementa las pruebas simuladas existentes. Se repitió después de los ajustes de navegación y presentación del reinicio: PASS. La revisión visual independiente pasó 83 comprobaciones en ventanas de 320, 390, 768 y 1440 píxeles; sus capturas se inspeccionaron. No certifica la apariencia en dispositivos físicos ni constituye una publicación: el cambio permanece en la revisión en borrador #3.
+El entorno de prueba usó imágenes oficiales compactas de Supabase y una copia local del SDK servido por la URL configurada en la aplicación. Las credenciales y los registros utilizados pertenecían exclusivamente a esta instancia de Docker.

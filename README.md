@@ -1,50 +1,45 @@
-# Smart Money Buckets
+# Money Smart Buckets
 
-Propuesta de actualización en `feature/format-and-safe-reset`. No desplegada.
+Aplicación para gestionar cuentas, movimientos y metas financieras con autenticación y sincronización mediante Supabase.
 
-## Cambios
+## Diseño y funciones
 
-- Quicksand/DynaPuff y diseño adaptado de los ZIP académicos recuperados del 29 de noviembre de 2026. Cuatro vistas navegables: Inicio, Cuentas y movimientos, Reportes y Configuración, en el mismo index.html y origen de producción.
-- Gestión de buckets en un diálogo nativo accesible por teclado.
-- Nuevos usuarios y reinicio completo empiezan sin buckets. El primer bucket recibe 100 %; los siguientes reciben 0 % hasta configurar el reparto.
-- Eliminación lógica: los índices históricos permanecen estables, el saldo registrado y ambos porcentajes pasan a la cuenta elegida. Los nombres eliminados pueden reutilizarse como cuentas nuevas. CSV y selectores distinguen las cuentas eliminadas.
-- Las cuentas eliminadas conservan historial, quedan fuera del análisis y sus operaciones de saldo quedan protegidas de cambios posteriores. Las transferencias pendientes entrantes se cancelan; las salientes deben resolverse primero. Un apartado de pareja debe moverse antes de eliminar su cuenta. Se necesita otra cuenta activa; para empezar sin ninguna se usa reinicio completo.
-- Reinicio individual: balances bancarios a cero conservando historial; eliminar movimientos conservando cuentas/porcentajes; o empezar sin buckets conservando autenticación. La opción de balances se limita al registro bancario, no al módulo independiente de tarjetas/pareja.
-- El reinicio exige sincronización completa, descarga de respaldo, comprobación del usuario y texto REINICIAR. Si cambia la sesión o los datos después del respaldo, se exige otro respaldo. El navegador solicita la descarga; el usuario confirma que guardó el archivo.
-- El inicio de sesión descarta avisos antiguos o duplicados: una respuesta inicial atrasada no puede reabrir una sesión cerrada ni cargar el usuario anterior.
+- Inicio con accesos directos a buckets, ingresos, gastos y metas. Conserva la paleta, los fondos, las cuatro ilustraciones originales y las tipografías Quicksand y DynaPuff. Las fuentes y sus licencias se incluyen en `fonts/`.
+- Cuatro vistas: Inicio, Cuentas y movimientos, Reportes y Configuración. Se conserva el mismo origen y enlace de la aplicación; la navegación funciona dentro del mismo documento.
+- Tarjetas de buckets con colores, saldo registrado, saldo previsto, porcentaje, barra de reparto y botón Gestionar. El formulario de creación queda sobre las tarjetas.
+- El modal de gestión permite editar el nombre, el porcentaje y la cuenta que recibe o cede la diferencia. El total se mantiene en 100 %. Las entradas históricas conservan sus repartos originales.
+- Confirmación de eliminación dentro del modal: redistribución de porcentaje y elección independiente del destino del saldo. Puede trasladarse a otro bucket o conservarse en el histórico. El último bucket puede eliminarse conservando su identidad y saldo históricos; el siguiente bucket nuevo recibe el 100 % del reparto.
+- Reportes separados para cuentas activas y cuentas eliminadas con movimientos. El histórico incluye identificadores para distinguir nombres reutilizados. Las cuentas eliminadas no aparecen en el análisis, pero sus movimientos conservan su efecto sobre los saldos activos.
+- Configuración con el reparto actual y categorías, respaldo/importación y reinicio voluntario individual. Se mantienen las tarjetas de crédito y las finanzas de pareja existentes. El crédito aparece en Reportes.
+- Planificador de metas por usuario con ingreso disponible por semana, cada dos semanas, mes, trimestre o año, aportes periódicos y metas por importe pendiente y plazo. Calcula un reparto que suma 100 %, asigna el restante al bucket elegido y requiere pulsar Aplicar para guardarlo.
+- Presupuesto compartido con aportes propios, aportes de otra persona y responsabilidades presupuestadas en frecuencias independientes. Muestra el margen por el periodo elegido sin sumar el dinero de otra persona al ingreso propio. Los planes sin fondos suficientes no se pueden aplicar.
+- Los ingresos destinados a una cuenta pueden registrarse completos allí, sin aplicar el reparto personal. El siguiente registro vuelve al modo de reparto habitual.
+- Carga de borradores de metas por nombre de cuenta. Cargar y calcular no guarda; aplicar actualiza únicamente el plan, los destinos y el reparto futuro de la sesión actual. Los borradores personales con importes privados no se incluyen en este repositorio.
 
 ## Datos y seguridad
 
-Se conserva la tabla `mara_money_data`, el proyecto Supabase, la clave pública existente y el inicio de sesión. No hay migraciones, borrado de usuarios ni DELETE a la base. El reinicio actualiza el JSON de la sesión actual con filtro `user_id` y control de versión `updated_at`, mediante el mecanismo de guardado existente.
+La aplicación sigue usando el proyecto Supabase, la clave pública, la tabla `mara_money_data` y las sesiones existentes. La actualización funciona con el esquema actual.
 
-Se inspeccionaron solamente metadatos en Supabase: RLS está activado. SELECT e INSERT están limitados a `auth.uid() = user_id`; UPDATE tiene tanto USING como WITH CHECK con la misma condición. No se leyeron registros financieros de producción ni se hicieron escrituras en producción. Además de los datos ficticios de las pruebas, se validó sin modificarlo un respaldo local del 9 de noviembre; ese archivo privado no se incluye en la entrega.
+Cada cambio confirmado en la interfaz se escribe primero en un borrador del navegador, identificado por usuario, y luego se envía a Supabase. El borrador se recupera al recargar o iniciar sesión con el mismo usuario en ese navegador. Se retira al confirmarse el guardado. Si se pierde la conexión, se puede seguir registrando cambios en el borrador y el envío se reintenta al volver la conexión o al pulsar «Reintentar sincronización». Si el navegador impide escribir el borrador, la aplicación avisa y deja intacto el estado anterior.
 
-Se conserva la lectura de respaldos v1: campos opcionales ausentes y respaldos antiguos sin `accounts` usan las seis cuentas originales. Se mantiene el reparto histórico y el plan desde el 28 de noviembre para no recalcular ingresos antiguos. La versión anterior de la aplicación no admite el nuevo estado vacío: no debe volver a desplegarse encima de esta versión sin adaptar su validador.
+La escritura en la nube exige que la revisión `updated_at` coincida con la revisión cargada. Un identificador en el JSON permite reconocer un guardado exitoso cuya respuesta se perdió. En caso de conflicto, la barra de estado ofrece acceso a Respaldo y sesión. Allí se puede descargar el borrador, cargar la versión de la nube previa confirmación y volver a registrar los cambios que falten. Los borradores permanecen en el navegador que los creó hasta sincronizarlos o descartarlos. Las distintas pestañas conservan sus borradores por separado.
 
-## Pruebas aisladas
+Los índices de cuentas permanecen estables aunque se eliminen o se reutilicen nombres. El formato de respaldo v1 conserva su compatibilidad. Los repartos anteriores y los repartos programados existentes se conservan. Editar el reparto actual se aplica a los ingresos futuros.
 
-`test.cjs` usa Playwright y Chrome/Chromium, bloquea todas las solicitudes de red y sustituye Supabase por un doble en memoria. No usar credenciales reales. Instalar una versión fijada de Playwright (probado con 1.62.1) en un entorno de pruebas y ejecutar `node test.cjs`. Se puede indicar el módulo con PLAYWRIGHT_MODULE y el navegador con TEST_BROWSER; SCREENSHOT_PATH permite elegir la captura.
+goalPlan es un campo opcional del JSON de cada usuario. Los datos anteriores se cargan con ese campo nulo. El cálculo anualiza frecuencias usando 52 semanas, 26 periodos de dos semanas, 12 meses o 4 trimestres. Para una meta divide el importe pendiente entre los meses indicados, sin intereses. Los porcentajes se redondean a dos decimales y los importes mensuales son promedios, no un calendario exacto de cobros. Los datos e importes del usuario nunca se usan como valores predeterminados globales. El historial de aportes y pagos de pareja se conserva; el presupuesto mostrado proviene de su plan personal, no de cifras fijas incluidas en el código.
 
-Comprobaciones: saldos positivos/negativos, redistribución, reutilización de nombres, historial, análisis activo, respaldos antiguos, validación de duplicados, transferencias pendientes, estado vacío, modal/Escape, navegación, ancho móvil/escritorio, respaldo obligatorio, cambio de usuario, reinicio completo y filtros de usuario/revisión al guardar.
+El reinicio exige sincronización completa, respaldo actualizado, comprobación de descarga por el usuario y confirmación escrita REINICIAR. Un cambio de datos o de sesión invalida la confirmación. Poner balances a cero afecta al registro bancario; eliminar movimientos incluye movimientos de tarjetas y pareja; el reinicio completo conserva acceso y contraseña y deja la aplicación sin buckets.
 
-`node session-tests.cjs` añade ocho comprobaciones de sesión y sincronización. Reproduce el aviso duplicado de inicio de sesión y verifica la corrección, cierre de sesión antes de una carga programada, cambios rápidos entre usuarios, respuesta atrasada del usuario anterior, rechazo de una revisión desactualizada conservando cambios locales, reconocimiento de un guardado exitoso cuya respuesta se perdió, conservación de cambios sin conexión y cambio de usuario con un guardado aún en curso. Usa un servidor simulado en memoria con red bloqueada; no prueba el motor RLS de PostgreSQL ni credenciales reales.
+## Validación
 
-## Pendiente antes de publicar
+- test.cjs comprueba la lógica, los flujos de cuentas y reinicios, y el guardado simulado.
+- session-tests.cjs comprueba la separación de sesiones y borradores, las respuestas atrasadas, los conflictos, la recuperación tras recargar y la falta de espacio local.
+- goal-tests.cjs: 21 comprobaciones del cálculo por metas, frecuencias, presupuesto compartido, redondeo, exceso de gasto, carga de borradores, separación de aportes externos, aplicación explícita, preservación de repartos anteriores y bloqueo si cambia de usuario.
+- visual-tests.cjs comprueba imágenes, fuentes, navegación, tarjetas, modales, planificador, teclado y límites de pantalla en ventanas de 320, 390, 768 y 1440 píxeles mediante Chromium.
+- local-tests/integration.cjs prueba los flujos financieros y la sincronización contra Auth y PostgreSQL/RLS de una instancia local independiente de Supabase. Usa cuentas ficticias y comprueba que el reinicio individual conserva los datos y el acceso del segundo usuario.
 
-El conector de GitHub devuelve 403, pero la subida directa con Git funcionó. La rama remota y la revisión en borrador #3 están disponibles. No hay despliegue. Las verificaciones reales de inicio de sesión, RLS con dos usuarios, conflicto por revisión antigua y reinicio individual pasaron en una instancia independiente de Supabase local sobre Docker (11 comprobaciones). Los usuarios y movimientos usados fueron ficticios; no se cambió el plan de Supabase ni el otro proyecto inactivo. El SDK se cargó desde su CDN durante la prueba real de interfaz. Se inspeccionaron capturas y se comprobaron navegación y teclado en ventanas de 320, 390, 768 y 1440 píxeles; no equivale a una prueba en teléfonos o tabletas físicos. Se conserva el enlace actual: no se cambió la configuración de hosting.
+Las pruebas nunca usan cuentas reales. test-assets.cjs sirve los estilos e imágenes de forma aislada; las pruebas simuladas bloquean Supabase. La integración rechaza cualquier API_URL diferente de http://127.0.0.1:54321 y no usa claves de administración. Las imágenes y las fuentes se verifican sin sustituir las credenciales de producción.
 
-## Revisión visual y teclado
+## Repetir las pruebas
 
-`visual-tests.cjs` usa datos ficticios y bloquea producción. Pasaron 83 comprobaciones: cuatro vistas en cuatro tamaños, ausencia de desbordamientos, indicador de navegación, foco en los títulos, apertura y límites de los diálogos, recorrido de Tab dentro del modal, cierre con Escape y devolución del foco. Se corrigió el enlace para saltar al contenido antes de iniciar sesión y la altura usada para evitar que el menú fijo tape los destinos. Las opciones de reinicio tienen nombres breves y una explicación asociada que se actualiza al elegirlas. Se inspeccionaron capturas de las vistas y de los dos diálogos, incluidas pantallas de 320 píxeles.
-
-Ejecutar con `TEST_BROWSER` apuntando a Chrome/Chromium y `VISUAL_OUTPUT` a una carpeta de capturas. Puede reutilizar Playwright de `local-tests/node_modules`. Las capturas y sus datos de ejemplo no forman parte de los datos de producción.
-
-## Entorno local de ensayo
-
-La carpeta `local-tests` contiene una configuración Supabase independiente, la estructura de tabla y las políticas RLS copiadas sin registros, dependencias fijadas y una prueba de integración con dos usuarios ficticios. Docker Desktop se instaló desde su instalador oficial firmado; WSL 2 y el motor Docker se comprobaron operativos. La prueba de integración pasó con Auth y PostgreSQL locales reales, sin contactar la base publicada. Consultar `local-tests/README.md` y `local-tests/run-local.ps1`. No hay enlace al proyecto remoto ni cambios de configuración en la aplicación publicada.
-
-## Referencias recuperadas
-
-`Money-Smart-Buckets-codigos-corregidos (2).zip`: index.html, movimientos.html, reportes.html, configuracion.html, style.css y script.js.
-
-`Money-Smart-Buckets-buckets-personalizados (6).zip`: movimientos.html, style.css y script.js. Ambos están fechados el 29 de noviembre en Descargas. Son referencias de diseño, no se sustituyó el motor de nube por su almacenamiento local. Los ZIP no incluyen la carpeta images que sus páginas referencian; esta propuesta conserva el arte existente y no introduce imágenes faltantes.
+Instalar las dependencias fijadas con npm ci dentro de local-tests. run-local.ps1 inicia solo los servicios locales necesarios y ejecuta la integración. Los demás programas aceptan TEST_BROWSER para localizar Chrome/Chromium y PLAYWRIGHT_MODULE para reutilizar Playwright. visual-tests.cjs también acepta VISUAL_OUTPUT. npm stop desde local-tests detiene el entorno y conserva sus datos.
