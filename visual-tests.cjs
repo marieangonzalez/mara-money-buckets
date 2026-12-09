@@ -64,7 +64,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    for(let i=0;i<20;i++)await page.keyboard.press('Tab');
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.contains(document.activeElement)),true,'modal keyboard containment');checks++;
    await page.keyboard.press('Escape');assert.equal(await page.locator('[data-manage-bucket]').first().evaluate(e=>document.activeElement===e),true);checks++;
+   // Regression: the reset dialog must be usable outside the settings view, even if backup is collapsed.
+   await page.locator('#backup-section').evaluate(e=>{e.open=false;});
+   const beforeReset=await page.evaluate(()=>JSON.stringify(state));
+   await page.locator('#reset-balances').click();
+   assert.equal(await page.locator('#reset-modal').isVisible(),true,'reset dialog visible from accounts '+width);checks++;
+   assert.equal(await page.locator('#reset-mode').inputValue(),'balances');checks++;
+   await page.locator('#cancel-reset').click();
+   assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeReset,'cancel leaves data unchanged');checks++;
+   assert.equal(await page.locator('#reset-balances').evaluate(e=>document.activeElement===e),true);checks++;
+   await page.locator('#reset-balances').click();await page.keyboard.press('Escape');
+   assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
    await page.locator('.primary-nav a[href="#preferences-title"]').click();
+   assert.equal(await page.locator('.primary-nav a[href="#preferences-title"]').getAttribute('aria-current'),'page');checks++;
    await page.locator('#backup-section').evaluate(e=>{e.open=true;});await page.locator('#open-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open && e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
    await page.locator('#reset-mode').selectOption('all');assert.match(await page.locator('#reset-description').innerText(),/Conserva tu acceso y contraseña/);checks++;
