@@ -249,11 +249,11 @@ const financialData=({syncWriteId,...data})=>data;
        assert.equal(reset.entries.length,2);
        assert.ok(reset.entries.every(entry=>entry.archived));
        assert.deepEqual(reset.opening,[0,0,0]);
-       assert.deepEqual(reset.coupleFinances,backup.coupleFinances);
-       assert.deepEqual(reset.creditCards,backup.creditCards);
+       assert.deepEqual(reset.coupleFinances,before.coupleFinances);
+       assert.deepEqual(reset.creditCards,before.creditCards);
      }
      if(mode==='movements'){
-       assert.deepEqual(reset.accounts,backup.accounts);
+       assert.deepEqual(reset.accounts,before.accounts);
        for(const collection of [reset.entries,reset.expenses,reset.manualTransfers,reset.coupleFinances,reset.creditCards[0].movements])assert.deepEqual(collection,[]);
      }
      assert.deepEqual((await read(b)).data,empty);checks++;
