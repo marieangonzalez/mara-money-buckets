@@ -230,12 +230,19 @@ const financialData=({syncWriteId,...data})=>data;
    await page.locator('#backup-section > summary').click();
    for(const mode of ['balances','movements','all']){
      await page.locator('#open-reset').click();
-     const backup=JSON.parse(await downloadText('#reset-backup'));
-     assert.deepEqual(backup,financialData((await read(a)).data));
-     await page.locator('#backup-confirmed').check();
-     await page.locator('#reset-confirmation').fill('REINICIAR');
      await page.locator('#reset-mode').selectOption(mode);
-     await page.locator('#reset-form button[type=submit]').click();
+     const before=financialData((await read(a)).data);
+     if(mode==='balances'){
+       assert.equal(await page.locator('#reset-confirmation').isVisible(),false);
+       const backup=JSON.parse(await downloadText('#confirm-reset'));
+       assert.deepEqual(backup,before);
+     }else{
+       const backup=JSON.parse(await downloadText('#reset-backup'));
+       assert.deepEqual(backup,before);
+       await page.locator('#backup-confirmed').check();
+       await page.locator('#reset-confirmation').fill('REINICIAR');
+       await page.locator('#reset-form button[type=submit]').click();
+     }
      await synced();
      const reset=(await read(a)).data;
      if(mode==='balances'){
