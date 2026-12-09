@@ -359,6 +359,8 @@ dialog::backdrop { background:#32174188; }
 #bill-calendar label { min-width: 0; }
 #bill-calendar #bill-horizon { width: min(100%, 170px); }
 #bill-calendar #bill-form { margin-top: 14px; }
+#bill-editor > summary { color:#713b83;cursor:pointer;padding:10px 4px; }
+#bill-history-month { width:min(100%,190px); }
 #bill-calendar .actions button { min-height: 40px; }
 #bill-calendar #bill-summary { margin-block: 12px; overflow-wrap: anywhere; }
 #bill-calendar #bill-status:not(:empty) { margin-top: 12px; }
@@ -548,19 +550,22 @@ body.cloud-locked #home-overview { display:none; }
 <label>Ver pagos de los próximos <select id="bill-horizon"><option value="7">7 días</option><option value="14">14 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
 <div id="bill-summary" class="note" aria-live="polite"></div>
 <div id="bill-funding"></div>
-<h4>Mis pagos programados</h4>
-<div id="bill-list"></div>
 <details id="bill-editor" class="spaced">
-<summary><strong>Añadir o editar un pago recurrente</strong></summary>
+<summary><strong>+ Añadir responsabilidad económica</strong></summary>
 <form id="bill-form">
-<label>Nombre del pago <input id="bill-name" maxlength="100" placeholder="Ej. Celular" required></label>
-<label>Importe por vencimiento ($) <input id="bill-amount" inputmode="decimal" placeholder="0.00" required></label>
-<label>Bucket que lo paga <select id="bill-account" required></select></label>
+<label>Nombre de la responsabilidad <input id="bill-name" maxlength="100" placeholder="Ej. Celular" required></label>
+<label>Categoría <input id="bill-category" list="bill-category-options" maxlength="60" placeholder="Ej. Hogar, servicios, deudas" required></label><datalist id="bill-category-options"></datalist>
+<label>Cantidad de pago ($) <input id="bill-amount" inputmode="decimal" placeholder="0.00" required></label>
+<label>Cuenta que utilizarás (opcional) <select id="bill-account"></select></label>
 <label>Frecuencia <select id="bill-frequency"><option value="weekly">Semanal</option><option value="biweekly">Cada 14 días</option><option value="monthly" selected>Mensual</option><option value="quarterly">Cada 3 meses</option><option value="yearly">Anual</option><option value="once">Una sola vez</option></select></label>
 <label>Próximo vencimiento <input id="bill-due" type="date" min="2000-01-01" max="2199-12-31" required></label>
-<div class="actions"><button id="bill-save" type="submit">Añadir pago</button><button id="bill-cancel" class="secondary" type="button" hidden>Cancelar edición</button></div>
+<div class="actions"><button id="bill-save" type="submit">Guardar responsabilidad</button><button id="bill-cancel" class="secondary" type="button" hidden>Cancelar edición</button></div>
 </form>
 </details>
+<h4>Mis responsabilidades programadas</h4>
+<label>Filtrar por estado <select id="bill-filter"><option value="all">Todas</option><option value="overdue">Vencidas / no pagadas</option><option value="soon">Por vencer (7 días)</option><option value="pending">Pendientes</option><option value="paid">Pagadas (sin otro vencimiento)</option></select></label>
+<div id="bill-list"></div>
+<details id="bill-history-details" class="spaced"><summary><strong>Ver historial de pagos realizados</strong></summary><label>Mes del pago (opcional) <input id="bill-history-month" type="month"></label><div id="bill-history"></div></details>
 <p id="bill-status" role="status" aria-live="polite"></p>
 <p class="muted">Marcar como pagado actualiza el calendario, no resta dinero de tu balance ni hace pagos bancarios. Registra el gasto real en <a href="#spending">Registrar gasto</a> si aún no lo has registrado. La cobertura usa el saldo registrado, no el saldo bancario en tiempo real.</p>
 </section>
@@ -822,7 +827,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[]});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[]});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1053,6 +1058,24 @@ function sharedGoalBudgets(data,plan) {
 const billPeriods={weekly:52,biweekly:26,monthly:12,quarterly:4,yearly:1,once:0};
 const billLabels={weekly:'Semanal',biweekly:'Cada 14 días',monthly:'Mensual',quarterly:'Cada 3 meses',yearly:'Anual',once:'Una sola vez'};
 const billDay=value=>validDay(value) && value>='2000-01-01' && value<='2199-12-31';
+function validateBillHistory(value,count){
+  if(value===undefined)return [];
+  if(!Array.isArray(value)||value.length>20000)throw Error('El historial admite hasta 20,000 pagos.');
+  const keys=new Set();
+  return value.map(p=>{
+    const key=p?.id+'|'+p?.due;
+    if(!p||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(p.id)||keys.has(key)||
+       typeof p.name!=='string'||!p.name.trim()||p.name.length>100||
+       typeof p.category!=='string'||p.category.length>60||!boundedInt(p.amount,1,maxIncome)||
+       !(p.account===null||boundedInt(p.account,0,count-1))||!billDay(p.due)||!billDay(p.day))
+       throw Error('Revisa el historial de responsabilidades.');
+    keys.add(key);
+    return {id:p.id,name:p.name.trim(),category:p.category.trim(),account:p.account,amount:p.amount,due:p.due,day:p.day};
+  });
+}
+function billPaymentRecord(b,day){
+  return {id:b.id,name:b.name,category:b.category??'',account:b.account,amount:b.amount,due:b.due,day};
+}
 function validateBills(value,count) {
   if(value===undefined)return [];
   if(!Array.isArray(value)||value.length>250)throw Error('El calendario admite hasta 250 pagos.');
@@ -1060,11 +1083,12 @@ function validateBills(value,count) {
   return value.map(b=>{
     if(!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||ids.has(b.id)||
        typeof b.name!=='string'||!b.name.trim()||b.name.length>100||!boundedInt(b.amount,1,maxIncome)||
-       !boundedInt(b.account,0,count-1)||!Object.hasOwn(billPeriods,b.frequency)||
+       !(b.account===null||boundedInt(b.account,0,count-1))||!Object.hasOwn(billPeriods,b.frequency)||
+       (b.category!==undefined&&(typeof b.category!=='string'||b.category.length>60))||
        !(billDay(b.due)||(b.due===null&&b.frequency==='once'))||!boundedInt(b.anchor,1,31)||
        !(b.lastPaid===null||(b.lastPaid&&billDay(b.lastPaid.due)&&billDay(b.lastPaid.day))))throw Error('Revisa los datos del calendario de pagos.');
     ids.add(b.id);
-    return {id:b.id,name:b.name.trim(),amount:b.amount,account:b.account,frequency:b.frequency,due:b.due,anchor:b.anchor,lastPaid:b.lastPaid===null?null:{due:b.lastPaid.due,day:b.lastPaid.day}};
+    return {id:b.id,name:b.name.trim(),amount:b.amount,account:b.account,frequency:b.frequency,due:b.due,anchor:b.anchor,lastPaid:b.lastPaid===null?null:{due:b.lastPaid.due,day:b.lastPaid.day},...(b.category!==undefined?{category:b.category.trim()}: {})};
   });
 }
 function shiftBillDay(day,days){
@@ -1103,7 +1127,7 @@ function billForecast(bills,posted,removed,today,days){
     return {bill:b,count,overdue,required};
   });
   const accounts=[...groups.values()].map(g=>{
-    const inactive=removed.includes(g.account);
+    const inactive=g.account===null||removed.includes(g.account);
     const balance=inactive?0:Math.max(0,posted[g.account]||0);
     return {...g,balance,inactive,shortfall:Math.max(0,g.required-balance)};
   });
@@ -1202,7 +1226,7 @@ function validate(data) {
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
-    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills:validateBills(data.bills,accounts.length)};
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills:validateBills(data.bills,accounts.length),billHistory:validateBillHistory(data.billHistory,accounts.length)};
 }
 
 const el = id => document.getElementById(id);
@@ -1300,7 +1324,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   goalProposalTicket=null;clearBillEditor();el('bill-editor').open=false;
-  el('bill-horizon').value='30';el('bill-status').textContent='';el('bill-list').replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';el('bill-account').replaceChildren();
+  el('bill-horizon').value='30';el('bill-filter').value='all';el('bill-history-month').value='';el('bill-history-details').open=false;el('bill-history').replaceChildren();el('bill-category-options').replaceChildren();el('bill-status').textContent='';el('bill-list').replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';el('bill-account').replaceChildren();
   for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
   const today = localDay();
   for (const id of ['day','expense-day','manual-day','report-end']) el(id).value = today;
@@ -2067,40 +2091,54 @@ function renderSettings() {
 }
 function clearBillEditor(){
   billEditing=null;el('bill-form').reset();el('bill-due').value=localDay();
-  el('bill-save').textContent='Añadir pago';el('bill-cancel').hidden=true;
+  el('bill-save').textContent='Guardar responsabilidad';el('bill-cancel').hidden=true;
+}
+function billAccountName(index){
+  return index===null?'Sin cuenta asignada':String(state.accounts[index]??'Cuenta no disponible')+(activeAccount(index)?'':' (eliminada)');
+}
+function billStatus(b,today){
+  return !b.due?'paid':b.due<today?'overdue':b.due<=shiftBillDay(today,7)?'soon':'pending';
 }
 function renderBills(posted){
   const list=el('bill-list'),account=el('bill-account'),selected=account.value;
-  account.innerHTML='<option value="">Selecciona una cuenta</option>'+options();
+  account.innerHTML='<option value="">Sin cuenta asignada</option>'+options();
   if(activeIndices().includes(Number(selected))&&selected!=='')account.value=selected;
-  el('bill-save').disabled=!ready||!activeIndices().length;
-  el('bill-editor').hidden=!activeIndices().length;
+  el('bill-save').disabled=!ready;
+  el('bill-editor').hidden=!ready;
   if(!ready){list.replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';return;}
-  const bills=state.bills??[];
+  const bills=state.bills??[],history=state.billHistory??[];
+  const categories=[...new Set([...bills,...history].map(b=>b.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  el('bill-category-options').replaceChildren(...categories.map(c=>new Option(c,c)));
   const today=localDay(),forecast=billForecast(bills,posted??balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted,state.removedAccounts??[],today,Number(el('bill-horizon').value)||30);
   el('bill-summary').textContent='Pendiente hasta '+forecast.until+': '+money(forecast.total)+' · Falta reservar: '+money(forecast.shortfall)+' · Promedio mensual recurrente: '+money(forecast.monthly);
-  el('bill-funding').innerHTML=forecast.accounts.length?table(['Bucket','Pagos pendientes','Saldo disponible registrado','Falta reservar'],forecast.accounts.map(g=>row([safe(state.accounts[g.account])+(g.inactive?' (eliminada: reasigna los pagos)':''),money(g.required),money(g.balance),'<strong>'+money(g.shortfall)+'</strong>']))):'<p class="muted">No hay vencimientos en este período.</p>';
-  const sorted=[...forecast.rows].sort((a,b)=>(a.bill.due||'9999').localeCompare(b.bill.due||'9999')||a.bill.name.localeCompare(b.bill.name));
+  el('bill-funding').innerHTML=forecast.accounts.length?table(['Bucket','Pagos pendientes','Saldo disponible registrado','Falta reservar'],forecast.accounts.map(g=>row([safe(billAccountName(g.account))+(g.inactive?' · Asigna una cuenta activa':''),money(g.required),money(g.balance),'<strong>'+money(g.shortfall)+'</strong>']))):'<p class="muted">No hay vencimientos en este período.</p>';
+  const mode=el('bill-filter').value;
+  const sorted=[...forecast.rows].filter(({bill:b})=>mode==='all'||(mode==='pending'?!!b.due:billStatus(b,today)===mode)).sort((a,b)=>(a.bill.due||'9999').localeCompare(b.bill.due||'9999')||a.bill.name.localeCompare(b.bill.name));
   list.innerHTML=sorted.length?table(['Pago','Próximo vencimiento','Cuenta e importe','Estado','Acciones'],sorted.map(({bill:b,count,overdue})=>row([
-    '<strong>'+safe(b.name)+'</strong><br><small>'+billLabels[b.frequency]+'</small>',
+    '<strong>'+safe(b.name)+'</strong><br><small>'+safe(b.category||'Sin categoría')+' · '+billLabels[b.frequency]+'</small>',
     b.due?safe(b.due):'Completado',
-    safe(state.accounts[b.account])+(activeAccount(b.account)?'':' (eliminada)')+'<br>'+money(b.amount),
-    (overdue?'<strong class="error">Vencido ('+overdue+')</strong>':b.due?(count?'Pendiente en el período ('+count+')':'Próximo pago'):'Pagado')+(b.lastPaid?'<br><small>Último pago: '+safe(b.lastPaid.day)+'</small>':''),
+    safe(billAccountName(b.account))+'<br>'+money(b.amount),
+    (overdue?'<strong class="error">Vencido / no pagado ('+overdue+')</strong>':b.due?(billStatus(b,today)==='soon'?'Por vencer':count?'Pendiente en el período ('+count+')':'Pendiente'):'Pagado')+(b.lastPaid?'<br><small>Último pago: '+safe(b.lastPaid.day)+'</small>':''),
     '<div class="actions">'+(b.due?'<button type="button" data-bill-pay="'+safe(b.id)+'">Marcar pagado</button>':'')+'<button type="button" class="secondary" data-bill-edit="'+safe(b.id)+'">Editar</button><button type="button" class="secondary" data-bill-remove="'+safe(b.id)+'">Eliminar</button></div>'
   ]))):'<p class="muted">Todavía no tienes pagos programados. Añade tu primera factura o suscripción.</p>';
+  const month=el('bill-history-month').value;
+  const payments=history.filter(p=>!month||p.day.slice(0,7)===month).sort((a,b)=>b.day.localeCompare(a.day)||b.due.localeCompare(a.due));
+  el('bill-history').innerHTML=payments.length?'<p><strong>Total pagado: '+money(sum(payments.map(p=>p.amount)))+'</strong></p>'+table(['Responsabilidad','Vencimiento','Fecha de pago','Cuenta e importe'],payments.map(p=>row([safe(p.name)+'<br><small>'+safe(p.category||'Sin categoría')+'</small>',safe(p.due),safe(p.day),safe(billAccountName(p.account))+'<br>'+money(p.amount)]))):'<p class="muted">No hay pagos registrados.</p>';
   if(billEditing&&!bills.some(b=>b.id===billEditing))clearBillEditor();
 }
-el('bill-horizon').addEventListener('change',()=>renderBills());
+for(const id of ['bill-horizon','bill-filter','bill-history-month'])el(id).addEventListener('change',()=>renderBills());
 el('bill-cancel').addEventListener('click',()=>{clearBillEditor();el('bill-editor').open=false;});
 el('bill-editor').addEventListener('toggle',()=>{if(el('bill-editor').open&&!el('bill-due').value&&!billEditing)el('bill-due').value=localDay();});
 el('bill-form').addEventListener('submit',event=>{
   event.preventDefault();if(!ready)return;
   try{
     const bills=state.bills??[],previous=bills.find(b=>b.id===billEditing);
-    const account=el('bill-account').value===''?-1:Number(el('bill-account').value);
-    if(!activeIndices().includes(account))throw Error('Selecciona un bucket activo.');
-    const due=el('bill-due').value,frequency=el('bill-frequency').value;
-    const bill={id:previous?.id??crypto.randomUUID(),name:el('bill-name').value.trim(),amount:units(el('bill-amount').value),account,frequency,due,anchor:previous?.due===due&&previous.frequency===frequency?previous.anchor:Number(due.slice(-2)),lastPaid:previous?.lastPaid??null};
+    const account=el('bill-account').value===''?null:Number(el('bill-account').value);
+    if(account!==null&&!activeIndices().includes(account))throw Error('Selecciona un bucket activo.');
+    const due=el('bill-due').value,frequency=el('bill-frequency').value,rawCategory=el('bill-category').value.trim();
+    if(!rawCategory)throw Error('Escribe una categoría.');
+    const category=[...bills,...(state.billHistory??[])].map(b=>b.category).filter(Boolean).find(c=>c.toLowerCase()===rawCategory.toLowerCase())??rawCategory;
+    const bill={id:previous?.id??crypto.randomUUID(),name:el('bill-name').value.trim(),category,amount:units(el('bill-amount').value),account,frequency,due,anchor:previous?.due===due&&previous.frequency===frequency?previous.anchor:Number(due.slice(-2)),lastPaid:previous?.lastPaid??null};
     const next=previous?bills.map(b=>b.id===bill.id?bill:b):[...bills,bill];
     validateBills(next,state.accounts.length);
     if(save({...state,bills:next})){clearBillEditor();el('bill-editor').open=false;renderBills();el('bill-status').textContent='Pago guardado. Espera Guardado en la nube.';}
@@ -2110,18 +2148,20 @@ el('bill-list').addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button||!ready)return;
   const bills=state.bills??[],id=button.dataset.billPay??button.dataset.billEdit??button.dataset.billRemove,bill=bills.find(b=>b.id===id);if(!bill)return;
   if(button.dataset.billEdit){
-    billEditing=id;el('bill-editor').open=true;el('bill-name').value=bill.name;el('bill-amount').value=(bill.amount/100).toFixed(2);el('bill-account').value=activeIndices().includes(bill.account)?String(bill.account):'';el('bill-frequency').value=bill.frequency;el('bill-due').value=bill.due??'';el('bill-save').textContent='Guardar cambios';el('bill-cancel').hidden=false;el('bill-name').focus();return;
+    billEditing=id;el('bill-editor').open=true;el('bill-name').value=bill.name;el('bill-category').value=bill.category??'';el('bill-amount').value=(bill.amount/100).toFixed(2);el('bill-account').value=activeIndices().includes(bill.account)?String(bill.account):'';el('bill-frequency').value=bill.frequency;el('bill-due').value=bill.due??'';el('bill-save').textContent='Guardar cambios';el('bill-cancel').hidden=false;el('bill-name').focus();return;
   }
   try{
-    let next;
+    let next,history=state.billHistory??[];
     if(button.dataset.billPay){
       if(!confirm('¿Marcar '+bill.name+' ('+money(bill.amount)+', vencimiento '+bill.due+') como pagado? Esto no registra ni descuenta un gasto.'))return;
-      next=bills.map(b=>b.id===id?payBill(b,localDay()):b);
+      const day=localDay();
+      next=bills.map(b=>b.id===id?payBill(b,day):b);
+      history=[...history,billPaymentRecord(bill,day)];
     }else if(button.dataset.billRemove){
-      if(!confirm('¿Eliminar '+bill.name+' del calendario? Tus movimientos bancarios no se eliminarán.'))return;
+      if(!confirm('¿Eliminar '+bill.name+' del calendario? Sus pagos registrados y tus movimientos bancarios se conservarán.'))return;
       next=bills.filter(b=>b.id!==id);
     }else return;
-    if(save({...state,bills:next})){if(billEditing===id){clearBillEditor();el('bill-editor').open=false;}renderBills();el('bill-status').textContent='Calendario actualizado. Espera Guardado en la nube.';}
+    if(save({...state,bills:next,billHistory:history})){if(billEditing===id){clearBillEditor();el('bill-editor').open=false;}renderBills();el('bill-status').textContent='Calendario actualizado. Espera Guardado en la nube.';}
   }catch(error){el('bill-status').textContent=error.message;}
 });
 const fields = selector => Array.from(el('configuration').querySelectorAll(selector));
