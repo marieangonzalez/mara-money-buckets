@@ -15,7 +15,8 @@ Aplicación para gestionar cuentas, movimientos y metas financieras con autentic
 - Presupuesto compartido con aportes propios, aportes de otra persona y responsabilidades presupuestadas en frecuencias independientes. Muestra el margen por el periodo elegido sin sumar el dinero de otra persona al ingreso propio. Los planes sin fondos suficientes no se pueden aplicar.
 - Los ingresos destinados a una cuenta pueden registrarse completos allí, sin aplicar el reparto personal. El siguiente registro vuelve al modo de reparto habitual.
 - Carga de borradores de metas por nombre de cuenta. Cargar y calcular no guarda; aplicar actualiza únicamente el plan, los destinos y el reparto futuro de la sesión actual. Los borradores personales con importes privados no se incluyen en este repositorio.
-- Calendario de pagos con responsabilidades económicas, categorías reutilizables y cuenta opcional. El horizonte estima la cobertura con saldos registrados. Marcar un pago conserva la fecha de vencimiento y la fecha en que se registró, avanza la recurrencia y conserva el historial aunque se retire la responsabilidad. Los gastos bancarios se registran en su propio formulario.
+- Calendario de pagos con tabla horizontal, búsqueda y filtros por estado, categoría y cuenta bancaria. Se puede ordenar por vencimiento, cantidad o categoría. La casilla de pago pide confirmación, guarda cada ocurrencia en el historial y avanza el vencimiento si es recurrente. El historial se puede consultar por mes y año. Los gastos bancarios se registran en su propio formulario.
+- El resumen del calendario incluye los pendientes hasta el fin del mes, con vencimientos anteriores, los pagos registrados en el mes, los próximos siete días incluyendo hoy y lo que falta reservar según el saldo registrado en cada cuenta.
 
 ## Datos y seguridad
 

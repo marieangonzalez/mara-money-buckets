@@ -630,11 +630,22 @@ body.cloud-locked #home-overview { display:none; }
 <h2 id="calendar-title">Calendario de pagos</h2>
 <div class="workspace-grid">
 <section id="bill-calendar" aria-labelledby="bill-calendar-title">
-<h3 id="bill-calendar-title">Mis responsabilidades económicas</h3>
-<p class="muted">Organiza tus facturas, suscripciones y aportaciones recurrentes. Consulta los vencimientos y el dinero que falta reservar en cada bucket.</p>
-<label>Calcular cobertura hasta dentro de <select id="bill-horizon"><option value="7">7 días</option><option value="14">14 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
-<div id="bill-summary" class="note" aria-live="polite"></div>
-<div id="bill-funding"></div>
+<div id="bill-titlebar">
+  <h3 id="bill-calendar-title">Mis responsabilidades económicas</h3>
+</div>
+<ul id="bill-metrics" class="bill-metrics" aria-label="Resumen financiero del calendario">
+  <li class="bill-metric"><span>Pendiente del mes</span><strong id="bill-metric-pending">—</strong><small>Incluye vencidos anteriores</small></li>
+  <li class="bill-metric"><span>Pagado del mes</span><strong id="bill-metric-paid">—</strong></li>
+  <li class="bill-metric"><span>Próximos 7 días</span><strong id="bill-metric-upcoming">—</strong><small>Incluye hoy</small></li>
+  <li class="bill-metric bill-metric-reserve"><span>Falta reservar</span><strong id="bill-metric-shortfall">—</strong><small>Para cubrir el pendiente del mes</small></li>
+</ul>
+<details id="bill-funding-details" class="spaced">
+  <summary>Ver cobertura por cuenta</summary>
+  <label>Calcular cobertura hasta dentro de <select id="bill-horizon"><option value="7">7 días</option><option value="14">14 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
+  <p id="bill-summary" class="note" aria-live="polite"></p>
+  <div id="bill-funding"></div>
+  <p class="muted">La cobertura usa el saldo registrado en cada cuenta.</p>
+</details>
 <details id="bill-editor" class="spaced">
 <summary id="bill-editor-title">+ Añadir responsabilidad económica</summary>
 <form id="bill-form">
@@ -648,11 +659,57 @@ body.cloud-locked #home-overview { display:none; }
 </form>
 </details>
 <p id="bill-status" role="status" aria-live="polite"></p>
-<h4>Mis responsabilidades programadas</h4>
-<label>Filtrar por estado <select id="bill-filter"><option value="all">Todas</option><option value="overdue">Vencidas / no pagadas</option><option value="soon">Por vencer (7 días)</option><option value="pending">Pendientes</option><option value="paid">Pagadas (sin otro vencimiento)</option></select></label>
-<div id="bill-list"></div>
-<details id="bill-history-details" class="spaced"><summary><strong>Ver historial de pagos realizados</strong></summary><label>Mes del pago (opcional) <input id="bill-history-month" type="month"></label><div id="bill-history"></div></details>
-<p class="muted">Marcar como pagado actualiza el calendario, no resta dinero de tu balance ni hace pagos bancarios. Registra el gasto real en <a href="#spending">Registrar gasto</a> si aún no lo has registrado. La cobertura usa el saldo registrado, no el saldo bancario en tiempo real.</p>
+<h4 id="bill-table-title">Responsabilidades programadas</h4>
+<div class="bill-toolbar">
+  <label>Buscar <input id="bill-search" type="search" placeholder="Nombre o categoría" maxlength="100" autocomplete="off"></label>
+  <label>Estado <select id="bill-filter"><option value="all">Todas</option><option value="pending">Todas sin pagar</option><option value="later">Pendientes a más de 7 días</option><option value="soon">Por vencer</option><option value="overdue">Vencidas</option><option value="paid">Pagadas</option></select></label>
+  <label>Categoría <select id="bill-category-filter"><option value="">Todas</option></select></label>
+  <label>Cuenta bancaria <select id="bill-account-filter"><option value="">Todas</option></select></label>
+</div>
+<div id="bill-list">
+  <p id="bill-table-hint" class="bill-scroll-hint muted">Desplaza la tabla para ver más columnas.</p>
+  <div class="bill-scroll" role="region" aria-labelledby="bill-table-title" tabindex="0">
+    <table class="bill-table" aria-labelledby="bill-table-title">
+      <thead><tr>
+        <th scope="col" class="bill-check-cell">Pago</th>
+        <th scope="col" class="bill-name-cell">Nombre</th>
+        <th scope="col"><button class="bill-sort" type="button" data-bill-sort="category">Categoría</button></th>
+        <th scope="col">Cuenta bancaria</th>
+        <th scope="col">Frecuencia</th>
+        <th scope="col" aria-sort="ascending"><button class="bill-sort" type="button" data-bill-sort="due">Vencimiento</button></th>
+        <th scope="col" class="bill-amount"><button class="bill-sort" type="button" data-bill-sort="amount">Cantidad</button></th>
+        <th scope="col">Estado</th>
+        <th scope="col">Acciones</th>
+      </tr></thead>
+      <tbody id="bill-rows"></tbody>
+    </table>
+  </div>
+</div>
+<p class="bill-payment-note muted">La casilla registra el pago en el calendario. Usa <a href="#spending">Registrar gasto</a> para reflejarlo en el saldo bancario si aún no lo anotaste.</p>
+<details id="bill-history-details" class="spaced">
+  <summary id="bill-history-title">Historial de pagos realizados</summary>
+  <div class="bill-history-filters">
+    <label>Mes de pago <select id="bill-history-month"><option value="">Todos los meses</option>
+      <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+      <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+      <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+      <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+    </select></label>
+    <label>Año de pago <select id="bill-history-year"><option value="">Todos los años</option></select></label>
+  </div>
+  <div id="bill-history">
+    <p id="bill-history-total" aria-live="polite"></p>
+    <div class="bill-scroll" role="region" aria-labelledby="bill-history-title" tabindex="0">
+      <table class="bill-table bill-history-table" aria-labelledby="bill-history-title">
+        <thead><tr>
+          <th scope="col">Responsabilidad</th><th scope="col">Categoría</th><th scope="col">Cuenta bancaria</th>
+          <th scope="col">Vencimiento</th><th scope="col">Fecha de pago</th><th scope="col" class="bill-amount">Cantidad</th>
+        </tr></thead>
+        <tbody id="bill-history-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</details>
 </section>
 </div>
 </section>
@@ -1059,6 +1116,8 @@ const billPeriods={weekly:52,biweekly:26,monthly:12,quarterly:4,yearly:1,once:0}
 const billDaySteps={weekly:7,biweekly:14};
 const billMonthSteps={monthly:1,quarterly:3,yearly:12};
 const billLabels={weekly:'Semanal',biweekly:'Cada 14 días',monthly:'Mensual',quarterly:'Cada 3 meses',yearly:'Anual',once:'Una sola vez'};
+const billSoonDays = 7;
+const billTextOrder = new Intl.Collator('es',{sensitivity:'base'});
 const billDay=value=>validDay(value) && value>='2000-01-01' && value<='2199-12-31';
 function validateBillHistory(value,count){
   if(value===undefined)return [];
@@ -1135,8 +1194,7 @@ function billOccurrencesThrough(bill,through) {
   const latest=shiftBillMonth(due,steps*months,bill.anchor);
   return steps+Number(latest<=through);
 }
-function billForecast(bills,posted,removed,today,days){
-  const until=shiftBillDay(today,days);
+function billForecastThrough(bills,posted,removed,today,until) {
   const yesterday=shiftBillDay(today,-1);
   const groups=new Map();
   const rows=bills.map(b=>{
@@ -1155,6 +1213,50 @@ function billForecast(bills,posted,removed,today,days){
     return {...g,balance,inactive,shortfall:Math.max(0,g.required-balance)};
   });
   return {rows,accounts,until,total:sum(accounts.map(g=>g.required)),shortfall:sum(accounts.map(g=>g.shortfall)),monthly:Math.round(sum(bills.map(b=>b.amount*billPeriods[b.frequency]))/12)};
+}
+function billForecast(bills,posted,removed,today,days) {
+  return billForecastThrough(bills,posted,removed,today,shiftBillDay(today,days));
+}
+function billSummary(bills,history,posted,removed,today) {
+  const month=today.slice(0,7);
+  const monthEnd=shiftBillMonth(today,0,31);
+  const soonEnd=shiftBillDay(today,billSoonDays);
+  const forecast=billForecastThrough(bills,posted,removed,today,monthEnd);
+  const paid=history.reduce((total,payment)=>total+(payment.day.startsWith(month)?payment.amount:0),0);
+  // Include today and each of the next seven days. Overdue amounts remain in the monthly pending total.
+  const upcoming=sum(forecast.rows.map(({bill,overdue})=>(billOccurrencesThrough(bill,soonEnd)-overdue)*bill.amount));
+  return {pending:forecast.total,paid,upcoming,shortfall:forecast.shortfall};
+}
+function billStatus(bill,today) {
+  if (!bill.due) return 'paid';
+  if (bill.due<today) return 'overdue';
+  return bill.due<=shiftBillDay(today,billSoonDays)?'soon':'later';
+}
+const billSearchKey = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es').trim();
+function billRows(bills,today,filters={},sort={}) {
+  const {query='',status='all',category='',account=''}=filters;
+  const {field='due',direction='asc'}=sort;
+  const search=billSearchKey(query);
+  const matches=bills.filter(bill=>{
+    const billState=billStatus(bill,today);
+    return (status==='all'||status===billState||(status==='pending'&&billState!=='paid'))
+      && (!category||(category==='none'?!bill.category:category==='category:'+bill.category))
+      && (!account||(account==='none'?bill.account===null:account===String(bill.account)))
+      && (!search||[bill.name,bill.category??''].some(value=>billSearchKey(value).includes(search)));
+  });
+  const sign=direction==='desc'?-1:1;
+  return matches.sort((a,b)=>{
+    if (field==='amount') return sign*(a.amount-b.amount);
+    if (field==='category') return sign*billTextOrder.compare(a.category??'',b.category??'');
+    if (!!a.due!==!!b.due) return a.due?-1:1;
+    const dates=(a.due??'').localeCompare(b.due??'');
+    return sign*dates||billTextOrder.compare(a.name,b.name);
+  });
+}
+function billHistoryRows(history,month='',year='') {
+  const monthNumber=month.padStart(2,'0');
+  return history.filter(payment=>(!month||payment.day.slice(5,7)===monthNumber)&&(!year||payment.day.slice(0,4)===year))
+    .sort((a,b)=>b.day.localeCompare(a.day)||b.due.localeCompare(a.due));
 }
 function validateAccounts(names,removed=[]) {
   if (!Array.isArray(names) || names.length > 1000
@@ -1290,6 +1392,7 @@ const say = (message,error=false) => {
 };
 let state = initial();
 let billEditing=null;
+let billSort={field:'due',direction:'asc'};
 let ready = false;
 let cloudClient = null;
 let cloudUser = null;
@@ -1353,8 +1456,20 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
-  goalProposalTicket=null;clearBillEditor();el('bill-editor').open=false;
-  el('bill-horizon').value='30';el('bill-filter').value='all';el('bill-history-month').value='';el('bill-history-details').open=false;el('bill-history').replaceChildren();el('bill-category-options').replaceChildren();el('bill-status').textContent='';el('bill-list').replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';el('bill-account').replaceChildren();
+  goalProposalTicket=null;
+  clearBillEditor();
+  for (const id of ['bill-editor','bill-history-details','bill-funding-details']) el(id).open=false;
+  for (const id of ['bill-search','bill-history-month']) el(id).value='';
+  for (const id of ['bill-category-filter','bill-account-filter','bill-history-year']) {
+    el(id).replaceChildren(el(id).options[0]);
+  }
+  for (const id of ['bill-rows','bill-history-rows','bill-category-options','bill-funding','bill-account']) el(id).replaceChildren();
+  for (const id of ['bill-history-total','bill-status','bill-summary']) el(id).textContent='';
+  for (const value of el('bill-metrics').querySelectorAll('strong')) value.textContent='—';
+  for (const scroll of el('bill-calendar').querySelectorAll('.bill-scroll')) scroll.scrollLeft=0;
+  el('bill-horizon').value='30';
+  el('bill-filter').value='all';
+  billSort={field:'due',direction:'asc'};
   for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
   const today = localDay();
   for (const id of ['day','expense-day','manual-day','report-end']) el(id).value = today;
@@ -2139,9 +2254,6 @@ function closeBillEditor(){
 function billAccountName(index){
   return index===null?'Sin cuenta asignada':String(state.accounts[index]??'Cuenta no disponible')+(activeAccount(index)?'':' (eliminada)');
 }
-function billStatus(b,today){
-  return !b.due?'paid':b.due<today?'overdue':b.due<=shiftBillDay(today,7)?'soon':'pending';
-}
 function renderBillAccounts(selected=el('bill-account').value) {
   const indices=activeIndices();
   const prior=state.bills?.find(bill=>bill.id===billEditing)?.account;
@@ -2150,34 +2262,110 @@ function renderBillAccounts(selected=el('bill-account').value) {
   account.innerHTML='<option value="">Sin cuenta asignada</option>'+options(indices);
   account.value=indices.includes(Number(selected))?selected:'';
 }
-function renderBills(posted){
-  const list=el('bill-list');
-  renderBillAccounts();
+const billStatusLabels={paid:'Pagado',overdue:'Vencido',soon:'Por vencer',later:'Pendiente'};
+const billDateMarkup=day=>'<time datetime="'+safe(day)+'">'+safe(day)+'</time>';
+function renderBillRows() {
+  if (!ready) return;
+  const bills=state.bills??[],today=localDay();
+  const filters={
+    query:el('bill-search').value,status:el('bill-filter').value,
+    category:el('bill-category-filter').value,account:el('bill-account-filter').value
+  };
+  const rows=billRows(bills,today,filters,billSort);
+  for (const button of el('bill-list').querySelectorAll('[data-bill-sort]')) {
+    const header=button.closest('th');
+    if (button.dataset.billSort===billSort.field) header.setAttribute('aria-sort',billSort.direction==='asc'?'ascending':'descending');
+    else header.removeAttribute('aria-sort');
+  }
+  const empty=bills.length?'Ninguna responsabilidad coincide con los filtros.':'Todavía no tienes pagos programados.';
+  el('bill-rows').innerHTML=rows.length?rows.map(bill=>{
+    const id=safe(bill.id),name=safe(bill.name),status=billStatus(bill,today);
+    return `<tr>
+      <td class="bill-check-cell"><input type="checkbox" aria-label="${bill.due?'Marcar como pagada: ':'Pagada: '}${name}" data-bill-pay="${id}" data-bill-due="${bill.due??''}"${bill.due?'':' checked disabled'}></td>
+      <th scope="row" class="bill-name-cell"><span class="bill-name-text">${name}</span></th>
+      <td>${safe(bill.category||'Sin categoría')}</td>
+      <td>${safe(billAccountName(bill.account))}</td>
+      <td>${billLabels[bill.frequency]}</td>
+      <td>${bill.due?billDateMarkup(bill.due):'—'}</td>
+      <td class="bill-amount">${money(bill.amount)}</td>
+      <td><span class="bill-status-chip bill-status-${status==='later'?'pending':status}">${billStatusLabels[status]}</span>${bill.lastPaid?`<small class="bill-last-paid">Último pago ${billDateMarkup(bill.lastPaid.day)}</small>`:''}</td>
+      <td><div class="bill-actions">
+        <button type="button" class="secondary" data-bill-edit="${id}" aria-label="Editar ${name}">Editar</button>
+        <button type="button" class="secondary" data-bill-remove="${id}" aria-label="Eliminar ${name}">Eliminar</button>
+      </div></td>
+    </tr>`;
+  }).join(''):'<tr><td colspan="9" class="bill-empty">'+empty+'</td></tr>';
+}
+function renderBillHistory() {
+  if (!ready) return;
+  const payments=billHistoryRows(state.billHistory??[],el('bill-history-month').value,el('bill-history-year').value);
+  el('bill-history-total').textContent='Total pagado: '+money(sum(payments.map(payment=>payment.amount)));
+  el('bill-history-rows').innerHTML=payments.length?payments.map(payment=>`<tr>
+    <th scope="row">${safe(payment.name)}</th>
+    <td>${safe(payment.category||'Sin categoría')}</td>
+    <td>${safe(billAccountName(payment.account))}</td>
+    <td>${billDateMarkup(payment.due)}</td>
+    <td>${billDateMarkup(payment.day)}</td>
+    <td class="bill-amount">${money(payment.amount)}</td>
+  </tr>`).join(''):'<tr><td colspan="6" class="bill-empty">No hay pagos registrados para este período.</td></tr>';
+}
+function updateBillOptions(id,choices) {
+  const select=el(id);
+  const selected=select.value;
+  select.replaceChildren(select.options[0],...choices);
+  select.value=choices.some(option=>option.value===selected)?selected:'';
+}
+function renderBills(posted) {
   el('bill-save').disabled=!ready;
   el('bill-editor').hidden=!ready;
-  if(!ready){list.replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';return;}
+  if (!ready) return;
   const bills=state.bills??[],history=state.billHistory??[];
-  const categories=[...new Set([...bills,...history].map(b=>b.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
-  el('bill-category-options').replaceChildren(...categories.map(c=>new Option(c,c)));
-  const today=localDay(),forecast=billForecast(bills,posted??balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted,state.removedAccounts??[],today,Number(el('bill-horizon').value)||30);
-  el('bill-summary').textContent='Pendiente hasta '+forecast.until+': '+money(forecast.total)+' · Falta reservar: '+money(forecast.shortfall)+' · Promedio mensual recurrente: '+money(forecast.monthly);
-  el('bill-funding').innerHTML=forecast.accounts.length?table(['Bucket','Pagos pendientes','Saldo disponible registrado','Falta reservar'],forecast.accounts.map(g=>row([safe(billAccountName(g.account))+(g.inactive?' · Asigna una cuenta activa':''),money(g.required),money(g.balance),'<strong>'+money(g.shortfall)+'</strong>']))):'<p class="muted">No hay vencimientos en este período.</p>';
-  const mode=el('bill-filter').value;
-  const sorted=[...forecast.rows].filter(({bill:b})=>mode==='all'||(mode==='pending'?!!b.due:billStatus(b,today)===mode)).sort((a,b)=>(a.bill.due||'9999').localeCompare(b.bill.due||'9999')||a.bill.name.localeCompare(b.bill.name));
-  const empty=bills.length?'Ninguna responsabilidad coincide con este filtro.':'Todavía no tienes pagos programados.';
-  list.innerHTML=sorted.length?table(['Pago','Próximo vencimiento','Cuenta e importe','Estado','Acciones'],sorted.map(({bill:b,count,overdue})=>row([
-    '<strong>'+safe(b.name)+'</strong><br><small>'+safe(b.category||'Sin categoría')+' · '+billLabels[b.frequency]+'</small>',
-    b.due?safe(b.due):'Completado',
-    safe(billAccountName(b.account))+'<br>'+money(b.amount),
-    (overdue?'<strong class="error">Vencido / no pagado ('+overdue+')</strong>':b.due?(billStatus(b,today)==='soon'?'Por vencer':count?'Pendiente en el período ('+count+')':'Pendiente'):'Pagado')+(b.lastPaid?'<br><small>Último pago: '+safe(b.lastPaid.day)+'</small>':''),
-    '<div class="actions">'+(b.due?'<button type="button" data-bill-pay="'+safe(b.id)+'">Marcar pagado</button>':'')+'<button type="button" class="secondary" data-bill-edit="'+safe(b.id)+'">Editar</button><button type="button" class="secondary" data-bill-remove="'+safe(b.id)+'">Eliminar</button></div>'
-  ]))):'<p class="muted">'+empty+'</p>';
-  const month=el('bill-history-month').value;
-  const payments=history.filter(p=>!month||p.day.slice(0,7)===month).sort((a,b)=>b.day.localeCompare(a.day)||b.due.localeCompare(a.due));
-  el('bill-history').innerHTML=payments.length?'<p><strong>Total pagado: '+money(sum(payments.map(p=>p.amount)))+'</strong></p>'+table(['Responsabilidad','Vencimiento','Fecha de pago','Cuenta e importe'],payments.map(p=>row([safe(p.name)+'<br><small>'+safe(p.category||'Sin categoría')+'</small>',safe(p.due),safe(p.day),safe(billAccountName(p.account))+'<br>'+money(p.amount)]))):'<p class="muted">'+(month?'No hay pagos registrados en este mes.':'No hay pagos registrados.')+'</p>';
-  if(billEditing&&!bills.some(b=>b.id===billEditing))clearBillEditor();
+  if (billEditing && !bills.some(bill=>bill.id===billEditing)) clearBillEditor();
+  renderBillAccounts();
+  const categories=[...new Set(bills.map(bill=>bill.category).filter(Boolean))].sort(billTextOrder.compare);
+  const knownCategories=[...new Set([...categories,...history.map(payment=>payment.category).filter(Boolean)])].sort(billTextOrder.compare);
+  el('bill-category-options').replaceChildren(...knownCategories.map(category=>new Option(category,category)));
+  updateBillOptions('bill-category-filter',[
+    new Option('Sin categoría','none'),...categories.map(category=>new Option(category,'category:'+category))
+  ]);
+  const accounts=[...new Set([...activeIndices(),...bills.map(bill=>bill.account).filter(Number.isInteger)])];
+  updateBillOptions('bill-account-filter',[
+    new Option('Sin cuenta asignada','none'),...accounts.map(account=>new Option(billAccountName(account),String(account)))
+  ]);
+  const years=[...new Set(history.map(payment=>payment.day.slice(0,4)))].sort().reverse();
+  updateBillOptions('bill-history-year',years.map(year=>new Option(year,year)));
+
+  const today=localDay();
+  const balances=posted??balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted;
+  const removed=state.removedAccounts??[];
+  const summary=billSummary(bills,history,balances,removed,today);
+  for (const [key,amount] of Object.entries(summary)) el('bill-metric-'+key).textContent=money(amount);
+  const coverage=billForecast(bills,balances,removed,today,Number(el('bill-horizon').value)||30);
+  el('bill-summary').textContent='Pendiente hasta '+coverage.until+': '+money(coverage.total)+' · Falta reservar: '+money(coverage.shortfall)+' · Promedio mensual recurrente: '+money(coverage.monthly);
+  el('bill-funding').innerHTML=coverage.accounts.length?`<div class="bill-scroll" tabindex="0" role="region" aria-label="Cobertura por cuenta">
+    <table class="bill-table bill-funding-table" aria-label="Cobertura por cuenta">
+      <thead><tr><th scope="col">Cuenta bancaria</th><th scope="col" class="bill-amount">Pendiente</th><th scope="col" class="bill-amount">Saldo registrado</th><th scope="col" class="bill-amount">Falta reservar</th></tr></thead>
+      <tbody>${coverage.accounts.map(account=>`<tr>
+        <th scope="row">${safe(billAccountName(account.account))}${account.inactive?' <small>Sin saldo asignado</small>':''}</th>
+        <td class="bill-amount">${money(account.required)}</td><td class="bill-amount">${money(account.balance)}</td>
+        <td class="bill-amount">${money(account.shortfall)}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+  </div>`:'<p class="muted">No hay vencimientos en este período.</p>';
+  renderBillRows();
+  renderBillHistory();
 }
-for(const id of ['bill-horizon','bill-filter','bill-history-month'])el(id).addEventListener('change',()=>renderBills());
+el('bill-search').addEventListener('input',renderBillRows);
+for(const id of ['bill-filter','bill-category-filter','bill-account-filter']) el(id).addEventListener('change',renderBillRows);
+for(const id of ['bill-history-month','bill-history-year']) el(id).addEventListener('change',renderBillHistory);
+el('bill-horizon').addEventListener('change',()=>renderBills());
+el('bill-list').querySelector('thead').addEventListener('click',event=>{
+  const button=event.target.closest('[data-bill-sort]');
+  if (!button || !ready) return;
+  const field=button.dataset.billSort;
+  billSort={field,direction:field===billSort.field&&billSort.direction==='asc'?'desc':'asc'};
+  renderBillRows();
+});
 el('bill-cancel').addEventListener('click',closeBillEditor);
 el('bill-editor').addEventListener('toggle',()=>{if(el('bill-editor').open&&!el('bill-due').value&&!billEditing)el('bill-due').value=localDay();});
 el('bill-form').addEventListener('submit',event=>{
@@ -2200,10 +2388,16 @@ el('bill-form').addEventListener('submit',event=>{
     else el('bill-status').textContent=el('status').textContent;
   }catch(error){el('bill-status').textContent=error.message;}
 });
-el('bill-list').addEventListener('click',event=>{
-  const button=event.target.closest('button');if(!button||!ready)return;
-  const bills=state.bills??[],id=button.dataset.billPay??button.dataset.billEdit??button.dataset.billRemove,bill=bills.find(b=>b.id===id);if(!bill)return;
-  if(button.dataset.billEdit){
+el('bill-rows').addEventListener('click',event=>{
+  const control=event.target.closest('[data-bill-pay], [data-bill-edit], [data-bill-remove]');
+  if (!control || !ready) return;
+  const payment=control.hasAttribute('data-bill-pay');
+  if (payment) event.preventDefault();
+  const bills=state.bills??[];
+  const id=control.dataset.billPay??control.dataset.billEdit??control.dataset.billRemove;
+  const bill=bills.find(item=>item.id===id);
+  if (!bill) return;
+  if (control.dataset.billEdit) {
     billEditing=id;
     el('bill-status').textContent='';
     el('bill-editor').open=true;
@@ -2217,21 +2411,37 @@ el('bill-list').addEventListener('click',event=>{
     setCompletedBillFields(bill.due===null);
     el('bill-save').textContent='Guardar cambios';el('bill-name').focus();return;
   }
-  try{
+  try {
     let next,history=state.billHistory??[];
-    if(button.dataset.billPay){
+    if (payment) {
+      // A recurring payment redraws the row with its next date. Ignore extra clicks in the same gesture.
+      if (event.detail>1 || !bill.due || bill.due!==control.dataset.billDue) return;
       checkBillSchedule(bill,history);
-      if(!confirm('¿Marcar '+bill.name+' ('+money(bill.amount)+', vencimiento '+bill.due+') como pagado? Esto no registra ni descuenta un gasto.'))return;
+      if (!confirm('¿Registrar el pago de '+bill.name+' por '+money(bill.amount)+' con vencimiento el '+bill.due+'?')) return;
       const day=localDay();
-      next=bills.map(b=>b.id===id?payBill(b,day):b);
+      const paid=payBill(bill,day);
+      next=bills.map(item=>item.id===id?paid:item);
       history=[...history,billPaymentRecord(bill,day)];
-    }else if(button.dataset.billRemove){
-      if(!confirm('¿Eliminar '+bill.name+' del calendario? Sus pagos registrados y tus movimientos bancarios se conservarán.'))return;
-      next=bills.filter(b=>b.id!==id);
-    }else return;
-    if(save({...state,bills:next,billHistory:history})){if(billEditing===id)closeBillEditor();renderBills();el('bill-status').textContent='Calendario actualizado. Consulta el estado de sincronización.';}
-    else el('bill-status').textContent=el('status').textContent;
-  }catch(error){el('bill-status').textContent=error.message;}
+    } else {
+      if (!confirm('¿Eliminar '+bill.name+' del calendario? Se conservará su historial de pagos.')) return;
+      next=bills.filter(item=>item.id!==id);
+    }
+    if (!save({...state,bills:next,billHistory:history})) {
+      el('bill-status').textContent=el('status').textContent;
+      return;
+    }
+    const editing=billEditing===id;
+    if (editing) closeBillEditor();
+    renderBills();
+    if (!editing) {
+      const cell=el('bill-rows').querySelector('[data-bill-pay="'+CSS.escape(id)+'"]:enabled')
+        ?? el('bill-rows').querySelector('[data-bill-edit="'+CSS.escape(id)+'"]');
+      (cell??el('bill-filter')).focus({preventScroll:true});
+    }
+    el('bill-status').textContent=payment?'Pago registrado en el calendario.':'Responsabilidad eliminada del calendario.';
+  } catch(error) {
+    el('bill-status').textContent=error.message;
+  }
 });
 const fields = selector => Array.from(el('configuration').querySelectorAll(selector));
 function accountValues(selector,read,inactive) {
