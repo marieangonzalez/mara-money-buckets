@@ -53,6 +53,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
     await page.waitForTimeout(80);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow '+width+' '+view);checks++;
     assert.equal(await page.locator('.primary-nav a[aria-current="page"]').count(),1);checks++;
+    assert.equal(await page.locator('.nav-bar nav').count(),1,'single navigation '+width+' '+view);checks++;
+    assert.equal(await page.locator('#quick-menu').count(),0);checks++;
+    assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);checks++;
     assert.equal(await page.locator('#'+hash).evaluate(e=>document.activeElement===e),true,'keyboard focus '+view);
     checks++;
     await page.screenshot({path:path.join(out,width+'-'+view+'.png'),fullPage:width===1440});
