@@ -91,7 +91,12 @@ const financialData=({syncWriteId,...data})=>data;
      catch(error){throw Error('El inicio de sesión local no completó: '+await device.locator('#cloud-state').innerText(),{cause:error});}
    };
    const synced=(device=page)=>device.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight && !cloudFailed);
-   const navigate=(hash,device=page)=>device.locator('.primary-nav a[href="#'+hash+'"]').click();
+   const navigate=async(hash,device=page)=>{
+     const selector='.primary-nav a[href="#'+hash+'"]';
+     await device.locator(selector).click();
+     await device.waitForURL(url=>url.hash==='#'+hash);
+     await device.locator(selector+'[aria-current="page"]').waitFor();
+   };
    const downloadText=async(button,device=page)=>{
      const pending=device.waitForEvent('download');
      await device.locator(button).click();
@@ -236,6 +241,10 @@ const financialData=({syncWriteId,...data})=>data;
    const csv=await downloadText('#download-report');
    assert.match(csv,/Ahorros de prueba \(eliminada\)/);assert.match(csv,/ID cuenta origen/);checks++;
    await navigate('operations-title');
+   assert.equal(await page.locator('#bill-calendar').isVisible(),false);
+   await navigate('calendar-title');
+   assert.equal(await page.locator('#bill-calendar').isVisible(),true);
+   assert.equal(await page.locator('#account-balances').isVisible(),false);
    assert.equal(await page.locator('#bill-form').isVisible(),false);
    await page.locator('#bill-editor > summary').click();
    const due=await page.evaluate(()=>localDay());
@@ -255,7 +264,7 @@ const financialData=({syncWriteId,...data})=>data;
    assert.match(await page.locator('#bill-funding').innerText(),/Bucket ficticio/);
    assert.deepEqual((await read(b)).data.bills,[]);checks++;
    await page.reload();await page.waitForFunction(()=>ready);
-   await navigate('operations-title');
+   await navigate('calendar-title');
    assert.match(await page.locator('#bill-list').innerText(),/Factura ficticia/);checks++;
    page.once('dialog',dialog=>dialog.accept());
    await page.locator('[data-bill-pay]').click();await synced();
@@ -271,7 +280,7 @@ const financialData=({syncWriteId,...data})=>data;
    assert.deepEqual(billAfter.manualTransfers,billBefore.manualTransfers);
    assert.deepEqual((await read(b)).data.bills,[]);checks++;
    await page.reload();await page.waitForFunction(()=>ready);
-   await navigate('operations-title');
+   await navigate('calendar-title');
    await page.locator('#bill-history-details > summary').click();
    await page.locator('#bill-history-month').fill(due.slice(0,7));
    const history=await page.locator('#bill-history').innerText();
@@ -328,8 +337,38 @@ const financialData=({syncWriteId,...data})=>data;
    assert.equal(malformed.data.code,'23514');
    assert.deepEqual(await read(a),protectedRow);checks++;
 
+   const otherBeforeNavigation=await read(b);
+   const navigationWrites=[];
+   const observeNavigation=request=>{
+     const url=new URL(request.url());
+     const method=request.method();
+     if(url.origin===api && url.pathname===rows && !['GET','HEAD','OPTIONS'].includes(method)){
+       navigationWrites.push(method);
+     }
+   };
+   page.on('request',observeNavigation);
+   for(const hash of ['operations-title','tracking-title','preferences-title','inicio','calendar-title']){
+     await navigate(hash);
+     assert.equal(await page.locator('#bill-calendar').isVisible(),hash==='calendar-title');
+   }
+   await page.evaluate(()=>{location.hash='bill-calendar';});
+   await page.waitForURL(url=>url.hash==='#bill-calendar');
+   await page.reload();
+   await page.waitForFunction(()=>ready);
+   assert.equal(await page.locator('#bill-calendar').isVisible(),true);
+   assert.equal(await page.locator('#account-balances').isVisible(),false);
+   assert.match(await page.locator('#bill-list').innerText(),/Factura ficticia/);
+   await page.locator('#bill-history-details > summary').click();
+   assert.match(await page.locator('#bill-history').innerText(),/Pago único ficticio/);
+   await synced();
+   page.off('request',observeNavigation);
+   assert.deepEqual(navigationWrites,[]);
+   assert.deepEqual(await read(a),protectedRow);
+   assert.deepEqual(await read(b),otherBeforeNavigation);checks++;
+
    assert.equal(await page.locator('#feedback-form').count(),0);checks++;
    const beforeCancel=await read(a);
+   await navigate('operations-title');
    await page.locator('#reset-balances').click();
    assert.equal(await page.locator('#reset-modal').isVisible(),true);
    await page.locator('#cancel-reset').click();
@@ -454,8 +493,9 @@ const financialData=({syncWriteId,...data})=>data;
    assert.deepEqual(await read(previewUser),previewRow);checks++;
    const previewPage=await browser.newPage();
    await signIn(previewPage,previewUser);
-   await navigate('operations-title',previewPage);
+   await navigate('calendar-title',previewPage);
    assert.match(await previewPage.locator('#bill-list').innerText(),/Responsabilidad de la versión de prueba/);
+   await navigate('operations-title',previewPage);
    await addAccount(previewPage,'Bucket de la versión de prueba');
    await savedStatus(previewPage);
    const upgradedPreview=(await read(previewUser)).data;

@@ -5,7 +5,7 @@ Aplicación para gestionar cuentas, movimientos y metas financieras con autentic
 ## Diseño y funciones
 
 - Inicio con accesos directos a buckets, ingresos, gastos y metas. Conserva la paleta, los fondos, las cuatro ilustraciones originales y las tipografías Quicksand y DynaPuff. Las fuentes y sus licencias se incluyen en `fonts/`.
-- Cuatro vistas: Inicio, Cuentas y movimientos, Reportes y Configuración. Se conserva el mismo origen y enlace de la aplicación; la navegación funciona dentro del mismo documento.
+- El menú principal ofrece Inicio, Cuentas y movimientos, Calendario de pagos, Reportes y Configuración. La navegación funciona dentro del mismo documento.
 - Tarjetas de buckets con colores, saldo registrado, saldo previsto, porcentaje, barra de reparto y botón Gestionar. El formulario de creación queda sobre las tarjetas.
 - El modal de gestión permite editar el nombre, el porcentaje y la cuenta que recibe o cede la diferencia. El total se mantiene en 100 %. Las entradas históricas conservan sus repartos originales.
 - Confirmación de eliminación dentro del modal: redistribución de porcentaje y elección independiente del destino del saldo. Puede trasladarse a otro bucket o conservarse en el histórico. El último bucket puede eliminarse conservando su identidad y saldo históricos; el siguiente bucket nuevo recibe el 100 % del reparto.

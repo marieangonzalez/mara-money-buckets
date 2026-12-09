@@ -62,7 +62,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    assert.equal(await page.locator('.hero-image').isVisible(),true,'reference wallet illustration '+width);checks++;
    assert.equal(await page.locator('.hero-image').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth;}),true,'wallet illustration bounds '+width);checks++;
    await page.locator('header').screenshot({path:path.join(out,width+'-header.png')});
-   for(const [view,hash] of [['inicio','inicio'],['cuentas','operations-title'],['reportes','tracking-title'],['configuracion','preferences-title']]){
+   for(const [view,hash] of [['inicio','inicio'],['cuentas','operations-title'],['calendario','calendar-title'],['reportes','tracking-title'],['configuracion','preferences-title']]){
     await page.locator('.primary-nav a[href="#'+hash+'"]').click();
     await page.waitForTimeout(80);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow '+width+' '+view);checks++;
@@ -82,6 +82,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.waitForFunction(()=>document.activeElement?.id==='credit-cards');
    assert.equal(await page.locator('.primary-nav a[aria-current="page"]').getAttribute('href'),'#tracking-title');checks++;
    await page.locator('.primary-nav a[href="#operations-title"]').click();
+   assert.equal(await page.locator('#bill-calendar').isVisible(),false,'calendar hidden from accounts '+width);checks++;
+   await page.locator('.primary-nav a[href="#calendar-title"]').click();
+   assert.equal(await page.locator('#bill-calendar').isVisible(),true);checks++;
+   assert.equal(await page.locator('#account-balances').isVisible(),false,'accounts hidden from calendar '+width);checks++;
    const billEditor=page.locator('#bill-editor');
    assert.equal(await billEditor.evaluate(e=>e.open),false,'calendar form starts collapsed '+width);checks++;
    const editorSummary=page.locator('#bill-editor-title');
@@ -128,6 +132,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'calendar history bounds '+width);checks++;
    await page.locator('#bill-history-month').fill('');
    await billHistory.locator('summary').click();
+   await page.locator('.primary-nav a[href="#operations-title"]').click();
    await page.locator('[data-manage-bucket]').first().click();
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);checks++;
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
