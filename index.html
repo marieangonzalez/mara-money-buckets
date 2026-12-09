@@ -1299,8 +1299,8 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
-  goalProposalTicket=null;billEditing=null;
-  el('bill-form').reset();el('bill-horizon').value='30';el('bill-status').textContent='';el('bill-list').replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';el('bill-account').replaceChildren();
+  goalProposalTicket=null;clearBillEditor();el('bill-editor').open=false;
+  el('bill-horizon').value='30';el('bill-status').textContent='';el('bill-list').replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';el('bill-account').replaceChildren();
   for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
   const today = localDay();
   for (const id of ['day','expense-day','manual-day','report-end']) el(id).value = today;
@@ -2074,6 +2074,7 @@ function renderBills(posted){
   account.innerHTML='<option value="">Selecciona una cuenta</option>'+options();
   if(activeIndices().includes(Number(selected))&&selected!=='')account.value=selected;
   el('bill-save').disabled=!ready||!activeIndices().length;
+  el('bill-editor').hidden=!activeIndices().length;
   if(!ready){list.replaceChildren();el('bill-funding').replaceChildren();el('bill-summary').textContent='';return;}
   const bills=state.bills??[];
   const today=localDay(),forecast=billForecast(bills,posted??balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted,state.removedAccounts??[],today,Number(el('bill-horizon').value)||30);
