@@ -703,13 +703,25 @@ body.cloud-locked #home-overview { display:none; }
       <table class="bill-table bill-history-table" aria-labelledby="bill-history-title">
         <thead><tr>
           <th scope="col">Responsabilidad</th><th scope="col">Categoría</th><th scope="col">Cuenta bancaria</th>
-          <th scope="col">Vencimiento</th><th scope="col">Fecha de pago</th><th scope="col" class="bill-amount">Cantidad</th>
+          <th scope="col">Vencimiento</th><th scope="col">Fecha de pago</th><th scope="col" class="bill-amount">Cantidad</th><th scope="col">Acciones</th>
         </tr></thead>
         <tbody id="bill-history-rows"></tbody>
       </table>
     </div>
   </div>
+  <p id="bill-history-status" role="status" aria-live="polite"></p>
 </details>
+<dialog id="bill-history-modal" aria-labelledby="bill-history-modal-title">
+  <div class="bucket-modal-header"><h3 id="bill-history-modal-title">Editar pago realizado</h3><button type="button" id="bill-history-close" class="secondary" aria-label="Cerrar edición de pago">×</button></div>
+  <p id="bill-history-edit-context" class="muted"></p>
+  <form id="bill-history-form">
+    <label>Fecha real del pago <input type="date" id="bill-history-edit-day" min="2000-01-01" max="2199-12-31" required></label>
+    <label>Cantidad pagada ($) <input id="bill-history-edit-amount" inputmode="decimal" required></label>
+    <p class="muted">Solo corrige el historial del calendario. No modifica el importe recurrente ni los gastos bancarios.</p>
+    <div class="actions"><button type="submit">Guardar cambios</button><button type="button" class="secondary" id="bill-history-cancel">Cancelar</button></div>
+  </form>
+  <p id="bill-history-edit-error" role="alert"></p>
+</dialog>
 </section>
 </div>
 </section>
@@ -1174,6 +1186,35 @@ function payBill(b,day){
   if(due!==null&&!billDay(due))throw Error('El próximo vencimiento está fuera del calendario permitido.');
   return {...b,due,lastPaid:{due:b.due,day}};
 }
+// A payment is identified by the responsibility and its original due date.
+function correctBillPayment(data,id,due,changes=null) {
+  const history=data.billHistory??[],bills=data.bills??[];
+  const original=history.find(p=>p.id===id&&p.due===due);
+  if(!original)throw Error('Este pago ya no existe. Actualiza el historial.');
+  const bill=bills.find(b=>b.id===id);
+  const remaining=history.filter(p=>!(p.id===id&&p.due===due));
+  const latest=remaining.filter(p=>p.id===id).sort((a,b)=>b.due.localeCompare(a.due))[0];
+  let nextBill=bill,restored=false;
+  if(changes!==null){
+    if(!billDay(changes.day)||!boundedInt(changes.amount,1,maxIncome))throw Error('Verifica la fecha y la cantidad pagada.');
+    const corrected={...original,day:changes.day,amount:changes.amount};
+    if(bill?.lastPaid?.due===due) nextBill={...bill,lastPaid:{due,day:corrected.day}};
+    return {...data,bills:bills.map(b=>b.id===id?nextBill:b),billHistory:history.map(p=>p===original?corrected:p)};
+  }
+  if(bill){
+    const isLast=bill.lastPaid?.due===due&&(!latest||latest.due<due);
+    // Reopen only the latest occurrence when the schedule has not been manually changed.
+    if(isLast&&bill.due===nextBillDue(bill,due)){
+      nextBill={...bill,due,lastPaid:latest?{due:latest.due,day:latest.day}:null};
+      checkBillSchedule(nextBill,remaining);
+      restored=true;
+    }else if(bill.lastPaid?.due===due){
+      nextBill={...bill,lastPaid:latest?{due:latest.due,day:latest.day}:null};
+      checkBillSchedule(nextBill,remaining);
+    }
+  }
+  return {next:{...data,bills:bills.map(b=>b.id===id?nextBill:b),billHistory:remaining},restored};
+}
 function checkBillSchedule(bill,history) {
   if (bill.due===null) return;
   if (!billDay(bill.due)) throw Error('Indica una fecha válida para el próximo vencimiento.');
@@ -1392,6 +1433,7 @@ const say = (message,error=false) => {
 };
 let state = initial();
 let billEditing=null;
+let billHistoryEditing=null;
 let billSort={field:'due',direction:'asc'};
 let ready = false;
 let cloudClient = null;
@@ -1458,6 +1500,7 @@ function cloudMessage(message,error=false,detail='') {
 function cloudLock() {
   goalProposalTicket=null;
   clearBillEditor();
+  clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
   for (const id of ['bill-editor','bill-history-details','bill-funding-details']) el(id).open=false;
   for (const id of ['bill-search','bill-history-month']) el(id).value='';
   for (const id of ['bill-category-filter','bill-account-filter','bill-history-year']) {
@@ -2307,8 +2350,70 @@ function renderBillHistory() {
     <td>${billDateMarkup(payment.due)}</td>
     <td>${billDateMarkup(payment.day)}</td>
     <td class="bill-amount">${money(payment.amount)}</td>
-  </tr>`).join(''):'<tr><td colspan="6" class="bill-empty">No hay pagos registrados para este período.</td></tr>';
+    <td><div class="bill-actions"><button type="button" class="secondary" data-history-edit="${safe(payment.id)}" data-history-due="${safe(payment.due)}" aria-label="Editar pago de ${safe(payment.name)} con vencimiento ${safe(payment.due)}">Editar</button><button type="button" class="secondary" data-history-remove="${safe(payment.id)}" data-history-due="${safe(payment.due)}" aria-label="Eliminar pago de ${safe(payment.name)} con vencimiento ${safe(payment.due)}">Eliminar</button></div></td>
+  </tr>`).join(''):'<tr><td colspan="7" class="bill-empty">No hay pagos registrados para este período.</td></tr>';
 }
+function clearBillHistoryEditor(){
+  billHistoryEditing=null;
+  el('bill-history-form').reset();
+  el('bill-history-edit-context').textContent='';
+  el('bill-history-edit-error').textContent='';
+}
+function closeBillHistoryEditor(){
+  el('bill-history-modal').close();
+  clearBillHistoryEditor();
+}
+function focusBillHistoryAction(id,due){
+  const button=Array.from(el('bill-history-rows').querySelectorAll('[data-history-edit]')).find(b=>b.dataset.historyEdit===id&&b.dataset.historyDue===due);
+  (button??el('bill-history-title')).focus({preventScroll:true});
+}
+for(const id of ['bill-history-cancel','bill-history-close'])el(id).addEventListener('click',closeBillHistoryEditor);
+el('bill-history-modal').addEventListener('close',clearBillHistoryEditor);
+el('bill-history-rows').addEventListener('click',event=>{
+  const button=event.target.closest('[data-history-edit],[data-history-remove]');
+  if(!ready||!button)return;
+  const id=button.dataset.historyEdit??button.dataset.historyRemove,due=button.dataset.historyDue;
+  const payment=(state.billHistory??[]).find(p=>p.id===id&&p.due===due);
+  if(!payment)return;
+  el('bill-history-status').textContent='';
+  if(button.dataset.historyEdit){
+    billHistoryEditing={id,due,original:JSON.stringify(payment)};
+    el('bill-history-edit-context').textContent=payment.name+' · Vencimiento '+due;
+    el('bill-history-edit-day').value=payment.day;
+    el('bill-history-edit-amount').value=(payment.amount/100).toFixed(2);
+    el('bill-history-edit-error').textContent='';
+    el('bill-history-modal').showModal();
+    el('bill-history-edit-day').focus();
+    return;
+  }
+  try{
+    const correction=correctBillPayment(state,id,due);
+    const detail=correction.restored?'El vencimiento '+due+' volverá a quedar pendiente.':'Solo se eliminará el registro del historial; la programación actual no cambiará. Si necesitas recuperar un vencimiento anterior, añade una responsabilidad de una sola vez.';
+    if(!confirm('¿Eliminar el pago de '+payment.name+' por '+money(payment.amount)+' con vencimiento '+due+'? '+detail+' No se modificarán gastos ni balances bancarios.'))return;
+    if(!save(correction.next)){el('bill-history-status').textContent=el('status').textContent;return;}
+    if(billEditing===id)closeBillEditor();
+    renderBills();
+    el('bill-history-status').textContent=correction.restored?'Pago eliminado. El vencimiento '+due+' está pendiente nuevamente.':'Pago eliminado del historial. La programación no cambió.';
+    focusBillHistoryAction(id,due);
+  }catch(error){el('bill-history-status').textContent=error.message;}
+});
+el('bill-history-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!ready||!billHistoryEditing)return;
+  const {id,due,original}=billHistoryEditing;
+  try{
+    const payment=(state.billHistory??[]).find(p=>p.id===id&&p.due===due);
+    if(JSON.stringify(payment)!==original)throw Error('El pago cambió. Cierra la edición y vuelve a abrirlo.');
+    const day=el('bill-history-edit-day').value;
+    if(day>localDay())throw Error('La fecha real del pago no puede estar en el futuro.');
+    const next=correctBillPayment(state,id,due,{day,amount:units(el('bill-history-edit-amount').value)});
+    if(!save(next)){el('bill-history-edit-error').textContent=el('status').textContent;return;}
+    closeBillHistoryEditor();
+    renderBills();
+    el('bill-history-status').textContent='Pago corregido en el historial.';
+    focusBillHistoryAction(id,due);
+  }catch(error){el('bill-history-edit-error').textContent=error.message;}
+});
 function updateBillOptions(id,choices) {
   const select=el(id);
   const selected=select.value;
