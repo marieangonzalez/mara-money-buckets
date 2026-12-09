@@ -80,6 +80,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#reset-balances').click();
    assert.equal(await page.locator('#reset-modal').isVisible(),true,'reset dialog visible from accounts '+width);checks++;
    assert.equal(await page.locator('#reset-mode').inputValue(),'balances');checks++;
+   assert.equal(await page.locator('#reset-confirmation').isVisible(),false);checks++;
+   assert.equal(await page.locator('#confirm-reset').innerText(),'Respaldar y poner balances en $0');checks++;
    await page.locator('#cancel-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeReset,'cancel leaves data unchanged');checks++;
@@ -92,6 +94,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#backup-section').evaluate(e=>{e.open=true;});await page.locator('#open-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open && e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
    await page.locator('#reset-mode').selectOption('all');assert.match(await page.locator('#reset-description').innerText(),/Conserva tu acceso y contraseña/);checks++;
+   assert.equal(await page.locator('#reset-confirmation').isVisible(),true);checks++;
+   assert.equal(await page.locator('#reset-confirmation').getAttribute('placeholder'),'REINICIAR');checks++;
    await page.locator('#reset-mode').selectOption('balances');assert.match(await page.locator('#reset-description').innerText(),/no cambia tarjetas/);checks++;
    await page.screenshot({path:path.join(out,width+'-reinicio.png')});
    await page.keyboard.press('Escape');assert.equal(await page.locator('#open-reset').evaluate(e=>document.activeElement===e),true);checks++;
