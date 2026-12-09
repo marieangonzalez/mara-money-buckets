@@ -102,6 +102,18 @@ const financialData=({syncWriteId,...data})=>data;
      await device.locator(button).click();
      return fs.readFileSync(await (await pending).path(),'utf8');
    };
+   const observeMoneyWrites=()=>{
+     const methods=[];
+     const observe=request=>{
+       const url=new URL(request.url());
+       const method=request.method();
+       if(url.origin===api && url.pathname===rows && !['GET','HEAD','OPTIONS'].includes(method)){
+         methods.push(method);
+       }
+     };
+     page.on('request',observe);
+     return {methods,stop:()=>page.off('request',observe)};
+   };
    await signIn(page,a);
    assert.equal(await page.evaluate(()=>state.accounts.length),0);checks++;
    await page.locator('.primary-nav a[href="#operations-title"]').click();
@@ -246,29 +258,67 @@ const financialData=({syncWriteId,...data})=>data;
    assert.equal(await page.locator('#bill-calendar').isVisible(),true);
    assert.equal(await page.locator('#account-balances').isVisible(),false);
    assert.equal(await page.locator('#bill-form').isVisible(),false);
-   await page.locator('#bill-editor > summary').click();
+   const addBill=async({name,category,amount,account='',frequency,due})=>{
+     await page.locator('#bill-editor > summary').click();
+     await page.locator('#bill-name').fill(name);
+     await page.locator('#bill-category').fill(category);
+     await page.locator('#bill-amount').fill(amount);
+     await page.locator('#bill-account').selectOption(account);
+     await page.locator('#bill-frequency').selectOption(frequency);
+     await page.locator('#bill-due').fill(due);
+     await page.locator('#bill-save').click();
+     await synced();
+   };
    const due=await page.evaluate(()=>localDay());
-   await page.locator('#bill-name').fill('Factura ficticia');
-   await page.locator('#bill-category').fill('Servicios de prueba');
-   await page.locator('#bill-amount').fill('100');
-   await page.locator('#bill-account').selectOption('0');
-   await page.locator('#bill-frequency').selectOption('biweekly');
-   await page.locator('#bill-due').fill(due);
-   await page.locator('#bill-save').click();await synced();
+   await addBill({name:'Factura ficticia',category:'Servicios de prueba',amount:'100',account:'0',frequency:'biweekly',due});
    const billBefore=(await read(a)).data;
    assert.equal(billBefore.version,2,'Saving the first bill upgrades the account format');
    assert.equal(billBefore.bills[0].amount,10000);
    assert.equal(billBefore.bills[0].category,'Servicios de prueba');
    assert.equal(billBefore.bills[0].due,due);
    assert.equal(await page.locator('#bill-form').isVisible(),false);
+   assert.match(await page.locator('#bill-metric-upcoming').innerText(),/\$100\.00/);
+   await page.locator('#bill-funding-details > summary').click();
    assert.match(await page.locator('#bill-funding').innerText(),/Bucket ficticio/);
    assert.deepEqual((await read(b)).data.bills,[]);checks++;
    await page.reload();await page.waitForFunction(()=>ready);
    await navigate('calendar-title');
    assert.match(await page.locator('#bill-list').innerText(),/Factura ficticia/);checks++;
-   page.once('dialog',dialog=>dialog.accept());
-   await page.locator('[data-bill-pay]').click();await synced();
-   const billAfter=(await read(a)).data;
+   const billCheckbox=id=>page.locator('input[type="checkbox"][data-bill-pay="'+id+'"]');
+   const recurring=billBefore.bills[0];
+   const recurringCheckbox=billCheckbox(recurring.id);
+   const beforePaymentCancel=await read(a);
+   const cancelledWrites=observeMoneyWrites();
+   let cancelledConfirmation=false;
+   page.once('dialog',dialog=>{
+     cancelledConfirmation=dialog.type()==='confirm';
+     return dialog.dismiss();
+   });
+   await recurringCheckbox.click();
+   await synced();
+   cancelledWrites.stop();
+   assert.ok(cancelledConfirmation);
+   assert.equal(await recurringCheckbox.isChecked(),false);
+   assert.deepEqual(cancelledWrites.methods,[]);
+   assert.deepEqual(await read(a),beforePaymentCancel);checks++;
+   const paymentConfirmations=[];
+   const acceptPayment=dialog=>{
+     paymentConfirmations.push({type:dialog.type(),message:dialog.message()});
+     return dialog.accept();
+   };
+   page.on('dialog',acceptPayment);
+   try{
+     await recurringCheckbox.dblclick();
+     await synced();
+   }finally{
+     page.off('dialog',acceptPayment);
+   }
+   assert.equal(paymentConfirmations.length,1);
+   assert.equal(paymentConfirmations[0].type,'confirm');
+   assert.match(paymentConfirmations[0].message,/Factura ficticia/);
+   assert.equal(await recurringCheckbox.isChecked(),false);
+   const afterPayment=await read(a);
+   const billAfter=afterPayment.data;
    assert.equal(billAfter.bills[0].lastPaid.due,due);
    assert.equal(billAfter.billHistory.length,1);
    assert.equal(billAfter.billHistory[0].category,'Servicios de prueba');
@@ -278,36 +328,90 @@ const financialData=({syncWriteId,...data})=>data;
    assert.deepEqual(billAfter.expenses,billBefore.expenses);
    assert.deepEqual(billAfter.opening,billBefore.opening);
    assert.deepEqual(billAfter.manualTransfers,billBefore.manualTransfers);
+   assert.deepEqual(billAfter.entries,billBefore.entries);
+   assert.match(await page.locator('#bill-metric-paid').innerText(),/\$100\.00/);
+   assert.match(await page.locator('#bill-metric-upcoming').innerText(),/\$0\.00/);
    assert.deepEqual((await read(b)).data.bills,[]);checks++;
    await page.reload();await page.waitForFunction(()=>ready);
    await navigate('calendar-title');
    await page.locator('#bill-history-details > summary').click();
-   await page.locator('#bill-history-month').fill(due.slice(0,7));
+   const historyWrites=observeMoneyWrites();
+   const paymentMonth=Number(due.slice(5,7));
+   await page.locator('#bill-history-year').selectOption(due.slice(0,4));
+   await page.locator('#bill-history-month').selectOption(String(paymentMonth));
    const history=await page.locator('#bill-history').innerText();
    assert.match(history,/Factura ficticia/);
    assert.match(history,/Servicios de prueba/);
    assert.match(history,/\$100\.00/);
-   await page.locator('#bill-history-month').fill('2000-01');
-   assert.match(await page.locator('#bill-history').innerText(),/No hay pagos registrados/);checks++;
-   await page.locator('#bill-editor > summary').click();
+   await page.locator('#bill-history-month').selectOption(String(paymentMonth%12+1));
+   assert.doesNotMatch(await page.locator('#bill-history').innerText(),/Factura ficticia/);
+   await page.locator('#bill-history-month').selectOption('');
+   await page.locator('#bill-history-year').selectOption('');
+   assert.match(await page.locator('#bill-history').innerText(),/Factura ficticia/);
+   historyWrites.stop();
+   assert.deepEqual(historyWrites.methods,[]);
+   assert.deepEqual(await read(a),afterPayment);checks++;
    assert.equal(await page.locator('#bill-category-options option[value="Servicios de prueba"]').count(),1);
-   await page.locator('#bill-name').fill('Pago único ficticio');
-   await page.locator('#bill-category').fill('servicios de prueba');
-   await page.locator('#bill-amount').fill('25');
-   await page.locator('#bill-frequency').selectOption('once');
-   await page.locator('#bill-due').fill(due);
-   await page.locator('#bill-save').click();await synced();
+   await addBill({name:'Pago único ficticio',category:'servicios de prueba',amount:'25',frequency:'once',due});
    const billWithOneTime=(await read(a)).data;
    const oneTime=billWithOneTime.bills.find(bill=>bill.name==='Pago único ficticio');
    assert.equal(oneTime.category,'Servicios de prueba');
    assert.equal(await page.locator('#bill-category-options option').count(),1);checks++;
+   const pastDue=await page.evaluate(day=>shiftBillDay(day,-2),due);
+   await addBill({name:'Aporte vencido ficticio',category:'Aportes de prueba',amount:'180',account:'2',frequency:'once',due:pastDue});
+   const overdue=(await read(a)).data.bills.find(bill=>bill.name==='Aporte vencido ficticio');
+   assert.ok(overdue);
+   await page.locator('[data-bill-edit="'+overdue.id+'"]').click();
+   assert.equal(await page.locator('#bill-amount').inputValue(),'180.00');
+   await page.locator('#bill-amount').fill('185');
+   await page.locator('#bill-save').click();
+   await synced();
+   const beforeControls=await read(a);
+   assert.equal(beforeControls.data.bills.length,3);
+   assert.equal(beforeControls.data.bills.find(bill=>bill.id===overdue.id).amount,18500);checks++;
+   const tableOrder=()=>page.locator('#bill-list .bill-table tbody [data-bill-edit]').evaluateAll(
+     buttons=>buttons.map(button=>button.dataset.billEdit)
+   );
+   assert.deepEqual(await tableOrder(),[overdue.id,oneTime.id,recurring.id]);
+   const controlWrites=observeMoneyWrites();
+   await page.locator('#bill-search').fill('PAGO ÚNICO');
+   assert.deepEqual(await tableOrder(),[oneTime.id]);
+   await page.locator('#bill-search').fill('');
+   await page.locator('#bill-category-filter').selectOption({label:'Aportes de prueba'});
+   assert.deepEqual(await tableOrder(),[overdue.id]);
+   await page.locator('#bill-account-filter').selectOption('0');
+   assert.deepEqual(await tableOrder(),[]);
+   await page.locator('#bill-category-filter').selectOption('');
+   assert.deepEqual(await tableOrder(),[recurring.id]);
+   await page.locator('#bill-account-filter').selectOption('');
+   await page.locator('#bill-filter').selectOption('overdue');
+   assert.deepEqual(await tableOrder(),[overdue.id]);
+   await page.locator('#bill-filter').selectOption('all');
+   const sort=key=>page.locator('[data-bill-sort="'+key+'"]').click();
+   await sort('due');
+   assert.deepEqual(await tableOrder(),[recurring.id,oneTime.id,overdue.id]);
+   await sort('amount');
+   assert.deepEqual(await tableOrder(),[oneTime.id,recurring.id,overdue.id]);
+   await sort('amount');
+   assert.deepEqual(await tableOrder(),[overdue.id,recurring.id,oneTime.id]);
+   await sort('category');
+   assert.equal((await tableOrder())[0],overdue.id);
+   await sort('category');
+   assert.equal((await tableOrder()).at(-1),overdue.id);
+   await synced();
+   controlWrites.stop();
+   assert.deepEqual(controlWrites.methods,[]);
+   assert.deepEqual(await read(a),beforeControls);checks++;
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('[data-bill-remove="'+overdue.id+'"]').click();await synced();
    const oneTimeRow=page.locator('#bill-list tr').filter({hasText:'Pago único ficticio'});
    page.once('dialog',dialog=>dialog.accept());
-   await oneTimeRow.locator('[data-bill-pay]').click();await synced();
+   await billCheckbox(oneTime.id).click();await synced();
    assert.equal((await read(a)).data.bills.find(bill=>bill.id===oneTime.id).due,null);
    await page.locator('#bill-filter').selectOption('paid');
    assert.equal(await oneTimeRow.count(),1);
-   assert.equal(await oneTimeRow.locator('[data-bill-pay]').count(),0);checks++;
+   assert.equal(await oneTimeRow.locator('input[type="checkbox"]').isChecked(),true);
+   assert.equal(await oneTimeRow.locator('input[type="checkbox"]').isDisabled(),true);checks++;
    page.once('dialog',dialog=>dialog.accept());
    await oneTimeRow.locator('[data-bill-remove]').click();await synced();
    const protectedRow=await read(a);
@@ -338,15 +442,7 @@ const financialData=({syncWriteId,...data})=>data;
    assert.deepEqual(await read(a),protectedRow);checks++;
 
    const otherBeforeNavigation=await read(b);
-   const navigationWrites=[];
-   const observeNavigation=request=>{
-     const url=new URL(request.url());
-     const method=request.method();
-     if(url.origin===api && url.pathname===rows && !['GET','HEAD','OPTIONS'].includes(method)){
-       navigationWrites.push(method);
-     }
-   };
-   page.on('request',observeNavigation);
+   const navigationWrites=observeMoneyWrites();
    for(const hash of ['operations-title','tracking-title','preferences-title','inicio','calendar-title']){
      await navigate(hash);
      assert.equal(await page.locator('#bill-calendar').isVisible(),hash==='calendar-title');
@@ -361,8 +457,8 @@ const financialData=({syncWriteId,...data})=>data;
    await page.locator('#bill-history-details > summary').click();
    assert.match(await page.locator('#bill-history').innerText(),/Pago único ficticio/);
    await synced();
-   page.off('request',observeNavigation);
-   assert.deepEqual(navigationWrites,[]);
+   navigationWrites.stop();
+   assert.deepEqual(navigationWrites.methods,[]);
    assert.deepEqual(await read(a),protectedRow);
    assert.deepEqual(await read(b),otherBeforeNavigation);checks++;
 
@@ -479,7 +575,10 @@ const financialData=({syncWriteId,...data})=>data;
        id:'preview-bill',name:'Responsabilidad de la versión de prueba',amount:1500,
        account:null,frequency:'monthly',due,anchor:Number(due.slice(-2)),lastPaid:null,
        category:'Categoría ficticia'
-     }]
+     }],billHistory:[
+       {id:'preview-old-payment',name:'Pago de enero 2023',category:'Categoría ficticia',account:null,amount:1250,due:'2023-01-15',day:'2023-01-15'},
+       {id:'preview-new-payment',name:'Pago de enero 2024',category:'Categoría ficticia',account:null,amount:1800,due:'2024-01-15',day:'2024-01-15'}
+     ]
    };
    const previewInsert=await request(rows,{token:previewUser.token,method:'POST',body:{user_id:previewUser.id,data:previewPlan}});
    assert.ok(previewInsert.ok);
@@ -495,6 +594,21 @@ const financialData=({syncWriteId,...data})=>data;
    await signIn(previewPage,previewUser);
    await navigate('calendar-title',previewPage);
    assert.match(await previewPage.locator('#bill-list').innerText(),/Responsabilidad de la versión de prueba/);
+   await previewPage.locator('#bill-history-details > summary').click();
+   await previewPage.locator('#bill-history-month').selectOption('1');
+   for(const [year,other,amount] of [['2023','2024','12.50'],['2024','2023','18.00']]){
+     await previewPage.locator('#bill-history-year').selectOption(year);
+     const filtered=await previewPage.locator('#bill-history').innerText();
+     assert.ok(filtered.includes('Pago de enero '+year));
+     assert.ok(!filtered.includes('Pago de enero '+other));
+     assert.ok((await previewPage.locator('#bill-history-total').innerText()).includes('$'+amount));
+   }
+   await previewPage.locator('#bill-history-year').selectOption('');
+   const january=await previewPage.locator('#bill-history').innerText();
+   assert.match(january,/Pago de enero 2023/);
+   assert.match(january,/Pago de enero 2024/);
+   assert.match(await previewPage.locator('#bill-history-total').innerText(),/\$30\.50/);
+   assert.deepEqual(await read(previewUser),previewRow);checks++;
    await navigate('operations-title',previewPage);
    await addAccount(previewPage,'Bucket de la versión de prueba');
    await savedStatus(previewPage);
