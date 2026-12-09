@@ -317,7 +317,13 @@ td button, .money { white-space: nowrap; }
   background: var(--bill-row-bg);
 }
 #bill-list .bill-table { min-width: 69rem; }
-.bill-table.bill-history-table { min-width: 46rem; }
+.bill-table.bill-history-table { min-width: 55rem; }
+#bill-history-modal { width:min(520px,calc(100% - 24px)); }
+#bill-history-form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+#bill-history-form input { width:100%; }
+#bill-history-edit-error:not(:empty) { color:#9b2340; }
+#bill-history-status:not(:empty) { margin-top:10px; }
+.bill-actions button[data-history-remove] { color:#8f2338; background:#fff1f3; border-color:#f1d0d8; }
 .bill-table.bill-funding-table { min-width: 32rem; }
 .bill-table th, .bill-table td {
   padding: 8px 10px;
