@@ -53,10 +53,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
     await page.waitForTimeout(80);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow '+width+' '+view);checks++;
     assert.equal(await page.locator('.primary-nav a[aria-current="page"]').count(),1);checks++;
+    assert.equal(await page.locator('.nav-bar nav').count(),1,'single navigation '+width+' '+view);checks++;
+    assert.equal(await page.locator('#quick-menu').count(),0);checks++;
+    assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);checks++;
     assert.equal(await page.locator('#'+hash).evaluate(e=>document.activeElement===e),true,'keyboard focus '+view);
     checks++;
     await page.screenshot({path:path.join(out,width+'-'+view+'.png'),fullPage:width===1440});
    }
+   await page.locator('.primary-nav a[href="#tracking-title"]').click();
+   await page.waitForFunction(()=>document.activeElement?.id==='tracking-title');
+   await page.keyboard.press('Tab');
+   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('href')),'#credit-cards','credit cards reachable from Reports by keyboard '+width);checks++;
+   await page.keyboard.press('Enter');
+   await page.waitForFunction(()=>document.activeElement?.id==='credit-cards');
+   assert.equal(await page.locator('.primary-nav a[aria-current="page"]').getAttribute('href'),'#tracking-title');checks++;
    await page.locator('.primary-nav a[href="#operations-title"]').click();await page.locator('[data-manage-bucket]').first().click();
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);checks++;
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
@@ -64,7 +74,21 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    for(let i=0;i<20;i++)await page.keyboard.press('Tab');
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.contains(document.activeElement)),true,'modal keyboard containment');checks++;
    await page.keyboard.press('Escape');assert.equal(await page.locator('[data-manage-bucket]').first().evaluate(e=>document.activeElement===e),true);checks++;
+   // Regression: the reset dialog must be usable outside the settings view, even if backup is collapsed.
+   await page.locator('#backup-section').evaluate(e=>{e.open=false;});
+   const beforeReset=await page.evaluate(()=>JSON.stringify(state));
+   await page.locator('#reset-balances').click();
+   assert.equal(await page.locator('#reset-modal').isVisible(),true,'reset dialog visible from accounts '+width);checks++;
+   assert.equal(await page.locator('#reset-mode').inputValue(),'balances');checks++;
+   await page.locator('#cancel-reset').click();
+   assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeReset,'cancel leaves data unchanged');checks++;
+   assert.equal(await page.locator('#reset-balances').evaluate(e=>document.activeElement===e),true);checks++;
+   await page.locator('#reset-balances').click();await page.keyboard.press('Escape');
+   assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
    await page.locator('.primary-nav a[href="#preferences-title"]').click();
+   await page.waitForFunction(()=>document.activeElement?.id==='preferences-title');
+   assert.equal(await page.locator('.primary-nav a[href="#preferences-title"]').getAttribute('aria-current'),'page');checks++;
    await page.locator('#backup-section').evaluate(e=>{e.open=true;});await page.locator('#open-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open && e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
    await page.locator('#reset-mode').selectOption('all');assert.match(await page.locator('#reset-description').innerText(),/Conserva tu acceso y contraseña/);checks++;
