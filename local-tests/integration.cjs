@@ -19,6 +19,12 @@ assert.ok(sdkUrl,'Missing Supabase SDK URL');
 const sdkSource=process.env.TEST_SUPABASE_SDK ? fs.readFileSync(process.env.TEST_SUPABASE_SDK) : null;
 const model={};vm.createContext(model);vm.runInContext(source.split('<script>')[1].split('const el =')[0]+';this.empty=initial();',model);
 const empty=JSON.parse(JSON.stringify(model.empty));
+const legacyData=data=>{
+  const legacy={...data,version:1};
+  delete legacy.bills;
+  delete legacy.billHistory;
+  return legacy;
+};
 let checks=0;
 async function request(route,{token=key,method='GET',body,prefer}={}){
   const url=new URL(route,api);assert.equal(url.origin,api);
@@ -36,16 +42,17 @@ const read=async user=>{const r=await request(rows+'?user_id=eq.'+user.id+'&sele
 const financialData=({syncWriteId,...data})=>data;
 (async()=>{
  const a=await createUser(),b=await createUser();checks++;
- for(const user of [a,b]){
-   const r=await request(rows,{token:user.token,method:'POST',body:{user_id:user.id,data:empty,updated_at:'2026-12-01T00:00:00.000Z'}});assert.ok(r.ok,'own insert');
+ for(const [user,data] of [[a,legacyData(empty)],[b,empty]]){
+   const r=await request(rows,{token:user.token,method:'POST',body:{user_id:user.id,data,updated_at:'2026-12-01T00:00:00.000Z'}});assert.ok(r.ok,'own insert');
  }checks++;
  const foreign=await request(rows+'?user_id=eq.'+a.id+'&select=*',{token:b.token});assert.deepEqual(foreign.data,[]);checks++;
- const changeOther=await request(rows+'?user_id=eq.'+a.id,{token:b.token,method:'PATCH',body:{data:{foreign:true}},prefer:'return=representation'});assert.ok(changeOther.ok);assert.deepEqual(changeOther.data,[]);assert.deepEqual((await read(a)).data,empty);checks++;
+ const changeOther=await request(rows+'?user_id=eq.'+a.id,{token:b.token,method:'PATCH',body:{data:{foreign:true}},prefer:'return=representation'});assert.ok(changeOther.ok);assert.deepEqual(changeOther.data,[]);assert.deepEqual((await read(a)).data,legacyData(empty));checks++;
  const hijack=await request(rows+'?user_id=eq.'+a.id,{token:a.token,method:'PATCH',body:{user_id:b.id}});assert.equal(hijack.ok,false);assert.equal(hijack.data.code,'42501');checks++;
  const anon=await request(rows+'?select=*');assert.ok(!anon.ok || anon.data.length===0);checks++;
  const saved=await read(a);
- const one=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(saved.updated_at),{token:a.token,method:'PATCH',body:{data:empty,updated_at:'2026-12-02T00:00:00.000Z'},prefer:'return=representation'});assert.equal(one.data.length,1);
- const stale=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(saved.updated_at),{token:a.token,method:'PATCH',body:{data:{stale:true},updated_at:'2026-12-03T00:00:00.000Z'},prefer:'return=representation'});assert.deepEqual(stale.data,[]);assert.deepEqual((await read(a)).data,empty);checks++;
+ const one=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(saved.updated_at),{token:a.token,method:'PATCH',body:{data:legacyData(empty),updated_at:'2026-12-02T00:00:00.000Z'},prefer:'return=representation'});assert.equal(one.data.length,1);
+ assert.equal(one.data[0].data.version,1,'Legacy rows remain writable by old clients before upgrade');
+ const stale=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(saved.updated_at),{token:a.token,method:'PATCH',body:{data:{stale:true},updated_at:'2026-12-03T00:00:00.000Z'},prefer:'return=representation'});assert.deepEqual(stale.data,[]);assert.deepEqual((await read(a)).data,legacyData(empty));checks++;
  // Serve a memory-only copy, replacing exactly the cloud endpoint and public key.
  const html=source.replace(/const cloudUrl = '[^']+';/,"const cloudUrl = '"+api+"';").replace(/const cloudPublicKey = '[^']+';/,"const cloudPublicKey = '"+key+"';");
  assert.ok(!html.includes('qkasvabnygwlfqagafqd.supabase.co'));
@@ -94,7 +101,10 @@ const financialData=({syncWriteId,...data})=>data;
    assert.equal(await page.evaluate(()=>state.accounts.length),0);checks++;
    await page.locator('.primary-nav a[href="#operations-title"]').click();
    await page.locator('#bank-account-name').fill('Bucket ficticio');await page.locator('#bank-account-add').click();
-   await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);assert.equal((await read(a)).data.accounts[0],'Bucket ficticio');checks++;
+   await synced();
+   const accountOnly=(await read(a)).data;
+   assert.equal(accountOnly.accounts[0],'Bucket ficticio');
+   assert.equal(accountOnly.version,1,'A legacy account without a calendar remains writable by old clients');checks++;
    await page.locator('#bank-account-name').fill('Ahorros');await page.locator('#bank-account-add').click();
    await page.waitForFunction(()=>!cloudWriting && !cloudPending && !cloudInFlight);
    await page.locator('[data-manage-bucket="1"]').click();
@@ -226,7 +236,8 @@ const financialData=({syncWriteId,...data})=>data;
    const csv=await downloadText('#download-report');
    assert.match(csv,/Ahorros de prueba \(eliminada\)/);assert.match(csv,/ID cuenta origen/);checks++;
    await navigate('operations-title');
-   await page.locator('#bill-editor').evaluate(e=>{e.open=true;});
+   assert.equal(await page.locator('#bill-form').isVisible(),false);
+   await page.locator('#bill-editor > summary').click();
    const due=await page.evaluate(()=>localDay());
    await page.locator('#bill-name').fill('Factura ficticia');
    await page.locator('#bill-category').fill('Servicios de prueba');
@@ -236,8 +247,12 @@ const financialData=({syncWriteId,...data})=>data;
    await page.locator('#bill-due').fill(due);
    await page.locator('#bill-save').click();await synced();
    const billBefore=(await read(a)).data;
+   assert.equal(billBefore.version,2,'Saving the first bill upgrades the account format');
    assert.equal(billBefore.bills[0].amount,10000);
+   assert.equal(billBefore.bills[0].category,'Servicios de prueba');
    assert.equal(billBefore.bills[0].due,due);
+   assert.equal(await page.locator('#bill-form').isVisible(),false);
+   assert.match(await page.locator('#bill-funding').innerText(),/Bucket ficticio/);
    assert.deepEqual((await read(b)).data.bills,[]);checks++;
    await page.reload();await page.waitForFunction(()=>ready);
    await navigate('operations-title');
@@ -253,31 +268,111 @@ const financialData=({syncWriteId,...data})=>data;
    assert.equal(billAfter.bills[0].due,await page.evaluate(day=>shiftBillDay(day,14),due));
    assert.deepEqual(billAfter.expenses,billBefore.expenses);
    assert.deepEqual(billAfter.opening,billBefore.opening);
+   assert.deepEqual(billAfter.manualTransfers,billBefore.manualTransfers);
    assert.deepEqual((await read(b)).data.bills,[]);checks++;
-   await page.locator('.primary-nav a[href="#preferences-title"]').click();
+   await page.reload();await page.waitForFunction(()=>ready);
+   await navigate('operations-title');
+   await page.locator('#bill-history-details > summary').click();
+   await page.locator('#bill-history-month').fill(due.slice(0,7));
+   const history=await page.locator('#bill-history').innerText();
+   assert.match(history,/Factura ficticia/);
+   assert.match(history,/Servicios de prueba/);
+   assert.match(history,/\$100\.00/);
+   await page.locator('#bill-history-month').fill('2000-01');
+   assert.match(await page.locator('#bill-history').innerText(),/No hay pagos registrados/);checks++;
+   await page.locator('#bill-editor > summary').click();
+   assert.equal(await page.locator('#bill-category-options option[value="Servicios de prueba"]').count(),1);
+   await page.locator('#bill-name').fill('Pago único ficticio');
+   await page.locator('#bill-category').fill('servicios de prueba');
+   await page.locator('#bill-amount').fill('25');
+   await page.locator('#bill-frequency').selectOption('once');
+   await page.locator('#bill-due').fill(due);
+   await page.locator('#bill-save').click();await synced();
+   const billWithOneTime=(await read(a)).data;
+   const oneTime=billWithOneTime.bills.find(bill=>bill.name==='Pago único ficticio');
+   assert.equal(oneTime.category,'Servicios de prueba');
+   assert.equal(await page.locator('#bill-category-options option').count(),1);checks++;
+   const oneTimeRow=page.locator('#bill-list tr').filter({hasText:'Pago único ficticio'});
+   page.once('dialog',dialog=>dialog.accept());
+   await oneTimeRow.locator('[data-bill-pay]').click();await synced();
+   assert.equal((await read(a)).data.bills.find(bill=>bill.id===oneTime.id).due,null);
+   await page.locator('#bill-filter').selectOption('paid');
+   assert.equal(await oneTimeRow.count(),1);
+   assert.equal(await oneTimeRow.locator('[data-bill-pay]').count(),0);checks++;
+   page.once('dialog',dialog=>dialog.accept());
+   await oneTimeRow.locator('[data-bill-remove]').click();await synced();
+   const protectedRow=await read(a);
+   const calendar=protectedRow.data;
+   assert.deepEqual(calendar.bills,billAfter.bills);
+   assert.equal(calendar.billHistory.length,2);
+   assert.ok(calendar.billHistory.some(payment=>payment.id===oneTime.id));checks++;
+   const oldValues={data:legacyData(calendar),updated_at:new Date().toISOString()};
+   const oldUpdate=await request(rows+'?user_id=eq.'+a.id+'&updated_at=eq.'+encodeURIComponent(protectedRow.updated_at),{
+     token:a.token,method:'PATCH',body:oldValues,prefer:'return=representation'
+   });
+   assert.equal(oldUpdate.status,400);
+   assert.equal(oldUpdate.data.code,'23514');
+   assert.deepEqual(await read(a),protectedRow);checks++;
+   const oldUpsert=await request(rows+'?on_conflict=user_id',{
+     token:a.token,method:'POST',body:{...oldValues,user_id:a.id},prefer:'resolution=merge-duplicates,return=representation'
+   });
+   assert.equal(oldUpsert.status,400);
+   assert.equal(oldUpsert.data.code,'23514');
+   assert.deepEqual(await read(a),protectedRow);checks++;
+   const incompleteCalendar=legacyData(calendar);
+   incompleteCalendar.version=2;
+   const malformed=await request(rows+'?user_id=eq.'+a.id,{
+     token:a.token,method:'PATCH',body:{data:incompleteCalendar},prefer:'return=representation'
+   });
+   assert.equal(malformed.status,400);
+   assert.equal(malformed.data.code,'23514');
+   assert.deepEqual(await read(a),protectedRow);checks++;
+
    assert.equal(await page.locator('#feedback-form').count(),0);checks++;
-   await page.locator('#backup-section > summary').click();
+   const beforeCancel=await read(a);
+   await page.locator('#reset-balances').click();
+   assert.equal(await page.locator('#reset-modal').isVisible(),true);
+   await page.locator('#cancel-reset').click();
+   assert.equal(await page.locator('#reset-modal').isVisible(),false);
+   assert.deepEqual(await read(a),beforeCancel);checks++;
    for(const mode of ['balances','movements','all']){
-     await page.locator('#open-reset').click();
-     const backup=JSON.parse(await downloadText('#reset-backup'));
-     assert.deepEqual(backup,financialData((await read(a)).data));
-     await page.locator('#backup-confirmed').check();
-     await page.locator('#reset-confirmation').fill('REINICIAR');
+     if(mode==='balances'){
+       await page.locator('#reset-balances').click();
+     }else{
+       if(mode==='movements'){
+         await navigate('preferences-title');
+         await page.locator('#backup-section > summary').click();
+       }
+       await page.locator('#open-reset').click();
+     }
      await page.locator('#reset-mode').selectOption(mode);
-     await page.locator('#reset-form button[type=submit]').click();
+     const before=financialData((await read(a)).data);
+     if(mode==='balances'){
+       assert.equal(await page.locator('#reset-confirmation').isVisible(),false);
+       const backup=JSON.parse(await downloadText('#confirm-reset'));
+       assert.deepEqual(backup,before);
+     }else{
+       const backup=JSON.parse(await downloadText('#reset-backup'));
+       assert.deepEqual(backup,before);
+       await page.locator('#backup-confirmed').check();
+       await page.locator('#reset-confirmation').fill('REINICIAR');
+       await page.locator('#confirm-reset').click();
+     }
      await synced();
      const reset=(await read(a)).data;
      if(mode==='balances'){
        assert.equal(reset.entries.length,2);
        assert.ok(reset.entries.every(entry=>entry.archived));
        assert.deepEqual(reset.opening,[0,0,0]);
-       assert.deepEqual(reset.coupleFinances,backup.coupleFinances);
-       assert.deepEqual(reset.creditCards,backup.creditCards);
+       assert.deepEqual(reset.coupleFinances,before.coupleFinances);
+       assert.deepEqual(reset.creditCards,before.creditCards);
      }
      if(mode==='movements'){
-       assert.deepEqual(reset.accounts,backup.accounts);
+       assert.deepEqual(reset.accounts,before.accounts);
        for(const collection of [reset.entries,reset.expenses,reset.manualTransfers,reset.coupleFinances,reset.creditCards[0].movements])assert.deepEqual(collection,[]);
      }
+     assert.deepEqual(reset.bills,mode==='all'?[]:calendar.bills);
+     assert.deepEqual(reset.billHistory,mode==='all'?[]:calendar.billHistory);
      assert.deepEqual((await read(b)).data,empty);checks++;
    }
    assert.deepEqual((await read(a)).data.accounts,[]);assert.deepEqual((await read(b)).data,empty);checks++;
@@ -338,6 +433,35 @@ const financialData=({syncWriteId,...data})=>data;
    assert.deepEqual(await otherDevice.evaluate(()=>state.accounts),expectedAccounts);
    assert.deepEqual((await read(a)).data.accounts,expectedAccounts);
    assert.deepEqual((await read(b)).data,empty);checks++;
+
+   const previewUser=await createUser();
+   const previewPlan={
+     ...empty,version:1,bills:[{
+       id:'preview-bill',name:'Responsabilidad de la versión de prueba',amount:1500,
+       account:null,frequency:'monthly',due,anchor:Number(due.slice(-2)),lastPaid:null,
+       category:'Categoría ficticia'
+     }]
+   };
+   const previewInsert=await request(rows,{token:previewUser.token,method:'POST',body:{user_id:previewUser.id,data:previewPlan}});
+   assert.ok(previewInsert.ok);
+   const previewRow=await read(previewUser);
+   const overwrittenPreview=await request(rows+'?on_conflict=user_id',{
+     token:previewUser.token,method:'POST',body:{user_id:previewUser.id,data:legacyData(previewPlan)},
+     prefer:'resolution=merge-duplicates,return=representation'
+   });
+   assert.equal(overwrittenPreview.status,400);
+   assert.equal(overwrittenPreview.data.code,'23514');
+   assert.deepEqual(await read(previewUser),previewRow);checks++;
+   const previewPage=await browser.newPage();
+   await signIn(previewPage,previewUser);
+   await navigate('operations-title',previewPage);
+   assert.match(await previewPage.locator('#bill-list').innerText(),/Responsabilidad de la versión de prueba/);
+   await addAccount(previewPage,'Bucket de la versión de prueba');
+   await savedStatus(previewPage);
+   const upgradedPreview=(await read(previewUser)).data;
+   assert.equal(upgradedPreview.version,2);
+   assert.deepEqual(upgradedPreview.bills,previewPlan.bills);
+   assert.deepEqual(upgradedPreview.billHistory,previewPlan.billHistory);checks++;
    assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
  console.log(JSON.stringify({status:'PASS',localIntegrationChecks:checks,endpoint:api,production:'never contacted'},null,2));

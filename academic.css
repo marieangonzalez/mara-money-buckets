@@ -210,6 +210,24 @@ td button, .money { white-space: nowrap; }
 #spending, #financial-analysis { --heading-fill: #f5fadf; --heading-edge: #c5d982; }
 #moves, #history-section, #settings { --heading-fill: #f6edff; --heading-edge: #c9abea; }
 
+#bill-summary { margin-block: 12px; overflow-wrap: anywhere; }
+#bill-calendar :is(#bill-horizon, #bill-filter, #bill-history-month) { width: min(100%, 16rem); }
+#bill-editor > summary, #bill-history-details > summary { padding-block: 10px; }
+#bill-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+#bill-form :is(input, select) { width: 100%; }
+#bill-form .actions { grid-column: 1 / -1; }
+#bill-status:not(:empty) { margin-top: 12px; }
+@media (max-width: 780px) {
+  #bill-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  #bill-form { grid-template-columns: minmax(0, 1fr); }
+}
+
 #card-form { margin-top: 12px; }
 .analysis-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .analysis-metrics > div { padding: 10px 13px; border-radius: 11px; background: var(--pale); }

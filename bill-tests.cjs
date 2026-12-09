@@ -2,8 +2,8 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
 function cut(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i);return html.slice(i,j);}
-const api=new Function(cut('const maxIncome =','function units(')+cut('const billPeriods=','function validateAccounts(')+';return {validateBills,validateBillHistory,billPaymentRecord,nextBillDue,payBill,billForecast};')();
-const {validateBills,validateBillHistory,billPaymentRecord,nextBillDue,payBill,billForecast}=api;
+const api=new Function(cut('const maxIncome =','function units(')+cut('const billPeriods=','function validateAccounts(')+';return {validateBills,validateBillHistory,billPaymentRecord,nextBillDue,payBill,billForecast,checkBillSchedule,billOccurrencesThrough};')();
+const {validateBills,validateBillHistory,billPaymentRecord,nextBillDue,payBill,billForecast,checkBillSchedule,billOccurrencesThrough}=api;
 const base={id:'bill1',name:'Prueba',amount:10000,account:0,frequency:'monthly',due:'2027-01-31',anchor:31,lastPaid:null};
 assert.deepEqual(validateBills(undefined,0),[]);
 assert.deepEqual(validateBills([base],1),[base]);
@@ -36,4 +36,21 @@ assert.equal(validateBillHistory([payment],1)[0].category,'Servicios');
 assert.equal(validateBillHistory([payment,billPaymentRecord(payBill(categorized,'2027-01-30'),'2027-02-28')],1).length,2);
 assert.throws(()=>validateBillHistory([payment,payment],1));
 assert.equal(billForecast([{...base,account:null}],[50000],[],'2027-01-01',30).shortfall,10000);
-console.log('29 calendar logic checks passed; no network or production data.');
+assert.throws(()=>payBill({...base,due:'2027-02-30'},'2027-02-28'),/Verifica el vencimiento/);
+assert.throws(()=>payBill(base,'2027-02-30'),/fecha de pago/);
+assert.throws(()=>checkBillSchedule({...base,due:'2027-02-30'},[]),/fecha válida/);
+assert.throws(()=>checkBillSchedule(categorized,[payment]),/posterior al último vencimiento/);
+assert.throws(()=>checkBillSchedule({...base,due:'2027-01-30',lastPaid:payment},[]),/posterior al último vencimiento/);
+assert.doesNotThrow(()=>checkBillSchedule(payBill(categorized,'2027-01-30'),[payment]));
+assert.doesNotThrow(()=>checkBillSchedule({...base,due:null,frequency:'once'},[payment]));
+const frequencies=['weekly','biweekly','monthly','quarterly','yearly','once'];
+const dates=['2027-01-30','2027-01-31','2027-02-27','2027-02-28','2028-02-29','2031-05-30','2199-12-31'];
+for (const frequency of frequencies) {
+  const schedule={...base,frequency};
+  for (const end of dates) {
+    let expected=0;
+    for (let cursor=schedule.due; cursor && cursor<=end; cursor=nextBillDue(schedule,cursor)) expected++;
+    assert.equal(billOccurrencesThrough(schedule,end),expected,frequency+' '+end);
+  }
+}
+console.log('78 calendar logic checks passed; no network or production data.');

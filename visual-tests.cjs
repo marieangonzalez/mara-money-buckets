@@ -20,6 +20,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    data.rates=[5000,3000,2000];data.opening=[185050,65000,32025];
    data.entries=[{day:localDay(),amount:100000,source:0,rates:[5000,3000,2000],parts:[50000,30000,20000],done:[false,true,false]}];
    data.expenses=[{day:localDay(),account:2,amount:2350,note:'Compra de supermercado de ejemplo',category:'Comida y supermercado'}];
+   const today=localDay();
+   const bill=(id,name,category,days,frequency='once')=>{
+    const due=shiftBillDay(today,days);
+    return {id,name,category,amount:1250,account:2,frequency,due,anchor:Number(due.slice(-2)),lastPaid:null};
+   };
+   const paid=bill('paid','Inscripción de ejemplo','Estudios',0);
+   const earlier=bill('earlier','Revisión de ejemplo','Hogar',-40);
+   data.bills=[
+    bill('overdue','Factura vencida de ejemplo','Servicios',-2),
+    bill('soon','Internet de ejemplo','Servicios',3,'monthly'),
+    bill('later','Pago futuro de ejemplo','Hogar',18),
+    payBill(paid,today)
+   ];
+   data.billHistory=[billPaymentRecord(paid,today),billPaymentRecord(earlier,earlier.due)];
    state=validate(data);ready=true;cloudUser={id:'visual-test',email:'ejemplo@example.invalid'};cloudUnlock();
   });
   await page.evaluate(()=>document.fonts.ready);
@@ -67,7 +81,54 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.keyboard.press('Enter');
    await page.waitForFunction(()=>document.activeElement?.id==='credit-cards');
    assert.equal(await page.locator('.primary-nav a[aria-current="page"]').getAttribute('href'),'#tracking-title');checks++;
-   await page.locator('.primary-nav a[href="#operations-title"]').click();await page.locator('[data-manage-bucket]').first().click();
+   await page.locator('.primary-nav a[href="#operations-title"]').click();
+   const billEditor=page.locator('#bill-editor');
+   assert.equal(await billEditor.evaluate(e=>e.open),false,'calendar form starts collapsed '+width);checks++;
+   const editorSummary=page.locator('#bill-editor-title');
+   await editorSummary.click();
+   assert.equal(await page.locator('#bill-category').isVisible(),true);checks++;
+   assert.deepEqual(await page.locator('#bill-category-options option').evaluateAll(options=>options.map(o=>o.value).sort()),['Estudios','Hogar','Servicios']);checks++;
+   await page.locator('#bill-name').fill('Responsabilidad sin guardar');
+   await page.locator('#bill-category').fill('Categoría personalizada');
+   assert.equal(await page.locator('#bill-category').inputValue(),'Categoría personalizada');checks++;
+   assert.equal(await page.locator('#bill-form').evaluate(e=>{
+    const r=e.getBoundingClientRect();
+    return r.left>=0 && r.right<=innerWidth && e.scrollWidth<=e.clientWidth+1;
+   }),true,'calendar form bounds '+width);checks++;
+   if(width===320||width===1440)await billEditor.screenshot({path:path.join(out,width+'-calendario.png')});
+   await page.locator('#bill-cancel').click();
+   assert.equal(await billEditor.evaluate(e=>!e.open && e.querySelector('summary')===document.activeElement),true);checks++;
+   assert.equal(await page.locator('#bill-name').inputValue(),'');checks++;
+   await page.locator('[data-bill-edit="soon"]').click();
+   assert.equal(await editorSummary.innerText(),'Editar responsabilidad económica');checks++;
+   assert.equal(await page.locator('#bill-name').inputValue(),'Internet de ejemplo');checks++;
+   await page.locator('#bill-cancel').click();
+   const billFilter=page.locator('#bill-filter');
+   for(const [filter,names] of [
+    ['overdue',['Factura vencida de ejemplo']],['soon',['Internet de ejemplo']],
+    ['pending',['Factura vencida de ejemplo','Internet de ejemplo','Pago futuro de ejemplo']],
+    ['paid',['Inscripción de ejemplo']]
+   ]){
+    await billFilter.selectOption(filter);
+    assert.deepEqual(await page.locator('#bill-list tr td:first-child strong').allTextContents(),names,'calendar filter '+filter);checks++;
+   }
+   await billFilter.selectOption('all');
+   const shortHorizon=await page.locator('#bill-summary').innerText();
+   await page.locator('#bill-horizon').selectOption('7');
+   assert.notEqual(await page.locator('#bill-summary').innerText(),shortHorizon);checks++;
+   await page.locator('#bill-horizon').selectOption('30');
+   const billHistory=page.locator('#bill-history-details');
+   assert.equal(await billHistory.evaluate(e=>e.open),false);checks++;
+   await billHistory.locator('summary').click();
+   assert.match(await page.locator('#bill-history').innerText(),/Total pagado:\s*\$25\.00/);checks++;
+   const month=await page.evaluate(()=>localDay().slice(0,7));
+   await page.locator('#bill-history-month').fill(month);
+   assert.match(await page.locator('#bill-history').innerText(),/Inscripción de ejemplo/);checks++;
+   assert.doesNotMatch(await page.locator('#bill-history').innerText(),/Revisión de ejemplo/);checks++;
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'calendar history bounds '+width);checks++;
+   await page.locator('#bill-history-month').fill('');
+   await billHistory.locator('summary').click();
+   await page.locator('[data-manage-bucket]').first().click();
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);checks++;
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
    await page.screenshot({path:path.join(out,width+'-modal.png')});
@@ -80,6 +141,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#reset-balances').click();
    assert.equal(await page.locator('#reset-modal').isVisible(),true,'reset dialog visible from accounts '+width);checks++;
    assert.equal(await page.locator('#reset-mode').inputValue(),'balances');checks++;
+   assert.equal(await page.locator('#reset-confirmation').isVisible(),false);checks++;
+   assert.equal(await page.locator('#confirm-reset').innerText(),'Respaldar y poner balances en $0');checks++;
    await page.locator('#cancel-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeReset,'cancel leaves data unchanged');checks++;
@@ -92,6 +155,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#backup-section').evaluate(e=>{e.open=true;});await page.locator('#open-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open && e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
    await page.locator('#reset-mode').selectOption('all');assert.match(await page.locator('#reset-description').innerText(),/Conserva tu acceso y contraseña/);checks++;
+   assert.equal(await page.locator('#reset-confirmation').isVisible(),true);checks++;
+   assert.equal(await page.locator('#reset-confirmation').getAttribute('placeholder'),'REINICIAR');checks++;
    await page.locator('#reset-mode').selectOption('balances');assert.match(await page.locator('#reset-description').innerText(),/no cambia tarjetas/);checks++;
    await page.screenshot({path:path.join(out,width+'-reinicio.png')});
    await page.keyboard.press('Escape');assert.equal(await page.locator('#open-reset').evaluate(e=>document.activeElement===e),true);checks++;
