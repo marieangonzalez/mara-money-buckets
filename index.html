@@ -837,6 +837,10 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 <h4>Volver a empezar</h4><p>Estas opciones afectan exclusivamente a tu usuario. Conservan tu acceso y contraseña.</p>
 <button id="open-reset" class="secondary" type="button">Opciones de reinicio</button>
+<div class="actions"><button id="export" type="button">Exportar respaldo JSON</button><label>Archivo de respaldo <input id="backup" type="file" accept=".json,application/json"></label></div>
+</details>
+</div>
+</section>
 <dialog id="reset-modal" aria-labelledby="reset-title"><h3 id="reset-title">Volver a empezar</h3>
 <form id="reset-form"><label>Qué deseas hacer <select id="reset-mode" aria-describedby="reset-description"><option value="balances">Balances a $0</option><option value="movements">Eliminar movimientos</option><option value="all">Reinicio completo</option></select></label>
 <p id="reset-description" class="note" aria-live="polite"></p>
@@ -845,10 +849,6 @@ body.cloud-locked #home-overview { display:none; }
 <label class="backup-check"><input id="backup-confirmed" type="checkbox" required> He guardado y comprobado el respaldo</label>
 <label>Confirmación <input id="reset-confirmation" required pattern="REINICIAR" autocomplete="off"></label>
 <div class="actions"><button type="submit">Confirmar reinicio de mis datos</button><button id="cancel-reset" type="button" class="secondary">Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
-<div class="actions"><button id="export" type="button">Exportar respaldo JSON</button><label>Archivo de respaldo <input id="backup" type="file" accept=".json,application/json"></label></div>
-</details>
-</div>
-</section>
 <dialog id="goal-plan-modal" class="goal-plan-modal" aria-labelledby="goal-dialog-title">
 <div class="bucket-modal-header"><h2 id="goal-dialog-title">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
 <p>Calcula primero tus aportes. El dinero que quede irá al bucket que elijas. Si los importes superan tus ingresos, podrás ajustar las metas antes de aplicar.</p>
@@ -2530,7 +2530,9 @@ function describeReset() {
 el('reset-mode').addEventListener('change',describeReset);
 function openReset() {
   if(!resetIdle()) return say('Espera a que tus datos estén guardados en la nube antes de reiniciar.',true);
-  el('reset-form').reset(); describeReset(); resetTicket=null; el('reset-status').textContent=''; el('reset-modal').showModal();
+  const modal=el('reset-modal');
+  if (modal.open) return;
+  el('reset-form').reset(); describeReset(); resetTicket=null; el('reset-status').textContent=''; modal.showModal();
 }
 el('open-reset').addEventListener('click',openReset);
 el('reset-balances').addEventListener('click',openReset);
