@@ -1,6 +1,6 @@
 # Pruebas de integración con Supabase local
 
-Esta carpeta es independiente del Supabase de producción: no contiene un enlace remoto, claves reales, usuarios reales ni respaldos financieros. La migración reproduce solamente la estructura y las políticas de la tabla existente. No ejecutar estos archivos en producción.
+Esta carpeta configura un Supabase independiente para las pruebas. Contiene la estructura y las políticas de acceso reproducidas en local y la migración que protege el formato del calendario. Usa la configuración de esta carpeta únicamente contra la instancia local de pruebas.
 
 ## Requisitos
 
@@ -10,11 +10,13 @@ Desde esta carpeta, en Windows ejecuta `./run-local.ps1`. En Linux, ejecuta `npm
 
 ## Qué se comprobará
 
-- Registro e inicio de sesión de dos usuarios ficticios creados en Auth local.
+- Registro e inicio de sesión de usuarios ficticios creados en Auth local.
 - Lectura, escritura y cambios de propietario bloqueados por RLS cuando corresponda.
 - Inicio de sesión en la aplicación mediante el SDK real, cuentas con nombre reutilizado, ingresos, gastos, transferencias, tarjetas, finanzas de pareja, metas, análisis y reportes CSV.
+- Calendario de responsabilidades, categorías personalizadas, recurrencias, filtros e historial persistente.
 - Recuperación de cambios pendientes tras una recarga, reintento de red y conflicto entre dos dispositivos con descarga del borrador y recuperación del estado guardado.
-- Reinicios con respaldo y confirmación que conservan el acceso y los datos del otro usuario.
+- Compatibilidad con datos previos y protección de calendarios contra escrituras de versiones anteriores.
+- Cancelación de reinicio sin escrituras, respaldo automático al poner balances a cero y confirmación reforzada para borrar información.
 
 La prueba sirve en memoria una copia de index.html que apunta exclusivamente a `http://127.0.0.1:54321`. El navegador permite los dos orígenes locales de la prueba y la URL del SDK. Los usuarios ficticios permanecen únicamente en el entorno local. Ejecuta `npm stop` para detener los servicios y conservar los datos locales.
 

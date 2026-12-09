@@ -144,6 +144,29 @@ from(table){if(table!=='mara_money_data')throw Error('unexpected table');return 
    }),{saved:false,accounts:[],writes:0},'an edit without a durable draft must not be accepted or sent');passed++;await p.close();
 
    p=await makePage();
+   const compatibility=await p.evaluate(()=>{
+     const legacy=addBucket(initial(),'Cuenta ficticia');
+     delete legacy.bills;
+     delete legacy.billHistory;
+     const bill={id:'account-bill',name:'Internet ficticio',category:'Servicios',amount:2500,account:0,
+       frequency:'monthly',due:'2027-01-31',anchor:31,lastPaid:null};
+     const payment=billPaymentRecord(bill,'2027-01-30');
+     const current=validate({...legacy,bills:[payBill(bill,payment.day)],billHistory:[payment]});
+     const sameAccount=restoreBackup(legacy,current);
+     const renamedAccount=restoreBackup({...legacy,accounts:['Otra cuenta']},current);
+     let incompleteRejected=false;
+     try { validate({...legacy,version:2,bills:[]}); } catch { incompleteRejected=true; }
+     return {
+       upgrade:current.version,
+       preserved:[sameAccount.bills[0].account,sameAccount.billHistory[0].account],
+       detached:[renamedAccount.bills[0].account,renamedAccount.billHistory[0].account],
+       resetVersion:resetState(current,'all').version,incompleteRejected
+     };
+   });
+   assert.deepEqual(compatibility,{upgrade:2,preserved:[0,0],detached:[null,null],resetVersion:2,incompleteRejected:true},
+     'old backups preserve the calendar and the protected format');passed++;await p.close();
+
+   p=await makePage();
    await p.evaluate(()=>{testRows.A={data:addBucket(initial(),'A saved'),updated_at:'2026-12-01T00:00:00.000Z'};testRows.B={data:addBucket(initial(),'B saved'),updated_at:'2026-12-02T00:00:00.000Z'};testSession({data:{session:{user:{id:'A'}}},error:null});});
    await p.waitForFunction(()=>ready);
    await p.evaluate(()=>{testDeferredWrites=true;save(addBucket(state,'A pending'));});
