@@ -1,26 +1,16 @@
-# Integración local del diseño académico
+# Integración financiera con Supabase local
 
-**PASS — 20 comprobaciones**, con Auth y PostgreSQL/RLS reales en http://127.0.0.1:54321.
+**PASS · 41 comprobaciones** con dos usuarios ficticios, Chromium y los servicios reales de Supabase Auth, PostgREST y PostgreSQL en Docker. La aplicación de prueba usó exclusivamente `http://127.0.0.1:54321` para autenticarse y guardar.
 
-1. Registro de dos usuarios ficticios.
-2. Inserción de sus datos propios.
-3. RLS impide leer datos ajenos.
-4. RLS impide actualizar datos ajenos.
-5. WITH CHECK impide cambiar el propietario.
-6. Acceso anónimo sin datos privados.
-7. Revisión antigua rechazada sin sobrescribir el último guardado.
-8. Inicio de sesión desde la interfaz con el SDK real.
-9. Creación de un bucket desde el formulario académico.
-10. Edición desde su tarjeta: nombre y porcentaje con redistribución.
-11. Configuración del reparto actual sin perder el reparto anterior.
-12. Calcular una propuesta por metas no escribe datos.
-13. Aplicarla guarda las metas solo para el usuario actual y conserva el reparto anterior.
-14. Las metas y aportes externos se recuperan después de recargar.
-15. Un aporte destinado a una cuenta se registra completo allí y no aumenta el ingreso propio del plan.
-16. Eliminación desde el modal con transferencia de saldo y redistribución.
-17. Descarga del CSV histórico con nombre e identificadores.
-18. Sugerencia guardada únicamente en el navegador para el usuario actual.
-19. Reinicio con respaldo y confirmación que conserva los datos del segundo usuario.
-20. El usuario reiniciado conserva su contraseña.
+| Área | Comprobaciones realizadas |
+| --- | --- |
+| Autenticación y permisos | Registro e inicio de sesión. Inserción de datos propios, lectura y edición ajenas bloqueadas por RLS, cambio de propietario rechazado y acceso anónimo sin registros privados. |
+| Buckets y reparto | Alta, cambio de nombre y porcentajes, saldos iniciales, redistribución, eliminación con traslado de saldo y reutilización del nombre con un identificador nuevo. |
+| Ingresos, gastos y transferencias | Aporte íntegro y reparto automático, confirmación de una transferencia pendiente, gasto categorizado y traslado manual. |
+| Tarjetas de crédito | Registro de tarjeta, compra, pago y comprobación de la deuda. |
+| Finanzas de pareja | Aporte, gasto compartido, presupuesto, reserva y retiro, anulación y protección frente a la eliminación de un bucket con saldo reservado. |
+| Metas y reportes | Propuesta sin escritura, guardado y recuperación del plan aplicado, aportes externos, análisis y CSV de cuentas activas e históricas. |
+| Respaldo y reinicio | Respaldo JSON y confirmación para cada modo de reinicio. El segundo usuario mantuvo intactos sus datos y el primero conservó su acceso. |
+| Sincronización | Rechazo de una revisión obsoleta. Estados pendiente, error y guardado, recuperación tras recargar y reintento. Un conflicto entre dos sesiones conserva el guardado remoto y permite descargar el borrador local antes de descartarlo. |
 
-La referencia visual y el planificador se comprobaron adicionalmente con 104 controles en cuatro tamaños. El cálculo por metas tiene 21 comprobaciones aisladas adicionales. No se usaron usuarios reales ni el proyecto Supabase de producción.
+El entorno de prueba usó imágenes oficiales compactas de Supabase y una copia local del SDK servido por la URL configurada en la aplicación. Las credenciales y los registros utilizados pertenecían exclusivamente a esta instancia de Docker.

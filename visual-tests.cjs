@@ -10,6 +10,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
   await configureAssets(page,{fonts:true});
   await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
   assert.equal(await page.locator('.skip-link').getAttribute('href'),'#cloud-title');checks++;
+  assert.equal(await page.locator('#feedback-section, .assessment-tip').count(),0);checks++;
+  assert.doesNotMatch(await page.locator('main, footer').allTextContents().then(parts=>parts.join(' ')),/proyecto académico|cómo funciona el sistema de buckets|consejo financiero/i);checks++;
+  await page.locator('.assessment-card a[href="#income"]').click();
+  assert.equal(await page.evaluate(()=>location.hash),'#cloud-title');checks++;
+  assert.equal(await page.locator('#cloud-title').evaluate(e=>document.activeElement===e),true);checks++;
   await page.evaluate(()=>{
    let data=addBucket(addBucket(addBucket(initial(),'Cuenta principal de ejemplo'),'Ahorros para emergencias'),'Gastos del hogar');
    data.rates=[5000,3000,2000];data.opening=[185050,65000,32025];
@@ -18,8 +23,24 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    state=validate(data);ready=true;cloudUser={id:'visual-test',email:'ejemplo@example.invalid'};cloudUnlock();
   });
   await page.evaluate(()=>document.fonts.ready);
+  for(const [heading,font] of [['h1','DynaPuff'],['p','Quicksand']]){
+   assert.equal(await page.locator('header '+heading).evaluate((e,family)=>{
+    return getComputedStyle(e).fontFamily.includes(family)
+      && [...document.fonts].some(face=>face.family===family && face.status==='loaded');
+   },font),true,font+' se carga y se aplica');checks++;
+  }
   assert.equal(await page.locator('#inicio img').evaluateAll(async images=>{await Promise.all(images.map(image=>{image.loading='eager';return image.decode().catch(()=>{});}));return images.length===5 && images.every(image=>image.naturalWidth>0);}),true,'all reference illustrations load');checks++;
   assert.equal(await page.locator('.skip-link').getAttribute('href'),'#inicio');checks++;
+  for(const [label,target] of [['Ver mis buckets','account-balances'],['Registrar ingreso','income'],['Registrar gasto','spending'],['Planear metas','goal-plan-section']]){
+   await page.locator('.primary-nav a[href="#inicio"]').click();
+   await page.getByRole('link',{name:label,exact:true}).click();
+   await page.locator('#'+target).waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>location.hash),'#'+target);checks++;
+  }
+  await page.locator('.primary-nav a[href="#inicio"]').click();
+  await page.locator('.bucket-start-button').click();
+  await page.waitForFunction(()=>document.activeElement?.id==='bank-account-name');
+  assert.equal(await page.locator('#bank-account-name').evaluate(e=>e.tabIndex),0);checks++;
   for(const width of [320,390,768,1440]){
    await page.setViewportSize({width,height:900});
    await page.locator('.primary-nav a[href="#inicio"]').click();

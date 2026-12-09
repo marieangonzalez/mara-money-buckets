@@ -10,11 +10,13 @@ exports.configureAssets=async(page,{fonts=false}={})=>{
   const url=new URL(route.request().url());
   if(url.hostname==='smart-money.test'){
    const asset=url.pathname.slice(1);
-   if(asset==='academic.css' || /^images\/[a-z]+\.png$/.test(asset)){
-    const file=path.join(root,asset);if(fs.existsSync(file))return route.fulfill({body:fs.readFileSync(file),contentType:asset.endsWith('.css')?'text/css':'image/png'});
+   const type=asset==='academic.css'?'text/css'
+    : /^images\/[a-z]+\.png$/.test(asset)?'image/png'
+    : /^fonts\/(dynapuff|quicksand)\.woff2$/.test(asset)?'font/woff2':null;
+   if(type){
+    const file=path.join(root,asset);if(fs.existsSync(file))return route.fulfill({body:fs.readFileSync(file),contentType:type});
    }
   }
-  if(fonts && ['fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname))return route.continue();
   if(fonts && url.hostname==='cdn.jsdelivr.net' && url.pathname.endsWith('.css'))return route.continue();
   return route.abort();
  });

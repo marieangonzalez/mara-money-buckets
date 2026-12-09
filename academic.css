@@ -1,4 +1,18 @@
 /* MONEY SMART BUCKETS — Estilos generales */
+@font-face {
+  font-family: 'DynaPuff';
+  src: url('fonts/dynapuff.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Quicksand';
+  src: url('fonts/quicksand.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
   color-scheme: light;
   --ink: #321741;
@@ -73,10 +87,10 @@ body.assessment-home {
 .assessment-card:nth-child(3) { background: linear-gradient(145deg,#fff,#e7f2d7); border-color: #cbdcb5; }
 .assessment-card:hover { transform: translateY(-7px); box-shadow: 0 12px 25px #713b8326; }
 .assessment-card h3 { color: #713b83; font: 700 1.7rem/1.2 var(--body-font); margin: 12px 0; }
+.assessment-card h3 a { color: inherit; text-underline-offset: .2em; }
 .benefit-image { display: block; width: 100%; max-width: 180px; height: auto; object-fit: contain; margin: 0 auto 15px; transition: transform .3s; }
 .assessment-card:hover .benefit-image { transform: scale(1.07); }
-.assessment-about,.assessment-tip { padding: 25px; margin-bottom: 25px; border-radius: 18px; background: #fff; }
-.assessment-tip { background: #f0e3fa; border-left: 5px solid #713b83; }
+.home-overview { padding: 25px; margin-bottom: 25px; border-radius: 18px; background: #fff; }
 /* Dashboard: cuentas, movimientos, reportes y configuración */
 .dashboard-main {
   display: grid;
@@ -269,23 +283,12 @@ td button, .table :is(.money, .balance-chip, .state-chip) { white-space: normal;
 .assessment-settings #settings, .assessment-settings #backup-section { background: #fff; border: 1px solid #e8d5f5; border-radius: 22px; padding: 25px; box-shadow: 0 5px 15px #713b8314; }
 .assessment-settings summary { color: #713b83; }
 .assessment-settings .settings-heading { font-family: var(--heading-font); font-size: 1.4rem; font-weight: 500; }
-/* Formulario de sugerencias con la cuadrícula de Bootstrap */
-.feedback-section { background: linear-gradient(145deg,#fff,#f7eafa); padding: clamp(20px,4vw,35px); border: 1px solid #e8d5f5; border-radius: 22px; box-shadow: 0 5px 15px #713b8314; }
-.feedback-section h2 { font: 500 clamp(1.4rem,2.5vw,1.9rem)/1.3 var(--heading-font); color: #713b83; text-align: center; }
-.feedback-section > p { text-align: center; margin-bottom: 25px; }
-#feedback-form { gap: 0; align-items: start; }
-#feedback-form .form-control, #feedback-form .form-select { width: 100%; background: #fff; border: 1px solid #d9c1e8; border-radius: 12px; padding: 12px; font-family: var(--body-font); font-weight: 600; font-size: 1.1rem; }
-#feedback-form textarea { resize: vertical; min-height: 120px; }
-#feedback-form .form-control:focus,#feedback-form .form-select:focus { border-color: #9870b7; box-shadow: 0 0 0 3px #9870b726; }
-.feedback-button { background: #713b83; color: #fff; border-radius: 12px; padding: 12px 25px; transition: background-color .3s,transform .3s; }
-.feedback-button:hover { background: #542762; color: #fff; transform: translateY(-2px); }
-#feedback-status { color: #35683d; font-weight: 700; }
 /* Adaptación a pantallas y preferencias de movimiento */
 @media (min-width:768px) { .assessment-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (min-width:992px) { .assessment-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width:767px) { .assessment-hero { grid-template-columns: minmax(0,1fr); text-align: center; padding: 25px 20px; gap: 15px; } .hero-image { max-width: 260px; } .benefit-image { max-width: 150px; } }
 @media (max-width:576px) { .assessment-main p { font-size: 1.1rem; } .assessment-nav a { font-size: 1rem; } .assessment-header p { font-size: 1.1rem; } .dashboard-main { padding: 12px; margin: 15px auto; } .assessment-dashboard td { font-size: .9rem; } .assessment-settings #settings,.assessment-settings #backup-section { padding: 15px; } }
-@media (prefers-reduced-motion:reduce) { .assessment-home *, .assessment-home *::before,.assessment-home *::after { transition: none !important; animation: none !important; } .hero-image:hover,.assessment-card:hover,.assessment-card:hover .benefit-image,.assessment-nav a:hover,.feedback-button:hover { transform: none; } }
+@media (prefers-reduced-motion:reduce) { .assessment-home *, .assessment-home *::before,.assessment-home *::after { transition: none !important; animation: none !important; } .hero-image:hover,.assessment-card:hover,.assessment-card:hover .benefit-image,.assessment-nav a:hover { transform: none; } }
 
 /* Bienvenida y gestión visual de buckets */
 html { scroll-behavior: smooth; }
@@ -438,7 +441,6 @@ html { scroll-behavior: smooth; }
 
 /* Adaptación del menú fijo a las vistas con autenticación. */
 html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
-#feedback-form textarea { width:100%; }
 .goal-plan-modal { width:min(1040px,calc(100% - 24px)); max-height:90dvh; background:#fffaff; }
 .goal-plan-modal h2 { font:500 1.65rem/1.35 var(--heading-font); color:#713b83; }
 .goal-plan-modal .bucket-modal-header button { font-size:1.5rem; min-width:44px; }
