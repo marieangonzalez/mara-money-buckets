@@ -60,6 +60,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
     checks++;
     await page.screenshot({path:path.join(out,width+'-'+view+'.png'),fullPage:width===1440});
    }
+   await page.locator('.primary-nav a[href="#tracking-title"]').click();
+   await page.waitForFunction(()=>document.activeElement?.id==='tracking-title');
+   await page.keyboard.press('Tab');
+   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('href')),'#credit-cards','credit cards reachable from Reports by keyboard '+width);checks++;
+   await page.keyboard.press('Enter');
+   await page.waitForFunction(()=>document.activeElement?.id==='credit-cards');
+   assert.equal(await page.locator('.primary-nav a[aria-current="page"]').getAttribute('href'),'#tracking-title');checks++;
    await page.locator('.primary-nav a[href="#operations-title"]').click();await page.locator('[data-manage-bucket]').first().click();
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);checks++;
    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
@@ -80,6 +87,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#reset-balances').click();await page.keyboard.press('Escape');
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open),false);checks++;
    await page.locator('.primary-nav a[href="#preferences-title"]').click();
+   await page.waitForFunction(()=>document.activeElement?.id==='preferences-title');
    assert.equal(await page.locator('.primary-nav a[href="#preferences-title"]').getAttribute('aria-current'),'page');checks++;
    await page.locator('#backup-section').evaluate(e=>{e.open=true;});await page.locator('#open-reset').click();
    assert.equal(await page.locator('#reset-modal').evaluate(e=>e.open && e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth),true);checks++;
