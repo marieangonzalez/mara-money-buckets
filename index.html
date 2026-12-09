@@ -1204,7 +1204,8 @@ function correctBillPayment(data,id,due,changes=null) {
   if(bill){
     const isLast=bill.lastPaid?.due===due&&(!latest||latest.due<due);
     // Reopen only the latest occurrence when the schedule has not been manually changed.
-    if(isLast&&bill.due===nextBillDue(bill,due)){
+    const anchorMatches=!billMonthSteps[bill.frequency]||shiftBillMonth(due,0,bill.anchor)===due;
+    if(isLast&&anchorMatches&&bill.due===nextBillDue(bill,due)){
       nextBill={...bill,due,lastPaid:latest?{due:latest.due,day:latest.day}:null};
       checkBillSchedule(nextBill,remaining);
       restored=true;
