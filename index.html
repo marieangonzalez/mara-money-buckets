@@ -1137,17 +1137,21 @@ function validateBillHistory(value,count){
   const keys=new Set();
   return value.map(p=>{
     const key=p?.id+'|'+p?.due;
+    const schedule=p?.schedule;
     if(!p||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(p.id)||keys.has(key)||
        typeof p.name!=='string'||!p.name.trim()||p.name.length>100||
        typeof p.category!=='string'||p.category.length>60||!boundedInt(p.amount,1,maxIncome)||
-       !(p.account===null||boundedInt(p.account,0,count-1))||!billDay(p.due)||!billDay(p.day))
+       !(p.account===null||boundedInt(p.account,0,count-1))||!billDay(p.due)||!billDay(p.day)||
+       (schedule!==undefined&&(!schedule||!Object.hasOwn(billPeriods,schedule.frequency)||!boundedInt(schedule.anchor,1,31))))
        throw Error('Revisa el historial de responsabilidades.');
     keys.add(key);
-    return {id:p.id,name:p.name.trim(),category:p.category.trim(),account:p.account,amount:p.amount,due:p.due,day:p.day};
+    return {id:p.id,name:p.name.trim(),category:p.category.trim(),account:p.account,amount:p.amount,due:p.due,day:p.day,
+      ...(schedule===undefined?{}:{schedule:{frequency:schedule.frequency,anchor:schedule.anchor}})};
   });
 }
 function billPaymentRecord(b,day){
-  return {id:b.id,name:b.name,category:b.category??'',account:b.account,amount:b.amount,due:b.due,day};
+  return {id:b.id,name:b.name,category:b.category??'',account:b.account,amount:b.amount,due:b.due,day,
+    schedule:{frequency:b.frequency,anchor:b.anchor}};
 }
 function validateBills(value,count) {
   if(value===undefined)return [];
@@ -1159,9 +1163,12 @@ function validateBills(value,count) {
        !(b.account===null||boundedInt(b.account,0,count-1))||!Object.hasOwn(billPeriods,b.frequency)||
        (b.category!==undefined&&(typeof b.category!=='string'||b.category.length>60))||
        !(billDay(b.due)||(b.due===null&&b.frequency==='once'))||!boundedInt(b.anchor,1,31)||
+       (b.scheduleChangedAfter!==undefined&&!billDay(b.scheduleChangedAfter))||
        !(b.lastPaid===null||(b.lastPaid&&billDay(b.lastPaid.due)&&billDay(b.lastPaid.day))))throw Error('Revisa los datos del calendario de pagos.');
     ids.add(b.id);
-    return {id:b.id,name:b.name.trim(),amount:b.amount,account:b.account,frequency:b.frequency,due:b.due,anchor:b.anchor,lastPaid:b.lastPaid===null?null:{due:b.lastPaid.due,day:b.lastPaid.day},...(b.category!==undefined?{category:b.category.trim()}: {})};
+    return {id:b.id,name:b.name.trim(),amount:b.amount,account:b.account,frequency:b.frequency,due:b.due,anchor:b.anchor,lastPaid:b.lastPaid===null?null:{due:b.lastPaid.due,day:b.lastPaid.day},
+      ...(b.category!==undefined?{category:b.category.trim()}: {}),
+      ...(b.scheduleChangedAfter===undefined?{}:{scheduleChangedAfter:b.scheduleChangedAfter})};
   });
 }
 function shiftBillDay(day,days){
@@ -1186,6 +1193,14 @@ function payBill(b,day){
   if(due!==null&&!billDay(due))throw Error('El próximo vencimiento está fuera del calendario permitido.');
   return {...b,due,lastPaid:{due:b.due,day}};
 }
+function preserveBillScheduleCutoff(next,previous) {
+  let cutoff=previous?.scheduleChangedAfter;
+  if (previous?.lastPaid && (next.frequency!==previous.frequency||next.anchor!==previous.anchor||next.due!==previous.due)) {
+    const paidDue=previous.lastPaid.due;
+    if (!cutoff||paidDue>cutoff) cutoff=paidDue;
+  }
+  return cutoff?{...next,scheduleChangedAfter:cutoff}:next;
+}
 // A payment is identified by the responsibility and its original due date.
 function correctBillPayment(data,id,due,changes=null) {
   const history=data.billHistory??[],bills=data.bills??[];
@@ -1203,9 +1218,12 @@ function correctBillPayment(data,id,due,changes=null) {
   }
   if(bill){
     const isLast=bill.lastPaid?.due===due&&(!latest||latest.due<due);
-    // Reopen only the latest occurrence when the schedule has not been manually changed.
-    const anchorMatches=!billMonthSteps[bill.frequency]||shiftBillMonth(due,0,bill.anchor)===due;
-    if(isLast&&anchorMatches&&bill.due===nextBillDue(bill,due)){
+    // Older receipts did not store a schedule. In that case, check the inferred occurrence.
+    const scheduleMatches=original.schedule
+      ? original.schedule.frequency===bill.frequency&&original.schedule.anchor===bill.anchor
+      : (!bill.scheduleChangedAfter||due>bill.scheduleChangedAfter)
+        && (!billMonthSteps[bill.frequency]||shiftBillMonth(due,0,bill.anchor)===due);
+    if(isLast&&scheduleMatches&&bill.due===nextBillDue(bill,due)){
       nextBill={...bill,due,lastPaid:latest?{due:latest.due,day:latest.day}:null};
       checkBillSchedule(nextBill,remaining);
       restored=true;
@@ -2369,7 +2387,9 @@ function focusBillHistoryAction(id,due){
   (button??el('bill-history-title')).focus({preventScroll:true});
 }
 for(const id of ['bill-history-cancel','bill-history-close'])el(id).addEventListener('click',closeBillHistoryEditor);
-el('bill-history-modal').addEventListener('close',clearBillHistoryEditor);
+el('bill-history-modal').addEventListener('close',()=>{
+  if(!el('bill-history-modal').open)clearBillHistoryEditor();
+});
 el('bill-history-rows').addEventListener('click',event=>{
   const button=event.target.closest('[data-history-edit],[data-history-remove]');
   if(!ready||!button)return;
@@ -2389,7 +2409,9 @@ el('bill-history-rows').addEventListener('click',event=>{
   }
   try{
     const correction=correctBillPayment(state,id,due);
-    const detail=correction.restored?'El vencimiento '+due+' volverá a quedar pendiente.':'Solo se eliminará el registro del historial; la programación actual no cambiará. Si necesitas recuperar un vencimiento anterior, añade una responsabilidad de una sola vez.';
+    const detail=correction.restored
+      ? 'El vencimiento '+due+' volverá a quedar pendiente.'+(!payment.schedule?' Si cambiaste la programación desde ese pago, comprueba la fecha antes de confirmar.':'')
+      : 'Se eliminará el registro del historial y se conservará la programación actual. Si necesitas recuperar un vencimiento anterior, añade una responsabilidad de una sola vez.';
     if(!confirm('¿Eliminar el pago de '+payment.name+' por '+money(payment.amount)+' con vencimiento '+due+'? '+detail+' No se modificarán gastos ni balances bancarios.'))return;
     if(!save(correction.next)){el('bill-history-status').textContent=el('status').textContent;return;}
     if(billEditing===id)closeBillEditor();
@@ -2487,7 +2509,10 @@ el('bill-form').addEventListener('submit',event=>{
     if(!rawCategory)throw Error('Escribe una categoría.');
     const category=[...bills,...history].map(b=>b.category).filter(Boolean).find(c=>accountKey(c)===accountKey(rawCategory))??rawCategory;
     const anchor=previous?.due===due&&previous.frequency===frequency?previous.anchor:Number(due.slice(-2));
-    const bill={id:previous?.id??crypto.randomUUID(),name:el('bill-name').value.trim(),category,amount:units(el('bill-amount').value),account,frequency,due,anchor,lastPaid:previous?.lastPaid??null};
+    const bill=preserveBillScheduleCutoff({
+      id:previous?.id??crypto.randomUUID(),name:el('bill-name').value.trim(),category,
+      amount:units(el('bill-amount').value),account,frequency,due,anchor,lastPaid:previous?.lastPaid??null
+    },previous);
     checkBillSchedule(bill,history);
     const next=previous?bills.map(b=>b.id===bill.id?bill:b):[...bills,bill];
     if(save({...state,bills:next})){closeBillEditor();renderBills();el('bill-status').textContent='Responsabilidad actualizada. Consulta el estado de sincronización.';}
@@ -3245,6 +3270,7 @@ function showView(event) {
   const group=target?.closest('.workspace-group');
   const heading=group?.getAttribute('aria-labelledby');
   const view=heading==='calendar-title'?'calendar':heading==='preferences-title'?'settings':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
+  if(view!=='calendar'&&el('bill-history-modal').open)closeBillHistoryEditor();
   el('inicio').hidden=view!=='home';
   document.body.classList.toggle('assessment-settings',view==='settings');
   document.body.classList.toggle('assessment-reports',view==='reports');

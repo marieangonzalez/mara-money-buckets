@@ -201,6 +201,58 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    assert.match(await page.locator('#bill-history').innerText(),/Inscripción de ejemplo/);checks++;
    assert.doesNotMatch(await page.locator('#bill-history').innerText(),/Revisión de ejemplo/);checks++;
    assert.doesNotMatch(await page.locator('#bill-history').innerText(),/Pago de otro año/);checks++;
+   const paymentEdit=page.getByRole('button',{name:`Editar pago de Inscripción de ejemplo con vencimiento ${today}`});
+   const paymentRemove=page.getByRole('button',{name:`Eliminar pago de Inscripción de ejemplo con vencimiento ${today}`});
+   const paymentModal=page.getByRole('dialog',{name:'Editar pago realizado'});
+   const paymentDay=page.locator('#bill-history-edit-day');
+   const paymentAmount=page.locator('#bill-history-edit-amount');
+   const beforePaymentEdit=await page.evaluate(()=>JSON.stringify(state));
+   await paymentEdit.press('Enter');
+   await paymentModal.waitFor();
+   assert.equal(await paymentDay.evaluate(e=>e===document.activeElement),true,'payment edit receives focus '+width);checks++;
+   assert.equal(await paymentDay.inputValue(),today);checks++;
+   assert.equal(await paymentAmount.inputValue(),'12.50');checks++;
+   assert.match(await page.locator('#bill-history-edit-context').innerText(),/Inscripción de ejemplo.*Vencimiento/);checks++;
+   assert.equal(await paymentModal.evaluate(e=>{
+    const {left,right,top,bottom}=e.getBoundingClientRect();
+    return left>=0 && right<=innerWidth && top>=0 && bottom<=innerHeight && e.scrollWidth<=e.clientWidth+1;
+   }),true,'payment edit dialog fits the viewport '+width);checks++;
+   if(width===320||width===1440)await paymentModal.screenshot({path:path.join(out,width+'-editar-pago.png')});
+   await paymentAmount.fill('13.75');
+   await page.keyboard.press('Tab');
+   assert.equal(await paymentModal.evaluate(e=>e.contains(document.activeElement)),true,'Tab stays in payment editor '+width);checks++;
+   await page.locator('#bill-history-cancel').press('Enter');
+   await paymentModal.waitFor({state:'hidden'});
+   assert.equal(await paymentEdit.evaluate(e=>e===document.activeElement),true,'cancel restores history row focus '+width);checks++;
+   await paymentEdit.press('Enter');
+   await paymentModal.waitFor();
+   assert.equal(await paymentAmount.inputValue(),'12.50','reopening discards the cancelled amount');checks++;
+   await page.keyboard.press('Escape');
+   await paymentModal.waitFor({state:'hidden'});
+   assert.equal(await paymentEdit.evaluate(e=>e===document.activeElement),true,'Escape restores history row focus '+width);checks++;
+   const deletion=page.waitForEvent('dialog').then(async dialog=>{
+    const confirmation={type:dialog.type(),message:dialog.message()};
+    await dialog.dismiss();
+    return confirmation;
+   });
+   await paymentRemove.press('Enter');
+   const confirmation=await deletion;
+   assert.equal(confirmation.type,'confirm');checks++;
+   assert.match(confirmation.message,/Eliminar el pago de Inscripción de ejemplo.*\$12\.50.*pendiente/);checks++;
+   assert.equal(await paymentRemove.evaluate(e=>e===document.activeElement),true,'dismissing deletion keeps row focus '+width);checks++;
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePaymentEdit,'cancel actions preserve payment and balances '+width);checks++;
+   if(width===320){
+    await paymentEdit.press('Enter');
+    await paymentModal.waitFor();
+    await page.goBack();
+    await page.locator('#account-balances').waitFor();
+    assert.equal(await page.locator('#bill-history-modal').evaluate(e=>e.open),false,'browser Back closes the calendar modal');checks++;
+    await page.locator('#bank-account-name').focus();
+    assert.equal(await page.locator('#bank-account-name').evaluate(e=>e===document.activeElement),true,'accounts is interactive after browser Back');checks++;
+    await page.goForward();
+    await billHistory.waitFor();
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePaymentEdit,'browser navigation preserves the payment');checks++;
+   }
    await historyYear.selectOption(String(Number(year)-1));
    assert.match(await page.locator('#bill-history').innerText(),/Pago de otro año/);checks++;
    assert.doesNotMatch(await page.locator('#bill-history').innerText(),/Inscripción de ejemplo/);checks++;
