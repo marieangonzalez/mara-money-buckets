@@ -17,6 +17,7 @@ Aplicación para gestionar cuentas, movimientos y metas financieras con autentic
 - Carga de borradores de metas por nombre de cuenta. Cargar y calcular no guarda; aplicar actualiza únicamente el plan, los destinos y el reparto futuro de la sesión actual. Los borradores personales con importes privados no se incluyen en este repositorio.
 - Calendario de pagos con tabla horizontal, búsqueda y filtros por estado, categoría y cuenta bancaria. Se puede ordenar por vencimiento, cantidad o categoría. La casilla de pago pide confirmación, guarda cada ocurrencia en el historial y avanza el vencimiento si es recurrente. El historial se puede consultar por mes y año. Los gastos bancarios se registran en su propio formulario.
 - El resumen del calendario incluye los pendientes hasta el fin del mes, con vencimientos anteriores, los pagos registrados en el mes, los próximos siete días incluyendo hoy y lo que falta reservar según el saldo registrado en cada cuenta.
+- En el historial se puede corregir la fecha real o el importe de un pago. Al eliminar el último pago de un calendario que mantiene la misma programación, el vencimiento vuelve a quedar pendiente y los pagos anteriores se conservan. La confirmación indica si se restaurará el vencimiento.
 
 ## Datos y seguridad
 

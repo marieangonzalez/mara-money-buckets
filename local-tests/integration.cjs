@@ -351,6 +351,106 @@ const financialData=({syncWriteId,...data})=>data;
    historyWrites.stop();
    assert.deepEqual(historyWrites.methods,[]);
    assert.deepEqual(await read(a),afterPayment);checks++;
+   // Correct a real payment without touching the bank ledger.
+   const otherBeforeCorrections=await read(b);
+   const editHistory=page.locator('[data-history-edit="'+recurring.id+'"][data-history-due="'+due+'"]');
+   const earlierPaymentDay=await page.evaluate(day=>shiftBillDay(day,-1),due);
+   await editHistory.click();
+   await page.locator('#bill-history-edit-day').fill(earlierPaymentDay);
+   await page.locator('#bill-history-edit-amount').fill('99');
+   const beforeEditCancel=await read(a);
+   await page.locator('#bill-history-cancel').click();
+   assert.deepEqual(await read(a),beforeEditCancel);
+   await editHistory.click();
+   await page.locator('#bill-history-edit-day').fill(earlierPaymentDay);
+   await page.locator('#bill-history-edit-amount').fill('99');
+   await page.locator('#bill-history-form button[type=submit]').click();
+   await synced();
+   const corrected=(await read(a)).data;
+   assert.deepEqual(financialData(corrected),{
+     ...financialData(billAfter),
+     bills:[{...billAfter.bills[0],lastPaid:{due,day:earlierPaymentDay}}],
+     billHistory:[{...billAfter.billHistory[0],day:earlierPaymentDay,amount:9900}]
+   });
+   await editHistory.click();
+   await page.locator('#bill-history-edit-day').fill(billAfter.billHistory[0].day);
+   await page.locator('#bill-history-edit-amount').fill('100');
+   await page.locator('#bill-history-form button[type=submit]').click();
+   await synced();checks++;
+   // Simulate marking the following recurrence by mistake, then undo it.
+   const nextDue=billAfter.bills[0].due;
+   page.once('dialog',dialog=>dialog.accept());
+   await recurringCheckbox.click();await synced();
+   const withAccidentalPayment=(await read(a)).data;
+   assert.deepEqual(withAccidentalPayment.billHistory.map(payment=>payment.due),[due,nextDue]);
+   assert.deepEqual(withAccidentalPayment.billHistory[0],billAfter.billHistory[0]);
+   assert.equal(withAccidentalPayment.bills[0].due,await page.evaluate(day=>shiftBillDay(day,14),nextDue));
+   const removeHistory=page.locator('[data-history-remove="'+recurring.id+'"][data-history-due="'+nextDue+'"]');
+   const beforeDeleteCancel=await read(a);
+   const deleteCancelledWrites=observeMoneyWrites();
+   page.once('dialog',dialog=>dialog.dismiss());
+   await removeHistory.click();
+   await synced();
+   deleteCancelledWrites.stop();
+   assert.deepEqual(deleteCancelledWrites.methods,[]);
+   assert.deepEqual(await read(a),beforeDeleteCancel);
+   page.once('dialog',dialog=>dialog.accept());
+   await removeHistory.click();await synced();
+   const undone=await read(a);
+   assert.notEqual(undone.updated_at,beforeDeleteCancel.updated_at);
+   assert.deepEqual(financialData(undone.data),financialData(billAfter));
+   assert.deepEqual(await read(b),otherBeforeCorrections);
+   assert.match(await page.locator('#bill-history-status').innerText(),/pendiente nuevamente/);checks++;
+   const reloadWrites=observeMoneyWrites();
+   await page.reload();await page.waitForFunction(()=>ready);
+   await navigate('calendar-title');
+   await page.locator('#bill-history-details > summary').click();
+   await editHistory.waitFor();
+   assert.equal(await removeHistory.count(),0);
+   assert.equal(await recurringCheckbox.getAttribute('data-bill-due'),nextDue);
+   assert.equal(await recurringCheckbox.isChecked(),false);
+   await synced();
+   reloadWrites.stop();
+   assert.deepEqual(reloadWrites.methods,[]);
+   assert.deepEqual(await read(a),undone);
+   assert.deepEqual(await read(b),otherBeforeCorrections);checks++;
+   // A manual frequency edit can coincide with the next date under the new rule.
+   await addBill({name:'Recurrencia reprogramada ficticia',category:'Servicios de prueba',amount:'14',frequency:'weekly',due});
+   const replanned=(await read(a)).data.bills.find(bill=>bill.name==='Recurrencia reprogramada ficticia');
+   assert.ok(replanned);
+   page.once('dialog',dialog=>dialog.accept());
+   await billCheckbox(replanned.id).click();await synced();
+   const paidReplanned=(await read(a)).data;
+   assert.equal(paidReplanned.bills.find(bill=>bill.id===replanned.id).due,await page.evaluate(day=>shiftBillDay(day,7),due));
+   assert.deepEqual(paidReplanned.billHistory.find(payment=>payment.id===replanned.id).schedule,{
+     frequency:'weekly',anchor:Number(due.slice(-2))
+   });
+   const editSchedule=page.locator('[data-bill-edit="'+replanned.id+'"]');
+   await editSchedule.click();
+   await page.locator('#bill-frequency').selectOption('biweekly');
+   await page.locator('#bill-due').fill(nextDue);
+   await page.locator('#bill-save').click();await synced();
+   const manuallyMoved=await read(a);
+   const savedSchedule=manuallyMoved.data.bills.find(bill=>bill.id===replanned.id);
+   assert.equal(savedSchedule.frequency,'biweekly');
+   assert.equal(savedSchedule.due,nextDue);
+   assert.equal(savedSchedule.scheduleChangedAfter,due);
+   await page.reload();await page.waitForFunction(()=>ready);
+   await navigate('calendar-title');
+   await page.locator('#bill-history-details > summary').click();
+   const removeReplannedPayment=page.locator('[data-history-remove="'+replanned.id+'"][data-history-due="'+due+'"]');
+   page.once('dialog',dialog=>dialog.accept());
+   await removeReplannedPayment.click();await synced();
+   const afterReplannedRemoval=await read(a);
+   assert.deepEqual(financialData(afterReplannedRemoval.data),{
+     ...financialData(manuallyMoved.data),
+     bills:manuallyMoved.data.bills.map(bill=>bill.id===replanned.id?{...bill,lastPaid:null}:bill),
+     billHistory:manuallyMoved.data.billHistory.filter(payment=>payment.id!==replanned.id)
+   });
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('[data-bill-remove="'+replanned.id+'"]').click();await synced();
+   assert.deepEqual(financialData((await read(a)).data),financialData(undone.data));
+   assert.deepEqual(await read(b),otherBeforeCorrections);checks++;
    assert.equal(await page.locator('#bill-category-options option[value="Servicios de prueba"]').count(),1);
    await addBill({name:'Pago único ficticio',category:'servicios de prueba',amount:'25',frequency:'once',due});
    const billWithOneTime=(await read(a)).data;

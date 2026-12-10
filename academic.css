@@ -317,7 +317,20 @@ td button, .money { white-space: nowrap; }
   background: var(--bill-row-bg);
 }
 #bill-list .bill-table { min-width: 69rem; }
-.bill-table.bill-history-table { min-width: 46rem; }
+.bill-table.bill-history-table { min-width: 55rem; }
+#bill-history-modal { width:min(520px,calc(100% - 24px)); }
+#bill-history-modal .bucket-modal-header { align-items: flex-start; margin-bottom: 10px; }
+#bill-history-modal-title {
+  margin: 0;
+  color: var(--bill-heading);
+  font: 500 clamp(1.2rem, 4vw, 1.65rem)/1.35 var(--heading-font);
+}
+#bill-history-close { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 1.5rem; }
+#bill-history-form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+#bill-history-form input { width:100%; }
+#bill-history-edit-error:empty { margin: 0; }
+#bill-history-edit-error:not(:empty) { color:#9b2340; }
+#bill-history-status:not(:empty) { margin-top:10px; }
 .bill-table.bill-funding-table { min-width: 32rem; }
 .bill-table th, .bill-table td {
   padding: 8px 10px;
@@ -430,8 +443,8 @@ td button, .money { white-space: nowrap; }
 }
 .bill-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bill-actions button { min-height: 36px; padding: 5px 9px; border-radius: 9px; font-size: .84rem; }
-.bill-actions button[data-bill-remove] { color: #8f2338; background: #fff1f3; border-color: #f1d0d8; }
-.bill-actions button[data-bill-remove]:hover:enabled { background: #f9dfe5; }
+.bill-actions button:is([data-bill-remove], [data-history-remove]) { color: #8f2338; background: #fff1f3; border-color: #f1d0d8; }
+.bill-actions button:is([data-bill-remove], [data-history-remove]):hover:enabled { background: #f9dfe5; }
 .bill-status-chip {
   display: inline-block;
   padding: 3px 8px;
