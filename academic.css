@@ -723,3 +723,11 @@ html { scroll-padding-top: calc(var(--nav-height, 58px) + 12px); }
 #goal-plan-message:empty { display:none; }
 #goal-plan-result { margin-bottom:18px; }
 .bucket-purpose { margin:0; color:#665171; font-size:.92rem; }
+
+.bank-institution { margin-block:18px; }
+.bank-account-card,.bank-transaction { border:1px solid #d9c1f0; border-radius:18px; padding:18px; margin-block:12px; background:linear-gradient(145deg,#fff,#f1e6fa); overflow-wrap:anywhere; }
+.bank-account-card:nth-of-type(even) { background:linear-gradient(145deg,#fff,#fce8f1); }
+.bank-positive { color:#21633b; font-weight:700; }
+.bank-negative { color:#ac263c; font-weight:700; }
+.bank-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+.bank-filters select,.bank-filters input { width:100%; min-width:0; }

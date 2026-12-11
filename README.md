@@ -1,5 +1,7 @@
 # Money Smart Buckets
 
+La integración **local de Plaid Sandbox** está documentada en [Configuración privada y uso](local-tests/PLAID-SANDBOX.md), con sus [resultados de pruebas](local-tests/PLAID-RESULTS.md). No requiere modificar Supabase de producción ni publicar la aplicación.
+
 Aplicación para gestionar cuentas, movimientos y metas financieras con autenticación y sincronización mediante Supabase.
 
 ## Diseño y funciones
@@ -43,6 +45,14 @@ El reinicio exige sincronización completa. Al confirmar los balances a $0, la a
 - local-tests/integration.cjs prueba los flujos financieros y la sincronización contra Auth y PostgreSQL/RLS de una instancia local independiente de Supabase. Usa cuentas ficticias y comprueba que el reinicio individual conserva los datos y el acceso del segundo usuario.
 
 Las pruebas nunca usan cuentas reales. test-assets.cjs sirve los estilos e imágenes de forma aislada; las pruebas simuladas bloquean Supabase. La integración rechaza cualquier API_URL diferente de http://127.0.0.1:54321 y no usa claves de administración. Las imágenes y las fuentes se verifican sin sustituir las credenciales de producción.
+
+## Preparación de Plaid Production
+
+La [revisión final de seguridad](local-tests/FINAL-SECURITY-REVIEW.md) contiene las correcciones, pruebas finales, recuperación de conexiones y el orden de publicación. Sustituye las conclusiones de la validación anterior. La publicación y el piloto real siguen pendientes.
+
+La rama `feature/plaid-production-preparation` añade una función independiente para producción, deshabilitada por defecto en cliente y servidor, con autorización por UUID, retorno OAuth y protección contra conexiones repetidas. Solo utiliza Transactions y Balance; las cuentas manuales y la revisión explícita de movimientos se conservan.
+
+Los resultados y límites de la validación local están en [PLAID-PRODUCTION-RESULTS.txt](local-tests/PLAID-PRODUCTION-RESULTS.txt). La guía privada está en `local-tests/private/PRODUCCION-CONFIGURACION.txt`, ignorada por Git junto con las capturas. Las pruebas bancarias de servidor usan claves generadas por el stack local en memoria y HTTP Plaid simulado. No implican despliegue ni validación bancaria real.
 
 ## Repetir las pruebas
 
