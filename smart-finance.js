@@ -90,6 +90,19 @@ function forecastCash({start,days,accounts,events}){
   }
   return {start,end,initial:own.reduce((s,a)=>s+a.balance,0),income,expenses,largestGap,firstGap,points,alerts,unassigned,external,accounts:own.map(a=>({id:a.id,balance:a.balance,projected:a.current,protected:a.protected,minimumFree:a.min,firstGap:a.firstGap}))};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash};
+function estimateFederalTax({year,netProfit,ssWages,medicareWages,filing,spouseMedicare=0}){
+  const caps={2026:18450000,2027:19230000};
+  const thresholds={single:20000000,separate:12500000,joint:25000000};
+  const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000;
+  if(!Object.hasOwn(caps,year)||!Object.hasOwn(thresholds,filing)||![netProfit,ssWages,medicareWages,spouseMedicare].every(valid)||filing!=="joint"&&spouseMedicare!==0)throw Error("Año, situación o importes no admitidos.");
+  const round=(n,p,d)=>Number((BigInt(n)*BigInt(p)+BigInt(d)/2n)/BigInt(d));
+  const raw=round(netProfit,9235,10000);
+  const seBase=raw>=40000?raw:0;
+  const social=round(Math.min(seBase,Math.max(0,caps[year]-ssWages)),124,1000);
+  const medicare=round(seBase,29,1000);
+  const additionalReview=seBase+medicareWages+spouseMedicare>thresholds[filing];
+  return {year,cap:caps[year],seBase,social,medicare,total:social+medicare,employeeSocial:round(Math.min(ssWages,caps[year]),62,1000),employeeMedicare:round(medicareWages,145,10000),additionalReview};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
