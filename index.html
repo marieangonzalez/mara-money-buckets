@@ -545,8 +545,8 @@ body.cloud-locked #home-overview { display:none; }
 <label>Fecha <input id="day" type="date" required></label>
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
-<label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
-<button id="save-entry">Registrar y repartir</button>
+<label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
+<div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
 </section>
@@ -1556,6 +1556,31 @@ function smartPersonalSummary(data,start,end){
   return {income,external,ownExpense,thirdExpense,reimbursements,pending,ownBalance:sum(posted.filter((_,i)=>active(i)&&!managed(i))),managedBalance:sum(posted.filter((_,i)=>active(i)&&managed(i)))};
 }
 
+function exactPartRates(parts,amount){
+  if(!boundedInt(amount,1,maxIncome)||!Array.isArray(parts)||!parts.every(p=>boundedInt(p,0,amount))||sum(parts)!==amount)throw Error('El reparto exacto no suma el ingreso.');
+  const scaled=parts.map(p=>p*10000),rates=scaled.map(p=>Math.floor(p/amount));
+  const order=parts.map((_,i)=>i).sort((a,b)=>scaled[b]%amount-scaled[a]%amount||a-b);
+  for(const i of order.slice(0,10000-sum(rates)))rates[i]++;
+  return rates;
+}
+function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
+  if(!boundedInt(amount,1,maxIncome)||!validDay(day)||!boundedInt(source,0,data.accounts.length-1)||data.removedAccounts?.includes(source)||isManaged(data,source))throw Error('Selecciona un ingreso propio y una cuenta activa.');
+  if(typeof engine!=='function')throw Error('No se pudo cargar el motor inteligente.');
+  const input=smartProposalInput(data,amount,day,data.smartFinance);
+  if(overflow!==undefined)input.overflowId=overflow===null?null:String(overflow);
+  const incoming=data.accounts.map(()=>0);
+  for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))incoming[i]+=e.parts[i];
+  const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required}));
+  for(const a of input.accounts)if(!a.managed)a.balance+=incoming[Number(a.id)];
+  const proposal=engine(input),parts=data.accounts.map(()=>0);
+  for(const r of proposal.rows)parts[Number(r.id)]=r.allocated;
+  parts[source]+=proposal.retained;
+  if(parts.some((p,i)=>p&&(isManaged(data,i)||data.removedAccounts?.includes(i))))throw Error('El reparto incluye una cuenta no elegible.');
+  const rates=exactPartRates(parts,amount);
+  const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)])}));
+  return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
@@ -1575,10 +1600,11 @@ function validate(data) {
     if (!entry || !validDay(entry.day) || !boundedInt(entry.amount,1,maxIncome)
         || !boundedInt(entry.source,0,accounts.length-1) || !validRates(entry.rates,accounts.length)
         || !vector(entry.parts,accounts.length,x => boundedInt(x,0,entry.amount))
-        || !allocate(entry.amount,entry.rates).every((part,index) => part === entry.parts[index])
+        || !(entry.adaptive===true ? sum(entry.parts)===entry.amount && exactPartRates(entry.parts,entry.amount).every((r,i)=>r===entry.rates[i]) : allocate(entry.amount,entry.rates).every((part,index) => part === entry.parts[index]))
         || !vector(entry.done,accounts.length,(x,index) => typeof x === 'boolean' && (!x || (index !== entry.source && entry.parts[index] > 0)))) throw Error('El respaldo contiene un ingreso o una transferencia inválida.');
     const result = {day:entry.day,amount:entry.amount,source:entry.source,rates:entry.rates,parts:entry.parts,done:entry.done};
     if (entry.archived === true) result.archived = true;
+    if(entry.adaptive!==undefined){if(entry.adaptive!==true||entry.external)throw Error('Reparto adaptativo inválido.');result.adaptive=true;}
     if(entry.external!==undefined){if(entry.external!==true||entry.rates[entry.source]!==10000)throw Error('Aportación externa inválida.');result.external=true;}
     if (entry.cancelled !== undefined) {
       if (!Array.isArray(entry.cancelled) || entry.cancelled.length > accounts.length
@@ -1739,7 +1765,7 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
-  goalProposalTicket=null;
+  goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
@@ -2010,7 +2036,16 @@ function selectedIncomeRates(day,source) {
     ? state.accounts.map((_,index)=>index===source?10000:0) : [...incomeRates(day)];
 }
 
+let adaptiveTicket=null;
+function adaptiveSelected(){return el('income-allocation').value==='adaptive'&&el('source').value!==''&&!isManaged(state,Number(el('source').value));}
 function renderPreview() {
+  adaptiveTicket=null;el('adaptive-approve').checked=false;
+  el('save-entry').disabled=!ready||!activeIndices().length;
+  el('save-entry').textContent=el('income-allocation').value==='direct'?'Registrar aporte en esta cuenta':'Registrar y repartir';
+  el('income-allocation').querySelector('option[value="adaptive"]').disabled=!state.smartFinance;
+  if(!state.smartFinance&&el('income-allocation').value==='adaptive')el('income-allocation').value='split';
+  const adaptive=adaptiveSelected();el('adaptive-options').hidden=!adaptive;
+  if(adaptive){renderAdaptivePreview();return;}
   const day = el('day').value;
   const rates = selectedIncomeRates(day,el('source').value===''?-1:Number(el('source').value));
   const hasNextPlan = day >= nextPlanStart && state.nextRates !== null;
@@ -2085,7 +2120,7 @@ function renderHistory(openEntryIndex) {
       const action = move && !entry.archived && !entry.cancelled?.includes(index) ? transferButton(entry,entryIndex,index) : '';
       return row([bucketLabel(index),pct(entry.rates[index]),cash(part),stateChip(status,move ? (entry.done[index] ? 'done' : 'pending') : 'neutral'),action]);
     });
-    return heading+'<details '+(entryIndex === openEntryIndex ? 'open' : '')+'><summary>'+(entry.external?'Aportación externa ':'Ingreso ')+(entryIndex+1)+' · '+money(entry.amount)+' · '+pending+' pendientes</summary><p>Ingreso recibido en <strong>'+safe(state.accounts[entry.source])+'</strong>.'+(entry.archived ? ' Anterior al restablecimiento.' : '')+'</p>'+removeButton('entries',entryIndex,'Eliminar ingreso')+table(['Bucket','Porcentaje','Importe','Estado','Acción'],rows)+'</details>';
+    return heading+'<details '+(entryIndex === openEntryIndex ? 'open' : '')+'><summary>'+(entry.external?'Aportación externa ':entry.adaptive?'Ingreso adaptativo ':'Ingreso ')+(entryIndex+1)+' · '+money(entry.amount)+' · '+pending+' pendientes</summary><p>Ingreso recibido en <strong>'+safe(state.accounts[entry.source])+'</strong>.'+(entry.archived ? ' Anterior al restablecimiento.' : '')+'</p>'+removeButton('entries',entryIndex,'Eliminar ingreso')+table(['Bucket','Porcentaje','Importe','Estado','Acción'],rows)+'</details>';
   }).join('') : '<p class="muted">Todavía no hay ingresos registrados.</p>';
 }
 function renderExpenses() {
@@ -3236,6 +3271,36 @@ for (const link of document.querySelectorAll('a[href="#settings"]')) {
 }
 el('source').addEventListener('change',renderPreview);
 el('income-allocation').addEventListener('change',()=>{el('save-entry').textContent=el('income-allocation').value==='direct'?'Registrar aporte en esta cuenta':'Registrar y repartir';renderPreview();});
+function renderAdaptivePreview(){
+  const day=el('day').value,amount=units(el('amount').value),source=Number(el('source').value);
+  const select=el('adaptive-overflow'),previous=select.value;
+  select.innerHTML='<option value="default">Usar mi regla guardada</option><option value="retain">Dejar excedente en origen</option>'+options(activeIndices().filter(i=>!isManaged(state,i)));
+  select.value=[...select.options].some(o=>o.value===previous)?previous:'default';
+  el('plan').textContent='Distribución adaptativa según tus metas, reservas y vencimientos. El saldo de origen no incluye este ingreso hasta registrarlo.';
+  el('save-entry').textContent='Registrar distribución aprobada';el('save-entry').disabled=true;
+  try{
+    if(!ready||!cloudUser||cloudConflict)throw Error('Inicia sesión y revisa la sincronización.');
+    if(day!==localDay())throw Error('La distribución inteligente usa el saldo actual: registra únicamente ingresos recibidos hoy. Usa el reparto fijo para fechas anteriores.');
+    if(!boundedInt(amount,1,maxIncome))throw Error('Indica un ingreso válido.');
+    const overflow=select.value==='default'?undefined:select.value==='retain'?null:Number(select.value);
+    const r=adaptiveIncomeProposal(state,{amount,source,day,overflow,engine:SmartFinance.proposeAllocation});
+    const rows=r.proposal.rows.map(x=>{const i=Number(x.id);return row([bucketLabel(i),cash(x.base),cash(r.entry.parts[i]),x.target===null?'Sin meta':money(x.target),i===source?'Dejar en cuenta':r.entry.parts[i]?'Transferencia pendiente':'Sin movimiento']);});
+    const pending=r.gaps.filter(g=>g.pending>0),short=r.gaps.filter(g=>g.afterNewTransfer>0);
+    el('preview').innerHTML='<h4>Propuesta inteligente</h4>'+table(['Bucket','Habitual','Propuesto exacto','Meta','Acción'],rows)+'<p>Excedente antes de redistribuir: '+money(r.proposal.overflowBefore)+' · Sin reasignar (permanece en origen): '+money(r.retained)+'.</p>'
+      +(pending.length?'<p class="note">Se consideraron '+money(sum(pending.map(g=>g.pending)))+' de transferencias entrantes pendientes para no reservar dos veces la misma meta. No son saldo bancario confirmado; complétalas o revísalas antes de gastar.</p>':'')
+      +(short.length?'<p class="error">Aun completando las nuevas asignaciones, las obligaciones y reservas requieren atención: '+short.map(g=>safe(state.accounts[g.account])+' ('+money(g.afterNewTransfer)+')').join(', ')+'. No se cuentan entradas pendientes como saldo confirmado en este aviso.</p>':'')
+      +'<p class="muted">Las contribuciones se priorizan si están registradas en el calendario o en reservas protegidas; el estimador anual no genera aportaciones por sí solo.</p>';
+    adaptiveTicket={entry:r.entry,epoch:cloudEpoch,user:cloudUser.id,state:JSON.stringify(state),day,amount,source,overflow:select.value};
+  }catch(e){el('preview').textContent=e.message;}
+}
+function checkAdaptiveTicket(){
+  const t=adaptiveTicket;
+  if(!t||!ready||!cloudUser||cloudConflict||!el('adaptive-approve').checked||t.epoch!==cloudEpoch||t.user!==cloudUser.id||t.state!==JSON.stringify(state)||t.day!==localDay()||t.day!==el('day').value||t.amount!==units(el('amount').value)||t.source!==Number(el('source').value)||t.overflow!==el('adaptive-overflow').value)throw Error('La propuesta cambió. Revisa y aprueba el reparto actualizado.');
+  return t.entry;
+}
+el('adaptive-overflow').addEventListener('change',renderPreview);
+el('adaptive-approve').addEventListener('change',()=>{el('save-entry').disabled=!adaptiveTicket||!el('adaptive-approve').checked;});
+
 el('entry').addEventListener('submit',event => {
   event.preventDefault();
   const day = el('day').value;
@@ -3251,13 +3316,16 @@ el('entry').addEventListener('submit',event => {
   }
   const rates = selectedIncomeRates(day,source);
   if(isManaged(state,source)&&day>localDay()){say('Registra la aportación externa después de recibirla.',true);return;}
-  if(!isManaged(state,source)&&rates.some((r,i)=>r&&isManaged(state,i))){say('Las cuentas de terceros deben tener 0% en el reparto propio.',true);return;}
-  const entry = {day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(() => false),...(isManaged(state,source)?{external:true}:{})};
+  if(!adaptiveSelected()&&!isManaged(state,source)&&rates.some((r,i)=>r&&isManaged(state,i))){say('Las cuentas de terceros deben tener 0% en el reparto propio.',true);return;}
+  let entry;
+  if(adaptiveSelected()){
+    try{entry=checkAdaptiveTicket();}catch(e){renderPreview();say(e.message,true);return;}
+  }else entry={day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(()=>false),...(isManaged(state,source)?{external:true}:{})};
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
     el('amount').value = '';el('income-allocation').value='split';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
-    say('Ingreso registrado. Puedes actualizar las transferencias en el historial.');
+    say(entry.adaptive?'Ingreso registrado con el reparto exacto aprobado. Realiza y concilia las transferencias pendientes.':'Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
 });
 let resetTicket=null;
