@@ -1,0 +1,25 @@
+'use strict';
+const fs=require('node:fs');
+const api=require('./smart-finance.js');
+const code=fs.readFileSync(__dirname+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const cutoff=code.indexOf('const el = id =>');
+if(cutoff<0)throw Error('Missing boundary');
+const model=new Function(code.slice(0,cutoff)+'\nreturn {initial,validate,validateSmartConfig,smartProposalInput,add:extendAccounts};')();
+const tests=()=>{
+let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(JSON.stringify({actual:a,expected:b}));n++;};
+const throws=f=>{let ok=false;try{f()}catch{ok=true}eq(ok,true)};
+const empty=model.initial();eq(model.validate(empty).smartFinance,null);
+const data={...model.add(empty,["A","B","C","D"]),rates:[6000,2500,1500,0],opening:[320000,0,0,50000]};
+const config={version:1,profiles:["independent","business"],jurisdiction:"PR",horizon:30,rules:[{account:0,role:"responsibilities",target:325000,protected:0,priority:10},{account:3,role:"managed",target:null,protected:0,priority:0}],overflow:2,tax:{year:2027,income:10000,social:20000,medicare:1000,paid:0,reserved:0,periods:12}};
+const checked=model.validate({...data,smartFinance:config});eq(checked.smartFinance,config);
+eq(model.validate({...checked,opening:[100,200,300,400]}).smartFinance,config);
+const p=api.proposeAllocation(model.smartProposalInput(checked,33500,"2026-12-11",config));eq(p.rows.map(r=>r.allocated),[5000,8375,20125,0]);eq(p.retained,0);
+eq(checked.opening,[320000,0,0,50000]);eq(model.validateSmartConfig({...config,overflow:3},data.accounts).overflow,null);
+eq(model.validateSmartConfig(config,data.accounts,[2]).overflow,null);eq(model.validateSmartConfig(config,data.accounts,[3]).rules.length,1);
+throws(()=>model.validateSmartConfig({...config,profiles:[]},data.accounts));throws(()=>model.validateSmartConfig({...config,rules:[config.rules[0],config.rules[0]]},data.accounts));throws(()=>model.validateSmartConfig({...config,horizon:0},data.accounts));throws(()=>model.validateSmartConfig({...config,tax:{...config.tax,paid:-1}},data.accounts));
+const entry={day:"2026-12-10",source:0,amount:10000,rates:[0,10000,0,0],parts:[0,10000,0,0],done:[false,false,false,false]};
+const pending=model.smartProposalInput({...checked,entries:[entry]},33500,"2026-12-11",config);eq(pending.accounts[0].balance,320000);eq(pending.accounts[1].balance,0);
+const changed={...checked,rates:[5000,2500,1500,1000]};throws(()=>api.proposeAllocation(model.smartProposalInput(changed,33500,"2026-12-11",config)));
+return n;
+};
+console.log(tests()+' comprobaciones de integración de lógica superadas');
