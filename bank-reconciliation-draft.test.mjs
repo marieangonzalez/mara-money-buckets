@@ -50,3 +50,18 @@ assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[]}),false);
 assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{...linkedMoney.entries[0],archived:true}]}),false);
 assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{day:tx.date,source:0,amount:1},...linkedMoney.entries]}),true);
 console.log('Persistent bank link tests passed');
+
+const splitItem={...item,transactions:[{...tx,amount:-10}]};
+assert.equal(bankDraft(splitItem,'t',{...money,accounts:['Test','Other'],entries:[{day:tx.date,source:1,amount:2000,parts:[1000,1000],done:[true,false],completedOn:[tx.date,null]}]}).possibleDuplicate,true);
+assert.equal(bankDraft(splitItem,'t',{...money,accounts:['Test','Other'],entries:[{day:tx.date,source:1,amount:2000,parts:[1000,1000],done:[false,false]}]}).possibleDuplicate,true);
+const lostId={...linkedMoney,entries:[{day:tx.date,source:0,amount:2545}]};
+assert.throws(()=>linkBankExisting(doc,other,{...req,transaction_id:'other'},lostId,()=>'00000000-0000-4000-8000-000000000002'),/already linked/);
+const bothMoney={smartSchema:2,accounts:['A','B'],entries:[],expenses:[],manualTransfers:[{source:0,destination:1,day:tx.date,amount:1000,note:''}]};
+const bothItem={id:'both',status:'connected',accounts:[{account_id:'out',bucket:0,bucketName:'A'},{account_id:'in',bucket:1,bucketName:'B'}],transactions:[{...tx,transaction_id:'out',account_id:'out',amount:10},{...tx,transaction_id:'in',account_id:'in',amount:-10}]};
+const bothDoc={items:[bothItem]};
+const outReceipt=linkBankExisting(bothDoc,bothItem,{transaction_id:'out',match:{kind:'transfer',index:0}},bothMoney,()=>mid);
+const inReceipt=linkBankExisting(bothDoc,bothItem,{transaction_id:'in',match:{kind:'transfer',index:0}},bothMoney,()=>{throw Error('ID must be reused');});
+assert.equal(outReceipt.movementId,inReceipt.movementId);
+assert.equal(bankLinkCurrent(outReceipt,bothMoney),true);
+assert.equal(bankLinkCurrent(inReceipt,bothMoney),true);
+console.log('Transfer leg and restored identifier checks passed');

@@ -14,7 +14,8 @@ export function bankDraft(item, transactionId, money) {
   const i = a?.bucket;
   if (!Number.isInteger(i) || i<0 || i>=money.accounts.length || money.removedAccounts?.includes(i) || money.accounts[i]!==a.bucketName) throw Error('Relink bucket');
   const same = r => !r.archived && r.amount===amount && Math.abs(Date.parse(r.day)-date.getTime())<=3*86400000;
-  const possibleDuplicate = Boolean(money.expenses?.some(r=>same(r)&&r.account===i) || money.entries?.some(r=>same(r)&&(r.source===i||r.parts?.[i]===amount)) || money.manualTransfers?.some(r=>same(r)&&(r.source===i||r.destination===i)));
+  const possibleSplitTransfer=(money.entries||[]).some(r=>!r.archived&&(r.parts||[]).some((part,destination)=>destination!==r.source&&!r.cancelled?.includes(destination)&&part===amount&&(t.amount<0?destination:r.source)===i&&Math.abs(Date.parse(r.completedOn?.[destination]||r.day)-date.getTime())<=3*86400000));
+  const possibleDuplicate = Boolean(possibleSplitTransfer || money.expenses?.some(r=>same(r)&&r.account===i) || money.entries?.some(r=>same(r)&&(r.source===i||r.parts?.[i]===amount)) || money.manualTransfers?.some(r=>same(r)&&(r.source===i||r.destination===i)));
   return Object.freeze({itemId:item.id,transactionId:t.transaction_id,account:i,day:t.date,amount,direction:t.amount<0?'inflow':'outflow',possibleDuplicate,requiresClassification:true});
 }
 
@@ -70,7 +71,7 @@ export function linkBankExisting(doc,item,body,money,makeId) {
  if(all.some(r=>r!==record&&typeof r.bankMovementId==='string'&&r.bankMovementId.toLowerCase()===id))throw Error('Duplicate movement identifier');
  const receipt={movementId:id,kind:m.kind,account:draft.account,bucketName:money.accounts[draft.account],day:draft.day,amount:draft.amount,direction:draft.direction,...(m.destination===undefined?{}:{destination:m.destination})};
  const leg=r=>r.kind==='income'||r.kind==='expense'?r.kind:r.kind+':'+(r.destination??'manual')+':'+r.direction;
- if(doc.items.some(i=>i.transactions?.some(t=>t.reconciliation?.movementId===id&&leg(t.reconciliation)===leg(receipt))))throw Error('Financial movement leg already linked');
+ if(doc.items.some(i=>i.transactions?.some(t=>t.reconciliation&&leg(t.reconciliation)===leg(receipt)&&(t.reconciliation.movementId===id||['account','bucketName','day','amount','direction'].every(k=>t.reconciliation[k]===receipt[k])))))throw Error('Financial movement leg already linked');
  record.bankMovementId=id;money.smartSchema=3;
  const t=item.transactions.find(x=>x.transaction_id===body.transaction_id);
  t.reconciliation=receipt;t.decision='linked';

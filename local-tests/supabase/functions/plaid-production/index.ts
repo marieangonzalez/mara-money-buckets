@@ -112,7 +112,7 @@ Deno.serve(async req=>{
       linkBankExisting(doc,item,body,moneyRow.data,()=>crypto.randomUUID());
       financial=moneyRow.data;financialRevision=moneyRow.updated_at;
      }else{
-     if(!['existing','ignore','reopen'].includes(body.kind))throw Error('Direct financial import is disabled; use the financial forms');
+     if(!['ignore','reopen'].includes(body.kind))throw Error('Direct financial import is disabled; use the financial forms');
      review(item,body,moneyRow.data);
      }
     }

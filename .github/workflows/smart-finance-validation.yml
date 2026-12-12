@@ -20,7 +20,7 @@ jobs:
       - run: |
           for file in smart-*-tests.cjs; do node "$file" || exit 1; done
           node local-tests/plaid-core-tests.mjs
-          if [ -f bank-reconciliation-draft.test.mjs ]; then node bank-reconciliation-draft.test.mjs; fi
+          if [ -f bank-reconciliation-draft.test.mjs ]; then cmp bank-reconciliation-draft.mjs local-tests/supabase/functions/_shared/bank-reconciliation.mjs && node bank-reconciliation-draft.test.mjs; fi
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -101,6 +101,10 @@ assert.deepEqual(linkedMoney.data.opening,modern.opening);checks++;
 assert.equal((await call({...validLink,money_revision:linkedMoney.updated_at})).status,400);checks++;
 assert.equal((await call({action:'sync',item_id:id})).data.items[0].transactions[0].reconciliation.movementId,receipt.movementId);checks++;
 assert.deepEqual(await readMoney(),linkedMoney);checks++;
+const reopened=await call({action:'review',item_id:id,transaction_id:'t',kind:'reopen',money_revision:linkedMoney.updated_at});
+assert.equal(reopened.status,200);assert.equal(reopened.data.items[0].transactions[0].decision,'review');assert.equal(reopened.data.items[0].transactions[0].reconciliationHistory[0].movementId,receipt.movementId);assert.deepEqual(await readMoney(),linkedMoney);checks++;
+assert.equal((await call({action:'review',item_id:id,transaction_id:'t',kind:'existing',money_revision:linkedMoney.updated_at})).status,400);checks++;
+assert.equal((await call({...validLink,money_revision:linkedMoney.updated_at})).data.items[0].transactions[0].reconciliation.movementId,receipt.movementId);checks++;
 assert.equal((await admin('mara_money_data?user_id=eq.'+a.user.id,'PATCH',{data:modern})).ok,false,'Reject format downgrade');checks++;
 const next=await call({action:'link'});assert.equal(next.status,200);assert.equal((await call({...exchange,session_id:next.data.session_id})).status,400);assert.equal(exchanges,1);checks++;
 // Mismatch consumes the session, removes the provider Item, and retains reservation.
