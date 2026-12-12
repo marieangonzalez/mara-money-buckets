@@ -4192,7 +4192,19 @@ el('bank-review').addEventListener('submit',event=>{
    return;
   }
   if(!['existing','ignore'].includes(fields.get('kind')))throw Error('La importación directa está deshabilitada. Usa los formularios financieros.');
-  if(!confirm('¿Confirmar esta revisión bancaria? No cambiará tus saldos registrados.'))return;
+  if(fields.get('kind')==='existing'){
+   const owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision;
+   const {bankDraft,bankMatches}=await import('./bank-reconciliation-draft.mjs');
+   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||cloudRevision!==revision||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Los datos cambiaron. Vuelve a revisar.');
+   const item=bankData.items.find(i=>i.id===form.dataset.item);
+   const draft=bankDraft(item,form.dataset.bankReview,state);
+   const matches=bankMatches(draft,state);
+   const labels={income:'Ingreso',expense:'Gasto',transfer:'Transferencia manual','allocation-transfer':'Transferencia de reparto completada'};
+   const detail=matches.slice(0,10).map(m=>labels[m.kind]+' · registro '+(m.index+1)).join('\n');
+   if(!matches.length)throw Error('No se encontró un movimiento activo con la misma fecha, importe, cuenta y dirección. Revisa el historial; no se marcará automáticamente.');
+   if(matches.length!==1)throw Error('Hay '+matches.length+' coincidencias posibles. No se puede identificar un movimiento único. Revisa el historial antes de conciliar.\n'+detail);
+   if(!confirm('Coincidencia exacta encontrada: '+detail+'. ¿Confirmas que corresponde a esta transacción bancaria? No se modificarán saldos. Esta revisión no crea un vínculo permanente.'))return;
+  }else if(!confirm('¿Confirmar esta revisión bancaria? No cambiará tus saldos registrados.'))return;
   bankReviewWriting=true;
   try {
    const result=await bankRequest({action:'review',item_id:form.dataset.item,transaction_id:form.dataset.bankReview,kind:fields.get('kind'),destination:null,money_revision:cloudRevision});
