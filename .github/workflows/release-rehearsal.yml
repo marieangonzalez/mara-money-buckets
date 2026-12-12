@@ -1,0 +1,51 @@
+name: Release rehearsal (no deployment)
+on:
+  push:
+    branches: [feature/release-readiness]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restore-and-migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: smart_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d smart_fixture"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Rehearse backup and additive migrations
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash local-tests/rehearse-release.sh
+  prepare-migration-and-static-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --prefix local-tests
+      - name: Generate migration name with pinned CLI
+        run: |
+          node local-tests/node_modules/supabase/dist/supabase.js --version
+          node local-tests/node_modules/supabase/dist/supabase.js migration new --help
+          node local-tests/node_modules/supabase/dist/supabase.js migration new protect_money_smart_format --workdir local-tests
+          mapfile -t new_files < <(find local-tests/supabase/migrations -maxdepth 1 -name '*_protect_money_smart_format.sql')
+          test "${#new_files[@]}" -eq 1
+          cp local-tests/smart-format-guard.candidate.sql "${new_files[0]}"
+          cmp local-tests/smart-format-guard.candidate.sql "${new_files[0]}"
+          echo "GENERATED_MIGRATION=$(basename "${new_files[0]}")"
+          sha256sum "${new_files[0]}"
+      - name: Validate static release package (not deployed)
+        run: |
+          node local-tests/package-release.cjs "$RUNNER_TEMP/smart-preview"
+          cd "$RUNNER_TEMP/smart-preview"
+          sha256sum --check SHA256SUMS.txt

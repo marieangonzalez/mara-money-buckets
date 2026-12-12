@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const root=path.resolve(__dirname,'..'),out=path.resolve(process.argv[2]||'release-preview');
+assert.ok(!fs.existsSync(out),'Output directory must be new');
+const allowed=['index.html','academic.css','smart-dashboard.css','smart-finance.js','bank-reconciliation-draft.mjs','smart-finance-preview.html','smart-finance-preview.js','images/ahorros.png','images/finanzas.png','images/gastos.png','images/ingresos.png','fonts/DynaPuff-OFL.txt','fonts/Quicksand-OFL.txt','fonts/dynapuff.woff2','fonts/quicksand.woff2'];
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+assert.match(html,/const bankProductionEnabled\s*=\s*false/);
+assert.doesNotMatch(html,/const bankProductionEnabled\s*=\s*true/);
+for(const relative of allowed){
+ const source=path.join(root,relative);
+ assert.ok(fs.lstatSync(source).isFile(),'Not a regular asset: '+relative);
+ const dest=path.join(out,relative);
+ fs.mkdirSync(path.dirname(dest),{recursive:true});
+ fs.copyFileSync(source,dest,fs.constants.COPYFILE_EXCL);
+}
+const manifest=allowed.sort().map(name=>crypto.createHash('sha256').update(fs.readFileSync(path.join(out,name))).digest('hex')+'  '+name);
+fs.writeFileSync(path.join(out,'SHA256SUMS.txt'),manifest.join('\n')+'\n',{flag:'wx'});
+console.log('PASS: '+allowed.length+' explicitly allowed static files; production banking disabled. No tests, database dumps, migrations, .env or server files included.');
