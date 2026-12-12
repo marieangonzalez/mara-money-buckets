@@ -1540,7 +1540,7 @@ function smartProposalInput(data,amount,day,config) {
     const r=plan.rules.find(r=>r.account===i);
     const managed=['managed','ivu'].includes(r?.role);
     const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==i? n : n+e.parts.reduce((s,p,j)=>s+(j!==i&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
-    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,bills.rows,true),priority:r?.priority??0,managed};
+    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,bills.rows,true)+subBucketCoupleReserve(data,i),priority:r?.priority??0,managed};
   })};
 }
 
@@ -1554,7 +1554,7 @@ function smartForecastInput(data,day,days,planIncome,newBill,stress=0){
   const outgoing=Array(data.accounts.length).fill(0);
   for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))outgoing[e.source]+=e.parts[i];
   const subRows=billForecast(data.bills,posted,removed,day,days).rows;
-  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:(rule?.protected||0)+subBucketExtra(data,i,subRows),managed:['managed','ivu'].includes(rule?.role)};});
+  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:(rule?.protected||0)+subBucketExtra(data,i,subRows)+subBucketCoupleReserve(data,i),managed:['managed','ivu'].includes(rule?.role)};});
   if(!accounts.some(a=>!a.managed))throw Error('Necesitas al menos una cuenta propia.');
   const events=[];
   function addBill(b){
@@ -1680,7 +1680,7 @@ function smartDashboard(data,day){
   const groups=new Map(bills.accounts.map(g=>[g.account,g]));
   const accounts=own.map(i=>{
     const r=cfg?.rules.find(r=>r.account===i),role=r?.role||'other',balance=posted[i],adjusted=balance-out[i];
-    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0)+subBucketExtra(data,i,bills.rows);
+    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0)+subBucketExtra(data,i,bills.rows)+subBucketCoupleReserve(data,i);
     const target=r?.target??null;
     return {account:i,role,balance,adjusted,required,covered:Math.min(required,Math.max(0,adjusted)),shortfall:Math.max(0,required-adjusted),target,targetGap:target===null?null:Math.max(0,target-adjusted),pendingIn:incoming[i],pendingOut:out[i],remaining:Math.max(0,adjusted-required)};
   });
@@ -1838,7 +1838,7 @@ function recoverySnapshot(data,day,days,essentialIds=[]){
  const ivu=ivuLedger(data),accounts=data.accounts.map((name,i)=>{
   if(data.removedAccounts?.includes(i)||isManaged(data,i))return null;
   const rule=data.smartFinance?.rules.find(r=>r.account===i),adjusted=posted[i]-outgoing[i];
-  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0)+subBucketExtra(data,i,calendar.rows.map(r=>({bill:{id:r.id,account:r.account},required:r.amount})));
+  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0)+subBucketExtra(data,i,calendar.rows.map(r=>({bill:{id:r.id,account:r.account},required:r.amount})))+subBucketCoupleReserve(data,i);
   return {account:i,name,adjusted,obligations,missing:Math.max(0,obligations-adjusted)};
  }).filter(Boolean);
  return {...calendar,accounts,currentGap:calendar.unassigned+sum(accounts.map(a=>a.missing)),ivuOutstanding:sum(ivu.map(r=>r.outstanding)),debt:debtSummary(data)};
@@ -1856,6 +1856,7 @@ function validateSubBuckets(value,count){
   return {id:s.id,account:s.account,name:s.name.trim(),target:s.target,reserved:s.reserved,priority:s.priority,bill:s.bill};
  });
 }
+function subBucketCoupleReserve(data,account){return (data.subBuckets||[]).some(s=>s.account===account)?(coupleLedger(data.coupleFinances).locations.get(account)?.balance||0):0;}
 function subBucketExtra(data,account,forecastRows,goals=false){
  return sum((data.subBuckets||[]).filter(s=>s.account===account).map(s=>{
   const linked=forecastRows.find(r=>r.bill.id===s.bill&&r.bill.account===account)?.required||0;
@@ -1990,12 +1991,14 @@ function validate(data) {
   const business=validateBusiness(data.business);businessInventory({business,expenses:checkedExpenses});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
+  const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
+  for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
   return {version,smartSchema:1,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
-    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,debts:validateDebts(data.debts,accounts.length),subBuckets:validateSubBuckets(data.subBuckets,accounts.length),smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,debts:validateDebts(data.debts,accounts.length),subBuckets,smartFinance};
 }
 
 const el = id => document.getElementById(id);
@@ -2095,7 +2098,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
-  el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
+  subTicket=null;el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
   el('recovery-modal').close();el('recovery-form').reset();for(const id of ['recovery-bills','recovery-result','recovery-message'])el(id).replaceChildren();
   el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
   el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
@@ -2306,7 +2309,6 @@ function save(next) {
   }
   try {
     const checked = validate(next);
-    for(const s of checked.subBuckets){if(checked.removedAccounts?.includes(s.account)||isManaged(checked,s.account)||isIvu(checked,s.account))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!checked.bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
     if(checked.smartFinance?.rules.some(r=>r.role==='ivu'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas dedicadas al IVU deben tener 0% en ambos repartos habituales.');
     for(const r of ivuLedger(checked))if(r.outstanding&&(!isIvu(checked,r.account)||checked.removedAccounts?.includes(r.account)))throw Error('Conserva la cuenta de IVU mientras tenga obligaciones pendientes.');
     if(checked.bills.some(b=>b.account!==null&&isIvu(checked,b.account)))throw Error('No asignes cuotas del calendario a una cuenta dedicada al IVU. Registra el pago de IVU una sola vez en su formulario y conserva el vencimiento sin asignar si necesitas recordarlo.');
