@@ -19,6 +19,7 @@ jobs:
           node-version: '22'
       - run: |
           for file in smart-*-tests.cjs; do node "$file" || exit 1; done
+          node local-tests/plaid-core-tests.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -90,6 +91,8 @@ jobs:
           test -s "$RUNNER_TEMP/supabase-sdk.js"
       - name: Real local Auth and persistence tests
         run: TEST_SUPABASE_SDK="$RUNNER_TEMP/supabase-sdk.js" node local-tests/smart-integration.cjs
+      - name: Mocked Plaid production handler against local Auth and database
+        run: node --experimental-strip-types local-tests/plaid-production-tests.mjs
       - name: Stop local stack
         if: always()
         working-directory: local-tests

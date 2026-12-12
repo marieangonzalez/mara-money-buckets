@@ -22,6 +22,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#home-summary').waitFor({state:'visible'});
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true);
+    assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
+    await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:'2026-12-12',amount:10,iso_currency_code:'USD',pending:false}]}]}));
+    assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','existing','ignore']);
     for(const [anchor,button,modal,close] of [['smart-subbuckets','sub-open','sub-modal','sub-cancel'],['smart-recovery','recovery-open','recovery-modal','recovery-cancel'],['smart-debt','debt-open','debt-modal','debt-cancel'],['smart-payroll','payroll-open','payroll-modal','payroll-cancel'],['smart-business','business-open','business-modal','business-cancel'],['smart-setup-section','smart-open','smart-modal','smart-cancel']]){
      await page.evaluate(id=>{location.hash=id;showView();},anchor);
      await page.locator('#'+button).click();
@@ -32,6 +36,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
     assert.equal(await page.locator('#home-summary').innerText(),'');
     assert.equal(await page.locator('#sub-summary').innerText(),'');
+    assert.equal(await page.locator('#bank-items').innerText(),'');
+    assert.equal(await page.locator('#bank-review').innerText(),'');
     assert.deepEqual(errors,[],name+' '+width+' browser errors');
     await page.close();
     console.log(name+' '+width+' smoke passed');

@@ -72,9 +72,19 @@ assert.equal((await call({action:'sync',item_id:id})).data.items[0].transactions
 assert.deepEqual(await readMoney(),beforeMoney,'sync must not overwrite manual balances or existing movements');checks++;
 assert.equal((await call({action:'map',item_id:id,account_id:'a',bucket:0})).status,200);checks++;
 assert.equal((await call({action:'review',item_id:id,transaction_id:'t',kind:'expense',money_revision:'2000-01-01T00:00:00Z'})).status,400);assert.deepEqual(await readMoney(),beforeMoney);checks++;
-const decisions=await Promise.all([call({action:'review',item_id:id,transaction_id:'t',kind:'expense',money_revision:beforeMoney.updated_at}),call({action:'review',item_id:id,transaction_id:'t',kind:'expense',money_revision:beforeMoney.updated_at})]);
-assert.equal(decisions.filter(r=>r.status===200).length,1);assert.equal((await readMoney()).data.expenses.length,1);assert.deepEqual((await readMoney()).data.opening,[1234,5678]);checks++;
-assert.equal((await call({action:'review',item_id:id,transaction_id:'t',kind:'expense',money_revision:(await readMoney()).updated_at})).status,400);checks++;
+for(const kind of ['expense','income','transfer']){
+ assert.equal((await call({action:'review',item_id:id,transaction_id:'t',kind,destination:1,money_revision:beforeMoney.updated_at})).status,400);
+ assert.deepEqual(await readMoney(),beforeMoney);checks++;
+}
+const modern={...money,smartSchema:2,smartFinance:null,business:{items:[],usage:[],invoices:[]},debts:[],subBuckets:[]};
+assert.ok((await admin('mara_money_data?user_id=eq.'+a.user.id,'PATCH',{data:modern})).ok);const modernBefore=await readMoney();
+for(const kind of ['expense','income','transfer']){
+ assert.equal((await call({action:'review',item_id:id,transaction_id:'t',kind,destination:1,money_revision:modernBefore.updated_at})).status,400);
+ assert.deepEqual(await readMoney(),modernBefore);checks++;
+}
+const marked=await call({action:'review',item_id:id,transaction_id:'t',kind:'existing',money_revision:modernBefore.updated_at});
+assert.equal(marked.status,200);assert.equal(marked.data.money_changed,false);assert.equal(marked.data.items[0].transactions[0].decision,'existing');
+assert.deepEqual(await readMoney(),modernBefore);checks++;
 const next=await call({action:'link'});assert.equal(next.status,200);assert.equal((await call({...exchange,session_id:next.data.session_id})).status,400);assert.equal(exchanges,1);checks++;
 // Mismatch consumes the session, removes the provider Item, and retains reservation.
 institution='ins_other';const bad=await call({...exchange,session_id:next.data.session_id,institution_id:'ins_2'});assert.equal(bad.status,400);assert.equal(removes,1);assert.equal((await call({...exchange,session_id:next.data.session_id,institution_id:'ins_2'})).status,400);checks++;
