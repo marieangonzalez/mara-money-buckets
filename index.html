@@ -803,7 +803,7 @@ body.cloud-locked #home-overview { display:none; }
 <select id="report-type">
 <option value="">Todos</option>
 <option value="Gasto">Solo gastos</option>
-<option value="Ingreso">Solo ingresos</option>
+<option value="Ingreso">Solo ingresos</option><option value="Aportación externa">Solo aportaciones externas</option>
 <option value="Transferencia">Solo transferencias</option>
 </select>
 </label>
@@ -1941,6 +1941,8 @@ function save(next) {
   }
   try {
     const checked = validate(next);
+    if(checked.smartFinance?.rules.some(r=>r.role==='managed'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas de terceros deben conservar 0% en ambos repartos habituales.');
+    if(sharedLedger(checked).some(r=>!r.expense.archived&&r.pending&&(!isManaged(checked,r.expense.shared.account)||isManaged(checked,r.expense.account))))throw Error('Resuelve los reembolsos pendientes antes de cambiar el propósito de estas cuentas.');
     if (state.version === 2) checked.version = 2;
     try { persistCloudDraft(cloudInFlight,checked); }
     catch { throw Error('No fue posible guardar el borrador en este navegador. Revisa el almacenamiento disponible.'); }
@@ -2069,11 +2071,11 @@ function dailyIncomeTotals(entries) {
   return totals;
 }
 function renderHistory(openEntryIndex) {
-  const totals = dailyIncomeTotals(state.entries);
+  const totals = dailyIncomeTotals(state.entries.filter(e=>!isManaged(state,e.source)));
   let previousDay;
   el('history').innerHTML = state.entries.length ? state.entries.map((entry,entryIndex) => ({entry,entryIndex}))
     .sort((a,b) => b.entry.day.localeCompare(a.entry.day) || b.entryIndex-a.entryIndex).map(({entry,entryIndex}) => {
-    const heading = entry.day === previousDay ? '' : '<h4>'+entry.day+' · Total del día '+money(totals.get(entry.day)||0)+'</h4>';
+    const heading = entry.day === previousDay ? '' : '<h4>'+entry.day+' · Ingresos propios del día '+money(totals.get(entry.day)||0)+'</h4>';
     previousDay = entry.day;
     const pending = entry.parts.filter((part,index) => part > 0 && index !== entry.source && !entry.done[index] && !entry.archived && !entry.cancelled?.includes(index)).length;
     const rows = state.accounts.map((_,index) => {
@@ -2087,15 +2089,16 @@ function renderHistory(openEntryIndex) {
   }).join('') : '<p class="muted">Todavía no hay ingresos registrados.</p>';
 }
 function renderExpenses() {
-  const days = new Map([...dailyIncomeTotals(state.entries)].map(([day,income]) => [day,{income,expense:0}]));
+  const days = new Map([...dailyIncomeTotals(state.entries.filter(e=>!isManaged(state,e.source)))].map(([day,income]) => [day,{income,expense:0}]));
   for (const expense of state.expenses) {
+    if(isManaged(state,expense.account))continue;
     const totals = days.get(expense.day) ?? {income:0,expense:0};
-    totals.expense += expense.amount;
+    totals.expense += expense.amount-(expense.shared?.amount||0);
     days.set(expense.day,totals);
   }
   const dailyRows = [...days].sort(([a],[b]) => b.localeCompare(a)).map(([day,totals]) =>
     row([day,cash(totals.income),cash(totals.expense),cash(totals.income-totals.expense)]));
-  el('daily').innerHTML = dailyRows.length ? table(['Fecha','Ingresos','Gastos','Neto'],dailyRows) : '<p class="muted">Aún no hay ingresos ni gastos.</p>';
+  el('daily').innerHTML = dailyRows.length ? table(['Fecha','Ingresos propios','Gastos propios','Neto'],dailyRows) : '<p class="muted">Aún no hay ingresos ni gastos.</p>';
   const expenseRows = state.expenses.map((expense,index) => ({expense,index})).reverse()
     .sort((a,b) => b.expense.day.localeCompare(a.expense.day)).map(({expense,index}) =>
       row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
@@ -2132,6 +2135,7 @@ function analyzeFinances(data,today) {
     if (destination && !move.archived) destination.balance += move.amount;
     if (move.day < start || removed.has(move.source) || removed.has(move.destination)) continue;
     if (move.kind === 'Ingreso') destination.income += move.amount;
+    if (move.kind === 'Aportación externa') destination.incoming += move.amount;
     if (move.kind === 'Gasto') {
       source.cost += move.amount;
       const category = move.expenseCategory || 'Sin categoría';
@@ -2222,8 +2226,9 @@ function renderProjection() {
     : 'El estimado al '+analysis.yearEnd+' prolonga el ritmo observado. Revisa gastos puntuales y pagos futuros al interpretar el saldo.';
   el('projection-result').innerHTML = '<p class="muted">'+period+'</p><dl class="analysis-metrics">'
     +metrics.map(([label,value]) => '<div><dt>'+label+'</dt><dd>'+money(value)+'</dd></div>').join('')+'</dl>'
-    +table(['Cuenta','Saldo actual','Ingresos','Gastos','Transferencias netas','Cambio del período','Estimado al 31 dic.'],
-      rows.concat(row(['<strong>Total</strong>',cash(total('balance')),cash(total('income')),cash(total('cost')),cash(0),cash(total('net')),projectedTotal])))
+    +'<h4>Flujo bancario completo (incluye fondos de terceros)</h4><p class="muted">Esta tabla y sus alertas describen el flujo registrado de todas las cuentas; no equivalen al resumen propio de arriba. Los gastos compartidos aparecen por su importe completo.</p>'
+    +table(['Cuenta','Saldo actual','Ingresos','Gastos','Transferencias y aportes netos','Cambio del período','Estimado al 31 dic.'],
+      rows.concat(row(['<strong>Total</strong>',cash(total('balance')),cash(total('income')),cash(total('cost')),cash(total('incoming')-total('outgoing')),cash(total('net')),projectedTotal])))
     +'<p class="muted spaced">'+note+' Las transferencias completadas mueven saldo entre cuentas y se cancelan en el total.</p>'
     +(alerts.length ? '<h4>Qué revisar</h4><ul>'+alerts.join('')+'</ul>' : '')+categoryChart(analysis.categoryTotals,total('cost'))+spending;
 }
@@ -2235,7 +2240,8 @@ function reportRows(data,start,end,account,type) {
     rows.push({day,kind,source,destination,amount,note,dateBasis,expenseCategory,archived});
   }
   for (const entry of data.entries) {
-    add(entry.day,entry.external?'Aportación externa':'Ingreso',null,entry.source,entry.amount,entry.external?'Fondos administrados':'Ingreso registrado','Fecha registrada','',entry.archived);
+    const external=entry.external||isManaged(data,entry.source);
+    add(entry.day,external?'Aportación externa':'Ingreso',null,entry.source,entry.amount,external?'Fondos administrados':'Ingreso registrado','Fecha registrada','',entry.archived);
     entry.parts.forEach((part,index) => {
       if (!entry.done[index]) return;
       const completed = entry.completedOn?.[index];
