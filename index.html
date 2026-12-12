@@ -426,7 +426,7 @@ body.cloud-locked #home-overview { display:none; }
   <h2 id="welcome-title">Añade una cuenta</h2>
   <a class="btn bucket-start-button" href="#bank-account-name" data-finance-link>+ Crear un bucket</a>
 </section>
-<section id="home-overview" class="home-overview"><h2>Mi resumen</h2><div id="home-summary" class="analysis-metrics"></div><p><a href="#smart-setup-section" data-finance-link>Configurar mi planificación inteligente</a> · <a href="smart-finance-preview.html">Probar simulación independiente</a></p></section></section>
+<section id="home-overview" class="home-overview"><h2>Mi resumen</h2><div id="home-summary" class="analysis-metrics"></div><p><a href="#smart-setup-section" data-finance-link>Planificación y prevención financiera</a> · <a href="smart-finance-preview.html">Probar simulación independiente</a></p></section></section>
 <section id="cloud-access" aria-labelledby="cloud-title">
 <h2 id="cloud-title" tabindex="-1">Mi cuenta</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con Supabase…</p>
@@ -815,7 +815,7 @@ body.cloud-locked #home-overview { display:none; }
 <h3 id="smart-setup-title">Mi planificación inteligente</h3>
 <p id="smart-setup-summary" class="muted"></p>
 <button id="smart-open" type="button">Configurar mi perfil y reservas</button>
-<p class="muted">Puedes comenzar sin conectar tu banco. La distribución inteligente se calcula como propuesta, no mueve dinero.</p>
+<p class="muted">Puedes comenzar sin conectar tu banco. La distribución inteligente se calcula como propuesta, no mueve dinero.</p><button id="smart-forecast-open" type="button" class="secondary">Proyectar mis finanzas y simular compromisos</button>
 </section>
 <section id="goal-plan-section" aria-labelledby="goal-plan-title">
 <h3 id="goal-plan-title">Un reparto según tus metas</h3>
@@ -904,6 +904,28 @@ body.cloud-locked #home-overview { display:none; }
 <h3>Probar próximo ingreso</h3><p class="muted">Usa saldos registrados menos transferencias salientes pendientes y el calendario actual. No incluye depósitos pendientes ni mueve dinero. Guarda la configuración antes de probarla.</p>
 <label>Ingreso a simular ($)<input id="smart-test-income" type="text" inputmode="decimal" value="0.00"></label><button id="smart-calculate" type="button">Calcular propuesta</button>
 <p id="smart-message" role="status" aria-live="polite"></p><div id="smart-result"></div>
+</dialog>
+<dialog id="smart-forecast-modal" class="goal-plan-modal" aria-labelledby="smart-forecast-title">
+<div class="bucket-modal-header"><h2 id="smart-forecast-title">Smart Protection · Proyección financiera</h2><button id="smart-forecast-close" type="button" class="secondary" aria-label="Cerrar proyección">×</button></div>
+<p>Anticipa faltantes por cuenta antes de asumir nuevas obligaciones. La simulación no cambia datos ni registra gastos. Los fondos de terceros se excluyen.</p>
+<form id="smart-forecast-form">
+<label>Horizonte<select id="sf-days"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
+<h3>Ingresos futuros estimados</h3><p class="muted">Introduce un ingreso que aún no has registrado. Si seleccionas el reparto habitual, se supone que las transferencias se completan el día del cobro. No se incluyen depósitos pendientes ya registrados en otras cuentas.</p>
+<div class="goal-plan-income">
+<label>Importe por cobro ($)<input id="sf-income" type="text" inputmode="decimal" required value="0.00"></label>
+<label>Primer cobro<input id="sf-income-day" type="date" required></label>
+<label>Frecuencia<select id="sf-income-frequency"><option value="weekly">Semanal</option><option value="biweekly">Cada 14 días</option><option value="monthly">Mensual</option><option value="once">Una sola vez</option></select></label>
+<label>Destino<select id="sf-income-account"></select></label>
+<label>Reducción de ingresos en escenario difícil (%)<input id="sf-stress" type="number" min="0" max="100" step="1" required value="20"></label></div>
+<h3>Simular una responsabilidad nueva (opcional)</h3><p class="muted">No la añadas aquí si ya está en tu calendario. Añade también tus obligaciones contributivas al calendario o reservas protegidas; la estimación fiscal no se duplica automáticamente.</p>
+<div class="goal-plan-income">
+<label>Cuota ($)<input id="sf-bill" type="text" inputmode="decimal" required value="0.00"></label>
+<label>Primer pago<input id="sf-bill-day" type="date" required></label>
+<label>Frecuencia<select id="sf-bill-frequency"><option value="monthly">Mensual</option><option value="weekly">Semanal</option><option value="biweekly">Cada 14 días</option><option value="once">Pago único</option></select></label>
+<label>Cuenta de pago<select id="sf-bill-account"></select></label></div>
+<div class="actions"><button type="submit">Comparar escenarios</button><button id="sf-cancel" type="button" class="secondary">Cerrar</button></div></form>
+<p id="sf-message" role="status" aria-live="polite"></p><div id="sf-result"></div>
+<p class="muted">No es una garantía de solvencia. Los gastos no registrados, ingresos variables, intereses, contribuciones, transferencias y horarios bancarios pueden cambiar los resultados. Los pagos se evalúan antes de los ingresos del mismo día para no ocultar faltantes intradía.</p>
 </dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
@@ -1413,6 +1435,54 @@ function smartProposalInput(data,amount,day,config) {
   })};
 }
 
+// Forecast only; never writes balances, expenses, or projected income.
+function smartForecastInput(data,day,days,planIncome,newBill,stress=0){
+  const config=validateSmartConfig(data.smartFinance,data.accounts,data.removedAccounts||[]);
+  if(!config)throw Error('Configura primero Smart Setup.');
+  if(!billDay(day)||!boundedInt(days,1,90)||!billDay(shiftBillDay(day,days))||!boundedInt(stress,0,100))throw Error('Horizonte inválido.');
+  const end=shiftBillDay(day,days),removed=data.removedAccounts||[],active=data.accounts.map((_,i)=>i).filter(i=>!removed.includes(i));
+  const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+  const outgoing=Array(data.accounts.length).fill(0);
+  for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))outgoing[e.source]+=e.parts[i];
+  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:rule?.protected||0,managed:rule?.role==='managed'};});
+  if(!accounts.some(a=>!a.managed))throw Error('Necesitas al menos una cuenta propia.');
+  const events=[];
+  function addBill(b){
+    if(!b.due||b.due>end)return;
+    const account=b.account===null?null:String(b.account);
+    const overdue=billOccurrencesThrough(b,shiftBillDay(day,-1));
+    if(overdue)events.push({day,account,amount:-overdue*b.amount,kind:'bill',label:b.name+' (vencido)'});
+    let due=b.due;
+    if(overdue){
+      if(b.frequency==='once')return;
+      due=billDaySteps[b.frequency]?shiftBillDay(due,overdue*billDaySteps[b.frequency]):shiftBillMonth(due,overdue*billMonthSteps[b.frequency],b.anchor);
+    }
+    while(due&&due<=end){events.push({day:due,account,amount:-b.amount,kind:'bill',label:b.name});if(events.length>50000)throw Error('Demasiados movimientos para el horizonte.');due=nextBillDue(b,due);}
+  }
+  for(const b of data.bills)addBill(b);
+  if(newBill){
+    if(!boundedInt(newBill.amount,1,maxIncome)||!billDay(newBill.due)||newBill.due<day||!['weekly','biweekly','monthly','once'].includes(newBill.frequency)||!accounts.some(a=>a.id===String(newBill.account)&&!a.managed))throw Error('Revisa el nuevo compromiso simulado.');
+    addBill({...newBill,name:'Nuevo compromiso (simulado)',anchor:Number(newBill.due.slice(8))});
+  }
+  if(planIncome&&planIncome.amount){
+    if(!boundedInt(planIncome.amount,1,maxIncome)||!billDay(planIncome.due)||planIncome.due<day||!['weekly','biweekly','monthly','once'].includes(planIncome.frequency))throw Error('Revisa los ingresos proyectados.');
+    const amount=Math.floor(planIncome.amount*(100-stress)/100),schedule={...planIncome,anchor:Number(planIncome.due.slice(8))};
+    for(let due=schedule.due;due&&due<=end;due=nextBillDue(schedule,due)){
+      if(!amount)continue;
+      if(planIncome.account==='rates'){
+        const rates=due>=nextPlanStart&&data.nextRates?data.nextRates:data.rates;
+        if(accounts.some(a=>a.managed&&rates[Number(a.id)]!==0))throw Error('El reparto incluye fondos de terceros. Corrige los porcentajes o selecciona una cuenta propia.');
+        const parts=allocate(amount,rates);
+        for(const a of accounts)if(parts[Number(a.id)])events.push({day:due,account:a.id,amount:parts[Number(a.id)],kind:'income',label:'Ingreso proyectado (reparto habitual)'});
+      }else{
+        if(!accounts.some(a=>a.id===String(planIncome.account)&&!a.managed))throw Error('Selecciona una cuenta propia para el ingreso.');
+        events.push({day:due,account:String(planIncome.account),amount,kind:'income',label:'Ingreso proyectado'});
+      }
+    }
+  }
+  return {start:day,days,accounts,events};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
@@ -1589,6 +1659,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   goalProposalTicket=null;
+  el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
   clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
@@ -2327,6 +2398,7 @@ function bucketCardsMarkup(posted, expected) {
 }
 
 function render(openEntryIndex) {
+  el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
   el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
@@ -3554,6 +3626,39 @@ el('smart-calculate').addEventListener('click',()=>{
     el('smart-result').innerHTML=table(['Cuenta','Reparto habitual','Propuesto','Saldo proyectado','Faltante urgente'],result.rows.map(r=>row([safe(state.accounts[Number(r.id)]),money(r.base),money(r.allocated),money(r.projected),money(r.urgentShortfall)])))+'<p>Sin distribuir: <strong>'+money(result.retained)+'</strong>. No se ha registrado ningún movimiento.</p>';
     el('smart-message').textContent='Propuesta calculada con los saldos registrados y vencimientos del calendario.';
   }catch(e){el('smart-message').textContent=e.message;}
+});
+
+let forecastEpoch=-1;
+function openSmartForecast(){
+  if(!ready||!state.smartFinance)return;
+  forecastEpoch=cloudEpoch;el('smart-forecast-form').reset();
+  const own=activeIndices().filter(i=>state.smartFinance.rules.find(r=>r.account===i)?.role!=='managed');
+  el('sf-income-account').innerHTML='<option value="rates">Reparto habitual (transferencias supuestas)</option>'+options(own);
+  el('sf-bill-account').innerHTML=options(own);
+  const today=localDay();for(const id of ['sf-income-day','sf-bill-day']){el(id).min=today;el(id).value=today;}
+  el('sf-result').replaceChildren();el('sf-message').textContent='';el('smart-forecast-modal').showModal();
+}
+el('smart-forecast-open').addEventListener('click',openSmartForecast);
+for(const id of ['smart-forecast-close','sf-cancel'])el(id).addEventListener('click',()=>el('smart-forecast-modal').close());
+el('smart-forecast-form').addEventListener('input',()=>{el('sf-result').replaceChildren();el('sf-message').textContent='Vuelve a calcular con los nuevos datos.';});
+el('smart-forecast-form').addEventListener('submit',event=>{
+  event.preventDefault();el('sf-result').replaceChildren();if(!ready||forecastEpoch!==cloudEpoch)return;
+  try{
+    const day=localDay(),days=Number(el('sf-days').value),income=units(el('sf-income').value),bill=units(el('sf-bill').value),stress=Number(el('sf-stress').value);
+    if(!boundedInt(income,0,maxIncome)||!boundedInt(bill,0,maxIncome)||!boundedInt(stress,0,100))throw Error('Revisa los importes y el porcentaje.');
+    const p=income?{amount:income,due:el('sf-income-day').value,frequency:el('sf-income-frequency').value,account:el('sf-income-account').value}:null;
+    const b=bill?{amount:bill,due:el('sf-bill-day').value,frequency:el('sf-bill-frequency').value,account:Number(el('sf-bill-account').value)}:null;
+    const forecast=(newBill,reduction)=>SmartFinance.forecastCash(smartForecastInput(state,day,days,p,newBill,reduction));
+    const base=forecast(null,0),next=forecast(b,0),hard=forecast(b,stress);
+    const scenarios=[['Presupuesto actual',base],['Con nuevo compromiso',next],['Ingresos reducidos '+stress+'%',hard]];
+    el('sf-result').innerHTML='<h3>Comparación hasta '+safe(next.end)+'</h3>'+table(['Escenario','Ingresos previstos','Pagos previstos propios','Mayor faltante por cuenta (sumado)','Primer faltante'],scenarios.map(([label,r])=>row([safe(label),money(r.income),money(r.expenses),money(r.largestGap),safe(r.firstGap||'No detectado')])))+
+    '<h3>Detalle por cuenta · escenario con compromiso</h3>'+table(['Cuenta','Saldo inicial ajustado','Saldo final simulado','Mínimo tras reserva','Primer faltante'],next.accounts.map(a=>row([safe(state.accounts[Number(a.id)]),money(a.balance),money(a.projected),money(a.minimumFree),safe(a.firstGap||'No detectado')])))+
+    '<h3>Próximas alertas · escenario difícil</h3>'+(hard.alerts.length?table(['Fecha','Cuenta','Movimiento','Faltante'],hard.alerts.slice(0,12).map(a=>row([safe(a.day),safe(state.accounts[Number(a.account)]),safe(a.label),money(a.shortfall)]))):'<p>No se detectaron faltantes en las cuentas propias configuradas.</p>')+
+    '<h3>Evolución semanal · escenario con compromiso</h3>'+table(['Fecha','Saldo propio simulado','Faltante al cierre del día'],next.points.filter((p,i)=>i%7===0||i===next.points.length-1).map(p=>row([safe(p.day),money(p.balance),money(p.shortfall)])))+
+    (next.unassigned.length?'<p class="error">Hay '+next.unassigned.length+' cuotas sin cuenta activa por '+money(-next.unassigned.reduce((s,e)=>s+e.amount,0))+'. No están incluidas en los resultados propios; asígnales una cuenta antes de decidir.</p>':'')+
+    (next.external.length?'<p class="muted">'+next.external.length+' cuotas en fondos de terceros excluidas del cálculo propio.</p>':'');
+    el('sf-message').textContent=hard.largestGap?'Se detectó riesgo de insuficiencia: revisa el primer vencimiento y reserva dinero antes de asumir compromisos.':next.unassigned.length?'La proyección está incompleta: asigna las cuotas sin cuenta.':'No se detectaron faltantes bajo los supuestos registrados. Comprueba otros gastos y reservas antes de decidir.';
+  }catch(e){el('sf-message').textContent=e.message;}
 });
 
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
