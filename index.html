@@ -1462,7 +1462,7 @@ function validateSmartConfig(value,accounts,removed=[]) {
   if(['federalMode','prMode'].some(k=>t[k]!==undefined&&!['review','quarterly','annual'].includes(t[k])))bad();
   let overflow=value.overflow;
   if(overflow!==null && !boundedInt(overflow,0,accounts.length-1))bad();
-  if(overflow!==null && (removed.includes(overflow) || rules.some(r=>r.account===overflow&&r.role==='managed')))overflow=null;
+  if(overflow!==null && (removed.includes(overflow) || rules.some(r=>r.account===overflow&&['managed','ivu'].includes(r.role))))overflow=null;
   return {version:1,profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,...(value.allocationMode===undefined?{}:{allocationMode:value.allocationMode}),tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods,...(t.federalMode===undefined?{}:{federalMode:t.federalMode}),...(t.prMode===undefined?{}:{prMode:t.prMode})}};
 }
 function smartStarterBuckets(profiles){
@@ -1479,7 +1479,7 @@ function smartProposalInput(data,amount,day,config) {
   const bills=billForecast(data.bills,posted,data.removedAccounts||[],day,plan.horizon);
   return {income:amount,overflowId:plan.overflow===null?null:String(plan.overflow),accounts:active.map(i=>{
     const r=plan.rules.find(r=>r.account===i);
-    const managed=r?.role==='managed';
+    const managed=['managed','ivu'].includes(r?.role);
     const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==i? n : n+e.parts.reduce((s,p,j)=>s+(j!==i&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
     return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0),priority:r?.priority??0,managed};
   })};
@@ -1494,7 +1494,7 @@ function smartForecastInput(data,day,days,planIncome,newBill,stress=0){
   const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
   const outgoing=Array(data.accounts.length).fill(0);
   for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))outgoing[e.source]+=e.parts[i];
-  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:rule?.protected||0,managed:rule?.role==='managed'};});
+  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:rule?.protected||0,managed:['managed','ivu'].includes(rule?.role)};});
   if(!accounts.some(a=>!a.managed))throw Error('Necesitas al menos una cuenta propia.');
   const events=[];
   function addBill(b){
@@ -1589,7 +1589,7 @@ function exactPartRates(parts,amount){
   return rates;
 }
 function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
-  if(!boundedInt(amount,1,maxIncome)||!validDay(day)||!boundedInt(source,0,data.accounts.length-1)||data.removedAccounts?.includes(source)||isManaged(data,source))throw Error('Selecciona un ingreso propio y una cuenta activa.');
+  if(!boundedInt(amount,1,maxIncome)||!validDay(day)||!boundedInt(source,0,data.accounts.length-1)||data.removedAccounts?.includes(source)||isManaged(data,source)||isIvu(data,source))throw Error('Selecciona un ingreso propio y una cuenta activa.');
   if(typeof engine!=='function')throw Error('No se pudo cargar el motor inteligente.');
   const input=smartProposalInput(data,amount,day,data.smartFinance);
   if(overflow!==undefined)input.overflowId=overflow===null?null:String(overflow);
@@ -1600,7 +1600,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
   const proposal=engine(input),parts=data.accounts.map(()=>0);
   for(const r of proposal.rows)parts[Number(r.id)]=r.allocated;
   parts[source]+=proposal.retained;
-  if(parts.some((p,i)=>p&&(isManaged(data,i)||data.removedAccounts?.includes(i))))throw Error('El reparto incluye una cuenta no elegible.');
+  if(parts.some((p,i)=>p&&(isManaged(data,i)||isIvu(data,i)||data.removedAccounts?.includes(i))))throw Error('El reparto incluye una cuenta no elegible.');
   const rates=exactPartRates(parts,amount);
   const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)])}));
   return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained};
@@ -1620,7 +1620,7 @@ function smartDashboard(data,day){
   const groups=new Map(bills.accounts.map(g=>[g.account,g]));
   const accounts=own.map(i=>{
     const r=cfg?.rules.find(r=>r.account===i),role=r?.role||'other',balance=posted[i],adjusted=balance-out[i];
-    const required=(groups.get(i)?.required||0)+(r?.protected||0);
+    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0);
     const target=r?.target??null;
     return {account:i,role,balance,adjusted,required,covered:Math.min(required,Math.max(0,adjusted)),shortfall:Math.max(0,required-adjusted),target,targetGap:target===null?null:Math.max(0,target-adjusted),pendingIn:incoming[i],pendingOut:out[i],remaining:Math.max(0,adjusted-required)};
   });
@@ -1632,16 +1632,18 @@ function smartDashboard(data,day){
   const personal=accounts.filter(a=>a.role==='personal');
   const taxAccounts=accounts.filter(a=>a.role==='tax');
   const personalMargin=cfg&&personal.length?sum(personal.map(a=>a.remaining)):null;
+  const ivuOutstanding=sum(ivuLedger(data).map(r=>r.outstanding));
   const next=bills.rows.filter(r=>r.count&&r.bill.account!==null&&own.includes(r.bill.account)).sort((a,b)=>a.bill.due.localeCompare(b.bill.due)).slice(0,5).map(r=>({name:r.bill.name,day:r.bill.due,amount:r.bill.amount,account:r.bill.account,overdue:r.overdue}));
   const notices=[];
   if(!cfg)notices.push({kind:'setup',tone:'info'});
   if(unassigned)notices.push({kind:'unassigned',tone:'warning',amount:unassigned});
   if(shortfall>unassigned)notices.push({kind:'shortfall',tone:'warning',amount:shortfall-unassigned});
   if(sum(own.map(i=>out[i])))notices.push({kind:'pending',tone:'info',amount:sum(own.map(i=>out[i]))});
+  if(ivuOutstanding>0)notices.push({kind:'ivu',tone:'warning',amount:ivuOutstanding});
   if(taxNeeded>0)notices.push({kind:'tax',tone:'info',amount:taxNeeded});
   if(summary.pending>0)notices.push({kind:'shared',tone:'info',amount:summary.pending});
   for(const a of accounts.filter(a=>a.target!==null&&a.target>0&&a.targetGap===0&&!a.shortfall))notices.push({kind:'target',tone:'positive',account:a.account});
-  return {summary,horizon,until:bills.until,accounts,managedCount:managed.length,required:sum(accounts.map(a=>a.required))+unassigned,covered:sum(accounts.map(a=>a.covered)),shortfall,unassigned,personalMargin,taxNeeded,taxBalance:sum(taxAccounts.map(a=>a.balance)),savingsBalance:sum(accounts.filter(a=>a.role==='savings').map(a=>a.balance)),next,notices,configured:!!cfg};
+  return {summary,ivuOutstanding,horizon,until:bills.until,accounts,managedCount:managed.length,required:sum(accounts.map(a=>a.required))+unassigned,covered:sum(accounts.map(a=>a.covered)),shortfall,unassigned,personalMargin,taxNeeded,taxBalance:sum(taxAccounts.map(a=>a.balance)),savingsBalance:sum(accounts.filter(a=>a.role==='savings').map(a=>a.balance)),next,notices,configured:!!cfg};
 }
 
 function isIvu(data,i){return data.smartFinance?.rules.some(r=>r.account===i&&r.role==='ivu')===true;}
@@ -2063,6 +2065,8 @@ function save(next) {
   }
   try {
     const checked = validate(next);
+    if(checked.smartFinance?.rules.some(r=>r.role==='ivu'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas dedicadas al IVU deben tener 0% en ambos repartos habituales.');
+    for(const r of ivuLedger(checked))if(r.outstanding&&(!isIvu(checked,r.account)||checked.removedAccounts?.includes(r.account)))throw Error('Conserva la cuenta de IVU mientras tenga obligaciones pendientes.');
     if(checked.smartFinance?.rules.some(r=>r.role==='managed'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas de terceros deben conservar 0% en ambos repartos habituales.');
     if(sharedLedger(checked).some(r=>!r.expense.archived&&r.pending&&(!isManaged(checked,r.expense.shared.account)||isManaged(checked,r.expense.account))))throw Error('Resuelve los reembolsos pendientes antes de cambiar el propósito de estas cuentas.');
     if (state.version === 2) checked.version = 2;
@@ -2087,6 +2091,7 @@ function addBucket(data,name) {
 }
 function removeBucket(data,index,target,day,options={}) {
   const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
+  if(ivuLedger(data).some(r=>r.account===index&&r.outstanding)||data.entries.some(e=>!e.archived&&e.ivu&&e.source===index&&!e.done[e.ivu.account]))throw Error('Concilia el IVU pendiente antes de eliminar esta cuenta.');
   if(sharedLedger(data).some(r=>!r.expense.archived&&r.pending&&(r.expense.account===index||r.expense.shared.account===index)))throw Error('Resuelve primero los reembolsos pendientes asociados a esta cuenta.');
   if(isManaged(data,index)&&balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers).posted[index]!==0)throw Error('Concilia el saldo de terceros antes de eliminar esta cuenta.');
   const remaining=data.accounts.map((_,i)=>i).filter(i=>active(i) && i!==index);
@@ -2118,6 +2123,7 @@ function removeBucket(data,index,target,day,options={}) {
   return validate({...data,entries,manualTransfers,coupleSavings,removedAccounts:[...(data.removedAccounts ?? []),index],rates:redistribute(data.rates),nextRates:redistribute(data.nextRates)});
 }
 function resetState(data,mode) {
+  if(ivuLedger(data).some(r=>r.outstanding))throw Error('Concilia el IVU pendiente antes de restablecer balances o borrar movimientos.');
   if(mode==='all') return {...initial(),version:data.version};
   if(mode==='movements') return validate({...data,entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
   if(mode!=='balances') throw Error('Opción inválida.');
@@ -2172,6 +2178,7 @@ function recordTouchesRemoved(collection,index,part) {
   return !activeAccount(record.source) || !activeAccount(record.destination);
 }
 function removeButton(collection,index,label,part) {
+  if(collection==='entries'&&state.entries[index]?.ivu&&(part===undefined||part===state.entries[index].ivu.account))return '<span class="muted">Registro de IVU protegido</span>';
   if(recordTouchesRemoved(collection,index,part)) return '<span class="muted">Historial de cuenta eliminada</span>';
   const target = part === undefined ? '' : ' data-part="'+part+'"';
   return '<button type="button" class="secondary" data-remove="'+collection+'" data-record="'+index+'"'+target+'>'+label+'</button>';
@@ -2630,11 +2637,11 @@ function renderSmartDashboard(){
   const tile=(label,value,detail='')=>'<div class="smart-tile"><span>'+label+'</span><strong>'+value+'</strong>'+(detail?'<small>'+detail+'</small>':'')+'</div>';
   el('smart-home-date').textContent='Datos registrados · '+dateLabel(day);
   const ratio=d.required?Math.min(100,Math.round(d.covered/d.required*100)):0;
-  el('home-summary').innerHTML='<div class="smart-balance"><span>Saldo propio registrado</span><strong>'+amt(s.ownBalance)+'</strong><p>Excluye fondos de terceros. No equivale a dinero libre para gastar.</p><div class="smart-balance-sub"><div><span>Margen en cuentas personales</span><b>'+(d.personalMargin===null?'Por configurar':amt(d.personalMargin))+'</b><small>Después de reservas y pagos del horizonte en esas cuentas.</small></div><div><span>Fondos de terceros</span><b>'+amt(s.managedBalance)+'</b><small>Separados de tu dinero.</small></div></div></div>'+
-    '<div class="smart-tiles">'+tile('Compromisos y reservas · '+d.horizon+' días',amt(d.required),'Cubierto: '+amt(d.covered))+tile('Faltante de cobertura',amt(d.shortfall),'Incluye faltantes por cuenta y cuotas sin asignar')+tile('Ahorros registrados',amt(d.savingsBalance))+tile('Contribuciones pendientes de reservar',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Estimación manual; no es cálculo fiscal')+'</div>'+
+  el('home-summary').innerHTML='<div class="smart-balance"><span>Saldo propio registrado</span><strong>'+amt(s.ownBalance)+'</strong><p>Excluye fondos de terceros; incluye efectivo reservado para IVU. No equivale a dinero libre para gastar.</p><div class="smart-balance-sub"><div><span>Margen en cuentas personales</span><b>'+(d.personalMargin===null?'Por configurar':amt(d.personalMargin))+'</b><small>Después de reservas y pagos del horizonte en esas cuentas.</small></div><div><span>Fondos de terceros</span><b>'+amt(s.managedBalance)+'</b><small>Separados de tu dinero.</small></div></div></div>'+
+    '<div class="smart-tiles">'+tile('Compromisos y reservas · '+d.horizon+' días',amt(d.required),'Cubierto: '+amt(d.covered))+tile('Faltante de cobertura',amt(d.shortfall),'Incluye faltantes por cuenta y cuotas sin asignar')+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente de remitir',amt(d.ivuOutstanding))+tile('Contribuciones pendientes de reservar',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Estimación manual; no es cálculo fiscal')+'</div>'+
     '<div class="smart-coverage"><div><strong>Cobertura hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">No se consideran depósitos pendientes ni posibles ingresos futuros. Revisa otros gastos antes de disponer del dinero.</p></div>'+
     '<div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div>';
-  const messages={setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Responsabilidades sin cuenta asignada',amt(n.amount)+' requieren una cuenta de pago.','#calendar-title'],shortfall:n=>['Anticipa un faltante',amt(n.amount)+' faltan para cubrir los compromisos y reservas por cuenta.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Reserva para contribuciones',amt(n.amount)+' pendientes según tu estimación manual. Registra las cuotas o reservas para incluirlas en el reparto.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
+  const messages={ivu:n=>['IVU pendiente de remitir',amt(n.amount)+' registrados como obligación; no es ingreso propio. Completa las transferencias y confirma la planilla.','#smart-ivu-section'],setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Responsabilidades sin cuenta asignada',amt(n.amount)+' requieren una cuenta de pago.','#calendar-title'],shortfall:n=>['Anticipa un faltante',amt(n.amount)+' faltan para cubrir los compromisos y reservas por cuenta.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Reserva para contribuciones',amt(n.amount)+' pendientes según tu estimación manual. Registra las cuotas o reservas para incluirlas en el reparto.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
   el('smart-home-insights').innerHTML=d.notices.length?d.notices.slice(0,8).map(n=>{const [title,detail,link]=messages[n.kind](n);return '<article class="smart-notice" data-tone="'+n.tone+'"><strong>'+safe(title)+'</strong><p>'+safe(detail)+'</p><a href="'+link+'" data-finance-link>Revisar</a></article>';}).join(''):'<p class="smart-muted">No hay alertas según los datos registrados. Esto no garantiza que todos tus gastos estén cubiertos.</p>';
   el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
   const goals=d.accounts.filter(a=>a.target!==null);
@@ -3658,7 +3665,8 @@ function restoreBackup(raw,current) {
       return matches ? item : {...item,account:null};
     });
   }
-  const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared)||current.manualTransfers.some(m=>m.sharedId);
+  const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
+  if(ivuLedger(current).some(r=>r.outstanding)&&(JSON.stringify(current.entries.filter(e=>e.ivu))!==JSON.stringify(restored.entries.filter(e=>e.ivu))||JSON.stringify(current.expenses.filter(e=>e.ivuPayment))!==JSON.stringify(restored.expenses.filter(e=>e.ivuPayment))))throw Error('El respaldo modifica registros de IVU pendiente. Concilia antes de restaurar.');
   if(raw.smartSchema!==1&&hasSmartHistory)throw Error('Este respaldo anterior al rediseño no garantiza conservar tus repartos y reembolsos. Usa un respaldo del formato actual.');
   if (!Object.hasOwn(raw,'smartFinance') && current.smartFinance) {
     const same=i=>current.accounts[i]===restored.accounts[i] && Boolean(current.removedAccounts?.includes(i))===Boolean(restored.removedAccounts?.includes(i));
