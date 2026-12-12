@@ -1447,7 +1447,7 @@ function extendAccounts(data,added) {
 function validateSmartConfig(value,accounts,removed=[]) {
   if(value==null)return null;
   const profiles=['employee','independent','business','company','mixed','family'];
-  const roles=['income','responsibilities','personal','savings','tax','managed','other'];
+  const roles=['income','responsibilities','personal','savings','tax','ivu','managed','other'];
   const bad=()=>{throw Error('La configuración financiera inteligente no es válida.');};
   if(!value || value.version!==1 || !Array.isArray(value.profiles) || !value.profiles.length || value.profiles.length>profiles.length || new Set(value.profiles).size!==value.profiles.length || value.profiles.some(p=>!profiles.includes(p)) || typeof value.jurisdiction!=='string' || value.jurisdiction.length>80 || !boundedInt(value.horizon,1,90) || !Array.isArray(value.rules) || value.rules.length>accounts.length)bad();
   if(value.allocationMode!==undefined&&!['split','adaptive'].includes(value.allocationMode))bad();
@@ -1574,8 +1574,8 @@ function smartPersonalSummary(data,start,end){
   const active=i=>!data.removedAccounts?.includes(i);
   const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
   let income=0,external=0,ownExpense=0,thirdExpense=0,reimbursements=0;
-  for(const e of data.entries)if(!e.archived&&active(e.source)&&e.day>=start&&e.day<=end){if(e.external||managed(e.source))external+=e.amount;else income+=e.amount;}
-  for(const e of data.expenses)if(!e.archived&&active(e.account)&&e.day>=start&&e.day<=end){if(managed(e.account))thirdExpense+=e.amount;else{ownExpense+=e.amount-(e.shared?.amount||0);thirdExpense+=e.shared?.amount||0;}}
+  for(const e of data.entries)if(!e.archived&&active(e.source)&&e.day>=start&&e.day<=end){if(e.external||managed(e.source))external+=e.amount;else income+=e.amount-(e.ivu?.amount||0);}
+  for(const e of data.expenses)if(!e.archived&&active(e.account)&&e.day>=start&&e.day<=end){if(e.ivuPayment)continue;if(managed(e.account))thirdExpense+=e.amount;else{ownExpense+=e.amount-(e.shared?.amount||0);thirdExpense+=e.shared?.amount||0;}}
   for(const m of data.manualTransfers)if(!m.archived&&m.sharedId&&m.day>=start&&m.day<=end)reimbursements+=m.amount;
   const pending=sharedLedger(data).filter(r=>!r.expense.archived).reduce((s,r)=>s+r.pending,0);
   return {income,external,ownExpense,thirdExpense,reimbursements,pending,ownBalance:sum(posted.filter((_,i)=>active(i)&&!managed(i))),managedBalance:sum(posted.filter((_,i)=>active(i)&&managed(i)))};
@@ -1644,6 +1644,31 @@ function smartDashboard(data,day){
   return {summary,horizon,until:bills.until,accounts,managedCount:managed.length,required:sum(accounts.map(a=>a.required))+unassigned,covered:sum(accounts.map(a=>a.covered)),shortfall,unassigned,personalMargin,taxNeeded,taxBalance:sum(taxAccounts.map(a=>a.balance)),savingsBalance:sum(accounts.filter(a=>a.role==='savings').map(a=>a.balance)),next,notices,configured:!!cfg};
 }
 
+function isIvu(data,i){return data.smartFinance?.rules.some(r=>r.account===i&&r.role==='ivu')===true;}
+function ivuLedger(data){
+ const rows=new Map();
+ const get=i=>{if(!rows.has(i))rows.set(i,{account:i,collected:0,paid:0,pendingTransfer:0,outstanding:0});return rows.get(i);};
+ for(const e of data.entries)if(!e.archived&&e.ivu){const r=get(e.ivu.account);r.collected+=e.ivu.amount;if(!e.done[e.ivu.account])r.pendingTransfer+=e.ivu.amount;}
+ for(const e of data.expenses)if(!e.archived&&e.ivuPayment)get(e.account).paid+=e.amount;
+ for(const r of rows.values()){r.outstanding=r.collected-r.paid;if(r.outstanding<0)throw Error('Pagos de IVU superiores al IVU registrado.');}
+ return [...rows.values()];
+}
+function ivuSaleProposal(data,{day,amount,source,tax,account,rates,engine}){
+ const active=i=>boundedInt(i,0,data.accounts.length-1)&&!data.removedAccounts?.includes(i);
+ if(!validDay(day)||!boundedInt(amount,2,maxIncome)||!boundedInt(tax,1,amount-1)||!active(source)||!active(account)||source===account||isManaged(data,source)||isIvu(data,source)||!isIvu(data,account))throw Error('Indica depósito total, IVU recaudado y una cuenta dedicada de IVU distinta del origen.');
+ if(!validRates(rates,data.accounts.length,data.accounts.length-(data.removedAccounts?.length||0))||rates.some((r,i)=>r&&(isIvu(data,i)||isManaged(data,i)||!active(i))))throw Error('El reparto debe excluir IVU y fondos de terceros.');
+ const result=engine({gross:amount,ivu:tax,rates,taxIndex:account,sourceIndex:source});
+ return {day,amount,source,rates:exactPartRates(result.parts,amount),parts:result.parts,done:data.accounts.map(()=>false),adaptive:true,ivu:{account,amount:tax}};
+}
+function ivuPaymentRecord(data,{day,amount,account,note,category}){
+ const row=ivuLedger(data).find(r=>r.account===account);
+ if(!validDay(day)||!row||!isIvu(data,account)||data.removedAccounts?.includes(account)||!boundedInt(amount,1,row.outstanding))throw Error('El pago debe corresponder a IVU pendiente registrado.');
+ const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+ const outgoing=data.entries.reduce((n,e)=>e.archived||e.source!==account?n:n+e.parts.reduce((s,p,j)=>s+(j!==account&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
+ if(posted[account]-outgoing<amount)throw Error('Completa las transferencias de IVU antes de registrar el pago.');
+ return {day,amount,account,note,category,ivuPayment:true};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
@@ -1670,6 +1695,7 @@ function validate(data) {
     if (entry.archived === true) result.archived = true;
     if(entry.adaptive!==undefined){if(entry.adaptive!==true||entry.external)throw Error('Reparto adaptativo inválido.');result.adaptive=true;}
     if(entry.external!==undefined){if(entry.external!==true||entry.rates[entry.source]!==10000)throw Error('Aportación externa inválida.');result.external=true;}
+    if(entry.ivu!==undefined){const v=entry.ivu;if(!v||entry.adaptive!==true||entry.external||!boundedInt(v.account,0,accounts.length-1)||v.account===entry.source||!boundedInt(v.amount,1,entry.amount-1)||entry.parts[v.account]!==v.amount||entry.cancelled?.includes(v.account))throw Error('Registro de IVU inválido.');result.ivu={account:v.account,amount:v.amount};}
     if (entry.cancelled !== undefined) {
       if (!Array.isArray(entry.cancelled) || entry.cancelled.length > accounts.length
           || !entry.cancelled.every(i => boundedInt(i,0,accounts.length-1) && i !== entry.source && entry.parts[i] > 0 && !entry.done[i])
@@ -1704,6 +1730,7 @@ function validate(data) {
       if (!validExpenseCategory(expense.category)) throw Error('El respaldo contiene una categoría de gasto inválida.');
       result.category = expense.category;
     }
+    if(expense.ivuPayment!==undefined){if(expense.ivuPayment!==true||expense.shared)throw Error('Pago de IVU inválido.');result.ivuPayment=true;}
     if(expense.shared!==undefined){
       const s=expense.shared;
       if(!s||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||!boundedInt(s.account,0,accounts.length-1)||s.account===expense.account||!boundedInt(s.amount,1,expense.amount))throw Error('Gasto compartido inválido.');
@@ -1723,6 +1750,7 @@ function validate(data) {
     return {...(move.archived === true ? {archived:true} : {}),day:move.day,source:move.source,destination:move.destination,amount:move.amount,note:move.note,...(move.sharedId?{sharedId:move.sharedId}:{})};
   });
   sharedLedger({expenses:checkedExpenses,manualTransfers:checkedTransfers});
+  ivuLedger({entries,expenses:checkedExpenses});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
@@ -2170,7 +2198,7 @@ function renderManualTransfers() {
 }
 function dailyIncomeTotals(entries) {
   const totals = new Map();
-  for (const entry of entries) if(!entry.external)totals.set(entry.day,(totals.get(entry.day) ?? 0)+entry.amount);
+  for (const entry of entries) if(!entry.external)totals.set(entry.day,(totals.get(entry.day) ?? 0)+entry.amount-(entry.ivu?.amount||0));
   return totals;
 }
 function renderHistory(openEntryIndex) {
@@ -2238,7 +2266,8 @@ function analyzeFinances(data,today) {
     if (destination && !move.archived) destination.balance += move.amount;
     if (move.day < start || removed.has(move.source) || removed.has(move.destination)) continue;
     if (move.kind === 'Ingreso') destination.income += move.amount;
-    if (move.kind === 'Aportación externa') destination.incoming += move.amount;
+    if (['Aportación externa','IVU recaudado'].includes(move.kind)) destination.incoming += move.amount;
+    if(move.kind==='Pago IVU')source.outgoing+=move.amount;
     if (move.kind === 'Gasto') {
       source.cost += move.amount;
       const category = move.expenseCategory || 'Sin categoría';
@@ -2344,7 +2373,8 @@ function reportRows(data,start,end,account,type) {
   }
   for (const entry of data.entries) {
     const external=entry.external||isManaged(data,entry.source);
-    add(entry.day,external?'Aportación externa':'Ingreso',null,entry.source,entry.amount,external?'Fondos administrados':'Ingreso registrado','Fecha registrada','',entry.archived);
+    add(entry.day,external?'Aportación externa':'Ingreso',null,entry.source,entry.amount-(entry.ivu?.amount||0),external?'Fondos administrados':'Ingreso registrado','Fecha registrada','',entry.archived);
+    if(entry.ivu)add(entry.day,'IVU recaudado',null,entry.source,entry.ivu.amount,'Parte contributiva del depósito','Fecha registrada','',entry.archived);
     entry.parts.forEach((part,index) => {
       if (!entry.done[index]) return;
       const completed = entry.completedOn?.[index];
@@ -2353,7 +2383,7 @@ function reportRows(data,start,end,account,type) {
     });
   }
   for (const expense of data.expenses) {
-    add(expense.day,'Gasto',expense.account,null,expense.amount,expense.note,'Fecha registrada',expense.category,expense.archived);
+    add(expense.day,expense.ivuPayment?'Pago IVU':'Gasto',expense.account,null,expense.amount,expense.note,'Fecha registrada',expense.category,expense.archived);
   }
   for (const move of data.manualTransfers ?? []) {
     add(move.day,'Transferencia',move.source,move.destination,move.amount,move.note || 'Entre cuentas propias','Fecha registrada','',move.archived);
@@ -3815,7 +3845,7 @@ el('apply-goal-plan').addEventListener('click',()=>{
 
 
 const smartProfiles={employee:'Empleado asalariado',independent:'Cuenta propia',business:'Pequeño negocio',company:'Empresa con empleados',mixed:'Ingresos mixtos',family:'Finanzas familiares'};
-const smartRoles={income:'Recepción de ingresos',responsibilities:'Responsabilidades',personal:'Gastos personales',savings:'Ahorros',tax:'Contribuciones',managed:'Fondos de terceros',other:'Otro'};
+const smartRoles={income:'Recepción de ingresos',responsibilities:'Responsabilidades',personal:'Gastos personales',savings:'Ahorros',tax:'Contribuciones',ivu:'IVU recaudado (cuenta dedicada)',managed:'Fondos de terceros',other:'Otro'};
 const smartDollars=n=>(n/100).toFixed(2);
 let smartEpoch=-1;
 function smartRead(){
