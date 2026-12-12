@@ -796,7 +796,7 @@ body.cloud-locked #home-overview { display:none; }
 <button id="download-report" type="submit">Descargar CSV</button>
 </form>
 <p id="report-scope-note" class="muted spaced" aria-live="polite"></p>
-<p class="muted spaced">El reporte usa el día en que marcaste la transferencia como completada. Las transferencias antiguas sin esa fecha usan la del ingreso asociado y aparecen identificadas.</p>
+<button id="smart-report-download" type="button" class="secondary">Descargar resumen financiero del periodo (CSV)</button><p class="muted">Incluye ingresos y gastos propios activos del periodo, cifras de negocio clasificadas, IVU y situación de deudas y reservas al día de la consulta. No es una planilla ni un balance contable certificado.</p><p class="muted spaced">El reporte usa el día en que marcaste la transferencia como completada. Las transferencias antiguas sin esa fecha usan la del ingreso asociado y aparecen identificadas.</p>
 </section>
 </div>
 </section>
@@ -1704,6 +1704,8 @@ function smartDashboard(data,day){
   if(!cfg)notices.push({kind:'setup',tone:'info'});
   if(unassigned)notices.push({kind:'unassigned',tone:'warning',amount:unassigned});
   if(shortfall>unassigned)notices.push({kind:'shortfall',tone:'warning',amount:shortfall-unassigned});
+  const overdue=sum(bills.rows.filter(r=>r.overdue&&(r.bill.account===null||own.includes(r.bill.account)||data.removedAccounts?.includes(r.bill.account))).map(r=>r.overdue*r.bill.amount));
+  if(overdue)notices.push({kind:'overdue',tone:'warning',amount:overdue});
   if(sum(own.map(i=>out[i])))notices.push({kind:'pending',tone:'info',amount:sum(own.map(i=>out[i]))});
   if(ivuOutstanding>0)notices.push({kind:'ivu',tone:'warning',amount:ivuOutstanding});
   if(taxNeeded>0)notices.push({kind:'tax',tone:'info',amount:taxNeeded});
@@ -1923,6 +1925,23 @@ function replenishSubBuckets(data,account,day){
   if(amount){next=changeSubBucket(next,s.id,amount,day);changes.push({id:s.id,amount});}
  }
  return {next,changes};
+}
+
+function smartReportSnapshot(data,start,end,today){
+ if(!validDay(start)||!validDay(end)||!billDay(today)||start>end||end>today)throw Error('Selecciona un periodo válido hasta hoy.');
+ const personal=smartPersonalSummary(data,start,end),business=businessSummary(data,start,end),debt=debtSummary(data),dashboard=smartDashboard(data,today);
+ const during=e=>e.day>=start&&e.day<=end;
+ const received=sum(data.entries.filter(e=>e.ivu&&during(e)).map(e=>e.ivu.amount)),remitted=sum(data.expenses.filter(e=>e.ivuPayment&&during(e)).map(e=>e.amount));
+ return [
+ ['Periodo activo','Ingresos propios',personal.income],['Periodo activo','Gastos propios',personal.ownExpense],['Periodo activo','Aportaciones externas',personal.external],['Periodo activo','Reembolsos recibidos',personal.reimbursements],
+ ['Periodo comercial (incluye archivados)','Ventas cobradas antes del IVU',business.sales],['Periodo comercial (incluye archivados)','Compras de inventario',business.purchases],['Periodo comercial (incluye archivados)','Costo consumido',business.cost],['Periodo comercial (incluye archivados)','Gastos operacionales',business.operating],['Periodo comercial (incluye archivados)','Margen de gestión',business.margin],
+ ['Periodo IVU (incluye archivados)','IVU recaudado',received],['Periodo IVU (incluye archivados)','IVU remitido',remitted],
+ ['Situación registrada al '+today,'Saldo propio registrado',personal.ownBalance],['Situación registrada al '+today,'Fondos de terceros',personal.managedBalance],['Situación registrada al '+today,'Préstamos pendientes',debt.loans],['Situación registrada al '+today,'Tarjetas pendientes',debt.cards],['Situación registrada al '+today,'Inventario a costo',business.inventoryValue],['Situación registrada al '+today,'Cuentas por cobrar (no efectivo)',sum(businessReceivables(data).map(i=>i.remaining))],['Situación registrada al '+today,'Reservas virtuales nominales',sum((data.subBuckets||[]).map(s=>s.reserved))],['Situación registrada al '+today,'IVU pendiente activo',dashboard.ivuOutstanding],['Situación registrada al '+today,'Faltante cobertura del horizonte',dashboard.shortfall]
+ ];
+}
+function smartReportCsv(rows,start,end){
+ const cell=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ return '\uFEFF'+[['Desde','Hasta','Alcance','Indicador','Importe USD'],...rows.map(([scope,label,amount])=>[start,end,scope,label,(amount/100).toFixed(2)])].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 
 function validate(data) {
@@ -2914,7 +2933,7 @@ function renderSmartDashboard(){
     '<div class="smart-tiles">'+tile('Compromisos y reservas · '+d.horizon+' días',amt(d.required),'Cubierto: '+amt(d.covered))+tile('Faltante de cobertura',amt(d.shortfall),'Incluye faltantes por cuenta y cuotas sin asignar')+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente de remitir',amt(d.ivuOutstanding))+tile('Contribuciones pendientes de reservar',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Estimación manual; no es cálculo fiscal')+'</div>'+
     '<div class="smart-coverage"><div><strong>Cobertura hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">No se consideran depósitos pendientes ni posibles ingresos futuros. Revisa otros gastos antes de disponer del dinero.</p></div>'+
     '<div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div>';
-  const messages={ivu:n=>['IVU pendiente de remitir',amt(n.amount)+' registrados como obligación; no es ingreso propio. Completa las transferencias y confirma la planilla.','#smart-ivu-section'],setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Responsabilidades sin cuenta asignada',amt(n.amount)+' requieren una cuenta de pago.','#calendar-title'],shortfall:n=>['Anticipa un faltante',amt(n.amount)+' faltan para cubrir los compromisos y reservas por cuenta.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Reserva para contribuciones',amt(n.amount)+' pendientes según tu estimación manual. Registra las cuotas o reservas para incluirlas en el reparto.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
+  const messages={overdue:n=>['Responsabilidades vencidas',amt(n.amount)+' de cuotas registradas permanecen pendientes. Verifica los pagos efectuados y actualiza el calendario.','#calendar-title'],ivu:n=>['IVU pendiente de remitir',amt(n.amount)+' registrados como obligación; no es ingreso propio. Completa las transferencias y confirma la planilla.','#smart-ivu-section'],setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Responsabilidades sin cuenta asignada',amt(n.amount)+' requieren una cuenta de pago.','#calendar-title'],shortfall:n=>['Anticipa un faltante',amt(n.amount)+' faltan para cubrir los compromisos y reservas por cuenta.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Reserva para contribuciones',amt(n.amount)+' pendientes según tu estimación manual. Registra las cuotas o reservas para incluirlas en el reparto.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
   el('smart-home-insights').innerHTML=d.notices.length?d.notices.slice(0,8).map(n=>{const [title,detail,link]=messages[n.kind](n);return '<article class="smart-notice" data-tone="'+n.tone+'"><strong>'+safe(title)+'</strong><p>'+safe(detail)+'</p><a href="'+link+'" data-finance-link>Revisar</a></article>';}).join(''):'<p class="smart-muted">No hay alertas según los datos registrados. Esto no garantiza que todos tus gastos estén cubiertos.</p>';
   el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
   const goals=d.accounts.filter(a=>a.target!==null);
@@ -2935,7 +2954,7 @@ function render(openEntryIndex) {
   el('save-expense').disabled = !ready || !activeIndices().length;
   el('save-manual-transfer').disabled = !ready || activeIndices().length < 2;
   el('export').disabled = !ready;
-  el('download-report').disabled = !ready;
+  el('download-report').disabled = !ready;el('smart-report-download').disabled=!ready;
   const {posted,expected} = balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers);
   const balanceTable = indices => table(['Bucket','Saldo registrado','Saldo previsto'],indices.map(i =>
     row([bucketLabel(i),balanceChip(posted[i],'posted'),balanceChip(expected[i],'forecast')])).concat(
@@ -4620,6 +4639,7 @@ el('sub-apply').addEventListener('click',()=>{
  if(confirm('¿Aplicar estas reservas internas sin efectuar transferencias bancarias?'))subSave(t.next,el('sub-select').value,'Reposición aplicada a las reservas internas.');
 });
 
+el('smart-report-download').addEventListener('click',()=>{if(!ready||!cloudUser)return;try{const start=el('report-start').value,end=el('report-end').value,rows=smartReportSnapshot(state,start,end,localDay());downloadFile(smartReportCsv(rows,start,end),'text/csv;charset=utf-8','Money-Smart-resumen-'+start+'-'+end+'.csv');}catch(e){say(e.message,true);}});
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
 document.addEventListener('click',event=>{
   if (ready || !event.target.closest('[data-finance-link]')) return;
