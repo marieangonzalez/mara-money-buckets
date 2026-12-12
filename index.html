@@ -532,7 +532,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
 <label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="ivu-sale">Venta cobrada con IVU: separar impuesto y repartir venta</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
-<label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
+<label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><label id="business-invoice-label" hidden>Cuenta por cobrar asociada (opcional)<select id="business-invoice-link"></select></label><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
 </section>
@@ -983,8 +983,8 @@ body.cloud-locked #home-overview { display:none; }
 </dialog>
 <dialog id="business-modal" class="goal-plan-modal" aria-labelledby="business-title">
 <div class="bucket-modal-header"><h2 id="business-title">Inventario y proveedores</h2><button id="business-close" type="button" class="secondary" aria-label="Cerrar inventario">×</button></div>
-<form id="business-item-form"><h3>Crear artículo</h3><label>Nombre del artículo<input id="business-item-name" maxlength="100" required></label><label>Stock mínimo de alerta (unidades)<input id="business-minimum" type="number" min="0" max="1000000" step="1" value="0" required></label><button type="submit">Crear artículo</button></form>
-<form id="business-stock-form"><h3>Registrar compra pagada o salida de inventario</h3><label>Tipo<select id="business-kind"><option value="buy">Compra ya pagada</option><option value="use">Material utilizado o mercancía vendida</option></select></label><label>Artículo<select id="business-item-select" required></select></label><label>Fecha real<input id="business-day" type="date" required></label><label>Unidades enteras<input id="business-quantity" type="number" min="1" max="1000000" step="1" required></label><div id="business-buy-fields"><label>Costo total pagado ($)<input id="business-amount" inputmode="decimal" value="0.00"></label><label>Cuenta de pago<select id="business-account"></select></label><label>Proveedor (opcional)<input id="business-supplier" maxlength="100"></label></div><p class="muted">La compra registra el desembolso y el inventario en un solo movimiento. Las salidas calculan el costo por lotes (FIFO) sin duplicar el desembolso. No registres compras futuras aquí; usa el calendario. Para ventas registra aparte el ingreso recibido.</p><button id="business-stock-save" type="submit">Registrar movimiento de inventario</button></form><p id="business-message" role="status" aria-live="polite"></p><div id="business-detail"></div><button id="business-cancel" type="button" class="secondary">Cerrar</button></dialog>
+<form id="business-item-form"><h3>Crear artículo</h3><label>Nombre del artículo<input id="business-item-name" maxlength="100" required></label><label>Stock mínimo de alerta (unidades)<input id="business-minimum" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Unidades de inventario inicial ya existente<input id="business-opening-qty" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Costo total del inventario inicial ($)<input id="business-opening-value" inputmode="decimal" value="0.00" required></label><label>Fecha de referencia del inventario inicial<input id="business-opening-day" type="date"></label><p class="muted">Usa inventario inicial solo para existencias previas que no registrarás como compra. No modifica saldos bancarios.</p><button type="submit">Crear artículo</button></form>
+<form id="business-stock-form"><h3>Registrar compra pagada o salida de inventario</h3><label>Tipo<select id="business-kind"><option value="buy">Compra ya pagada</option><option value="use">Material utilizado o mercancía vendida</option></select></label><label>Artículo<select id="business-item-select" required></select></label><label>Fecha real<input id="business-day" type="date" required></label><label>Unidades enteras<input id="business-quantity" type="number" min="1" max="1000000" step="1" required></label><div id="business-buy-fields"><label>Costo total pagado ($)<input id="business-amount" inputmode="decimal" value="0.00"></label><label>Cuenta de pago<select id="business-account"></select></label><label>Proveedor (opcional)<input id="business-supplier" maxlength="100"></label></div><p class="muted">La compra registra el desembolso y el inventario en un solo movimiento. Las salidas calculan el costo por lotes (FIFO) sin duplicar el desembolso. No registres compras futuras aquí; usa el calendario. Para ventas registra aparte el ingreso recibido.</p><button id="business-stock-save" type="submit">Registrar movimiento de inventario</button></form><form id="business-invoice-form"><h3>Registrar cuenta por cobrar</h3><label>Referencia única (factura o recibo externo)<input id="business-invoice-number" maxlength="40" required></label><label>Alias del cliente<input id="business-invoice-client" maxlength="80" required></label><label>Fecha de emisión<input id="business-invoice-day" type="date" required></label><label>Vencimiento<input id="business-invoice-due" type="date" required></label><label>Importe total a cobrar ($), incluido IVU si aplica<input id="business-invoice-amount" inputmode="decimal" required></label><p class="muted">Registro administrativo, no emite factura fiscal. No aumenta el efectivo ni se cuenta como venta cobrada. Al recibir dinero, registra el ingreso comercial una sola vez y selecciona esta cuenta por cobrar. La obligación fiscal puede existir antes del cobro; confírmala con tu contable.</p><button type="submit">Guardar cuenta por cobrar</button></form><p id="business-message" role="status" aria-live="polite"></p><div id="business-detail"></div><button id="business-cancel" type="button" class="secondary">Cerrar</button></dialog>
 <dialog id="payroll-modal" class="goal-plan-modal" aria-labelledby="payroll-title">
 <div class="bucket-modal-header"><h2 id="payroll-title">Planificar nómina u honorarios</h2><button id="payroll-close" type="button" class="secondary" aria-label="Cerrar nómina">×</button></div>
 <p class="muted">Introduce los importes de un solo periodo, no los anuales. Puedes usar un código interno o alias sin incluir números de Seguro Social ni otros datos sensibles. Los empleados y contratistas se clasifican según las reglas aplicables, no por conveniencia.</p>
@@ -1063,7 +1063,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},debts:[],subBuckets:[],smartSchema:2});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[],invoices:[]},debts:[],subBuckets:[],smartSchema:2});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1738,22 +1738,27 @@ function ivuPaymentRecord(data,{day,amount,account,note,category}){
 }
 
 function validateBusiness(value){
- const b=value??{items:[],usage:[]};
+ const b=value??{items:[],usage:[],invoices:[]};
  const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x);
  if(!b||!Array.isArray(b.items)||b.items.length>1000||!Array.isArray(b.usage)||b.usage.length>maxEntries)throw Error('Inventario inválido.');
  const seen=new Set(),items=b.items.map(i=>{
   if(!i||!id(i.id)||seen.has(i.id)||typeof i.name!=='string'||!i.name.trim()||i.name.length>100||!boundedInt(i.minimum,0,1000000))throw Error('Artículo inválido.');
-  seen.add(i.id);return {id:i.id,name:i.name.trim(),minimum:i.minimum};
+  const opening=i.opening;if(opening!==undefined&&(!opening||!validDay(opening.day)||!boundedInt(opening.quantity,1,1000000)||!boundedInt(opening.value,0,maxIncome)))throw Error('Inventario inicial inválido.');
+  seen.add(i.id);return {id:i.id,name:i.name.trim(),minimum:i.minimum,...(opening?{opening:{day:opening.day,quantity:opening.quantity,value:opening.value}}:{})};
  });
  const used=new Set(),usage=b.usage.map(u=>{
   if(!u||!id(u.id)||used.has(u.id)||!seen.has(u.item)||!validDay(u.day)||!boundedInt(u.quantity,1,1000000))throw Error('Salida de inventario inválida.');
   used.add(u.id);return {id:u.id,item:u.item,day:u.day,quantity:u.quantity};
  });
- return {items,usage};
+ const invoiceIds=new Set(),numbers=new Set(),raw=b.invoices??[];
+ if(!Array.isArray(raw)||raw.length>5000)throw Error('Registro de cuentas por cobrar inválido.');
+ const invoices=raw.map(i=>{if(!i||!id(i.id)||invoiceIds.has(i.id)||typeof i.number!=='string'||!i.number.trim()||i.number.length>40||numbers.has(i.number.trim().toLowerCase())||typeof i.client!=='string'||!i.client.trim()||i.client.length>80||!billDay(i.day)||!billDay(i.due)||i.due<i.day||!boundedInt(i.amount,1,maxIncome))throw Error('Revisa referencia, cliente, fechas e importe de la cuenta por cobrar.');invoiceIds.add(i.id);numbers.add(i.number.trim().toLowerCase());return {id:i.id,number:i.number.trim(),client:i.client.trim(),day:i.day,due:i.due,amount:i.amount};});
+ return {items,usage,invoices};
 }
 function businessInventory(data){
  const business=validateBusiness(data.business),items=new Map(business.items.map(i=>[i.id,{...i,quantity:0,value:0,lots:[]}]));
  const events=[],purchases=new Set(),costs=[];
+ for(const i of business.items)if(i.opening)events.push({day:i.opening.day,kind:0,id:'opening-'+i.id,item:i.id,quantity:i.opening.quantity,amount:i.opening.value});
  for(const e of data.expenses)if(e.stock){
   const s=e.stock;if(!items.has(s.item)||purchases.has(s.id))throw Error('Compra de inventario sin artículo válido o repetida.');
   purchases.add(s.id);events.push({day:e.day,kind:0,id:s.id,item:s.item,quantity:s.quantity,amount:e.amount});
@@ -1778,6 +1783,17 @@ function businessPurchase(data,{id,item,day,quantity,amount,account,supplier}){
  if(!data.business?.items.some(i=>i.id===item)||!validDay(day)||!boundedInt(quantity,1,1000000)||!boundedInt(amount,1,maxIncome)||!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||isManaged(data,account)||isIvu(data,account)||typeof supplier!=='string'||supplier.length>100)throw Error('Revisa el artículo, cantidad, proveedor y cuenta propia.');
  const name=data.business.items.find(i=>i.id===item).name;
  return validate({...data,expenses:[...data.expenses,{day,amount,account,note:('Inventario: '+name).slice(0,120),category:'',stock:{id,item,quantity,supplier:supplier.trim()}}]});
+}
+function businessReceivables(data){
+ const rows=(data.business?.invoices||[]).map(i=>({...i,received:0,remaining:i.amount}));
+ const byId=new Map(rows.map(r=>[r.id,r]));
+ for(const e of data.entries)if(e.invoiceId!==undefined){
+  const i=byId.get(e.invoiceId);
+  if(!i||!e.businessSale||e.external||e.day<i.day)throw Error('Cobro sin cuenta por cobrar válida.');
+  i.received+=e.amount;if(i.received>i.amount)throw Error('El cobro supera el saldo de la cuenta por cobrar.');
+  i.remaining=i.amount-i.received;
+ }
+ return rows;
 }
 function businessSummary(data,start,end){
  const within=e=>e.day>=start&&e.day<=end;
@@ -1933,6 +1949,7 @@ function validate(data) {
         || !vector(entry.done,accounts.length,(x,index) => typeof x === 'boolean' && (!x || (index !== entry.source && entry.parts[index] > 0)))) throw Error('El respaldo contiene un ingreso o una transferencia inválida.');
     const result = {day:entry.day,amount:entry.amount,source:entry.source,rates:entry.rates,parts:entry.parts,done:entry.done};
     if(entry.businessSale!==undefined){if(entry.businessSale!==true||entry.external)throw Error('Venta comercial inválida.');result.businessSale=true;}
+    if(entry.invoiceId!==undefined){if(!entry.businessSale||entry.external||typeof entry.invoiceId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(entry.invoiceId))throw Error('Referencia de cobro inválida.');result.invoiceId=entry.invoiceId;}
     if (entry.archived === true) result.archived = true;
     if(entry.adaptive!==undefined){if(entry.adaptive!==true||entry.external)throw Error('Reparto adaptativo inválido.');result.adaptive=true;}
     if(entry.external!==undefined){if(entry.external!==true||entry.rates[entry.source]!==10000)throw Error('Aportación externa inválida.');result.external=true;}
@@ -1994,7 +2011,7 @@ function validate(data) {
   });
   sharedLedger({expenses:checkedExpenses,manualTransfers:checkedTransfers});
   ivuLedger({entries,expenses:checkedExpenses});
-  const business=validateBusiness(data.business);businessInventory({business,expenses:checkedExpenses});
+  const business=validateBusiness(data.business);businessInventory({business,expenses:checkedExpenses});businessReceivables({business,entries});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
@@ -2108,7 +2125,7 @@ function cloudLock() {
   el('recovery-modal').close();el('recovery-form').reset();for(const id of ['recovery-bills','recovery-result','recovery-message'])el(id).replaceChildren();
   el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
   el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
-  el('business-modal').close();el('business-item-form').reset();el('business-stock-form').reset();for(const id of ['business-summary','business-detail','business-message','business-item-select','business-account'])el(id).replaceChildren();el('business-sale').checked=false;el('business-expense').checked=false;
+  el('business-modal').close();el('business-invoice-form').reset();el('business-invoice-link').replaceChildren();el('business-invoice-label').hidden=true;el('business-item-form').reset();el('business-stock-form').reset();for(const id of ['business-summary','business-detail','business-message','business-item-select','business-account'])el(id).replaceChildren();el('business-sale').checked=false;el('business-expense').checked=false;
   ivuTicket=null;el('ivu-sale-account').replaceChildren();el('ivu-sale-approve').checked=false;el('ivu-sale-options').hidden=true;el('smart-ivu-summary').replaceChildren();
   goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
@@ -2378,7 +2395,7 @@ function resetState(data,mode) {
   if(ivuLedger(data).some(r=>r.outstanding))throw Error('Concilia el IVU pendiente antes de restablecer balances o borrar movimientos.');
   if(mode==='all') return {...initial(),version:data.version};
   data={...data,subBuckets:(data.subBuckets||[]).map(s=>({...s,reserved:0}))};
-  if(mode==='movements') return validate({...data,business:{items:data.business.items,usage:[]},entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
+  if(mode==='movements') return validate({...data,business:{items:data.business.items.map(({opening,...i})=>i),usage:[],invoices:[]},entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
   if(mode!=='balances') throw Error('Opción inválida.');
   const archive=records=>records.map(record=>({...record,archived:true}));
   return validate({...data,opening:data.accounts.map(()=>0),entries:archive(data.entries),expenses:archive(data.expenses),manualTransfers:archive(data.manualTransfers)});
@@ -3741,9 +3758,11 @@ el('entry').addEventListener('submit',event => {
     try{entry=checkAdaptiveTicket();}catch(e){renderPreview();say(e.message,true);return;}
   }else entry={day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(()=>false),...(isManaged(state,source)?{external:true}:{})};
   if(el('business-sale').checked){if(isManaged(state,source)||isIvu(state,source)||day>localDay()){say('Clasifica solo ventas del negocio ya recibidas en cuentas propias.',true);return;}entry={...entry,businessSale:true};}
+  const invoiceId=el('business-invoice-link').value;
+  if(invoiceId){if(!entry.businessSale){say('Marca la venta del negocio antes de vincular el cobro.',true);return;}entry={...entry,invoiceId};}
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('business-sale').checked=false;el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
+    el('business-sale').checked=false;el('business-invoice-link').value='';el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say(entry.adaptive?'Ingreso registrado con el reparto exacto aprobado. Realiza y concilia las transferencias pendientes.':'Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
@@ -3763,7 +3782,7 @@ function describeReset() {
   el('confirm-reset').textContent=simple?'Respaldar y poner balances en $0':mode==='movements'?'Eliminar mis movimientos':'Reiniciar toda mi información';
   el('reset-description').textContent = {
     balances:'Pone los balances bancarios y reservas virtuales en $0. Conserva cuentas, metas de sub-buckets, porcentajes e historial. El reinicio no cambia tarjetas, finanzas de pareja ni el calendario de pagos.',
-    movements:'Borra tus movimientos bancarios, de tarjetas y de pareja y pone sus balances y reservas virtuales en $0. Conserva cuentas, tarjetas, metas de sub-buckets, porcentajes y el calendario con su historial.',
+    movements:'Borra tus movimientos bancarios, de tarjetas y de pareja, inventario inicial, compras, salidas y cuentas por cobrar; pone sus balances y reservas virtuales en $0. Conserva cuentas, tarjetas, metas de sub-buckets, porcentajes y el calendario con su historial.',
     all:'Elimina tus cuentas, buckets y sub-buckets, tarjetas, movimientos, configuraciones, responsabilidades e historial del calendario. Conserva tu acceso y contraseña.'
   }[mode];
 }
@@ -3963,7 +3982,7 @@ function restoreBackup(raw,current) {
       return matches ? item : {...item,account:null};
     });
   }
-  if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
+  if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.business?.invoices?.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
   if(!Object.hasOwn(raw,'subBuckets')&&current.subBuckets?.length)throw Error('El respaldo omite tus sub-buckets. Usa un respaldo compatible.');
   if(!Object.hasOwn(raw,'debts')&&current.debts?.length)throw Error('El respaldo no contiene tus préstamos. Usa un respaldo compatible.');
   const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
@@ -4372,13 +4391,15 @@ el('shared-form').addEventListener('submit',event=>{
 });
 
 let businessEpoch=-1;
-function businessEnabled(){return state.smartFinance?.profiles.some(p=>['independent','business','company','mixed'].includes(p))||state.business?.items.length||state.entries.some(e=>e.businessSale)||state.expenses.some(e=>e.businessExpense||e.stock);}
+function businessEnabled(){return state.smartFinance?.profiles.some(p=>['independent','business','company','mixed'].includes(p))||state.business?.items.length||state.business?.invoices?.length||state.entries.some(e=>e.businessSale)||state.expenses.some(e=>e.businessExpense||e.stock);}
 function renderBusiness(){
  const enabled=ready&&businessEnabled();el('smart-business').hidden=!enabled;el('business-sale').parentElement.hidden=!enabled;el('business-expense').parentElement.hidden=!enabled;if(!enabled){el('business-sale').checked=false;el('business-expense').checked=false;}
- if(!enabled){el('business-summary').replaceChildren();return;}
+ if(!enabled){el('business-summary').replaceChildren();el('business-invoice-label').hidden=true;el('business-invoice-link').replaceChildren();return;}
+ const previous=el('business-invoice-link').value,receivables=businessReceivables(state),pending=receivables.filter(i=>i.remaining);
+ el('business-invoice-link').innerHTML='<option value="">Sin vínculo</option>'+pending.map(i=>'<option value="'+safe(i.id)+'">'+safe(i.number+' · '+i.client)+' · '+money(i.remaining)+'</option>').join('');el('business-invoice-link').value=pending.some(i=>i.id===previous)?previous:'';el('business-invoice-label').hidden=!pending.length;
  const day=localDay(),s=businessSummary(state,day.slice(0,7)+'-01',day);
  const payables=state.bills.filter(b=>b.due&&b.category?.toLocaleLowerCase('es')==='proveedores');
- el('business-summary').innerHTML=table(['Indicador del mes (movimientos clasificados)','Importe'],[['Ventas cobradas antes del IVU',s.sales],['Compras de inventario pagadas (flujo de caja)',s.purchases],['Costo de materiales/mercancía utilizados',s.cost],['Gastos operacionales clasificados',s.operating],['Margen de gestión estimado',s.margin],['Valor actual de inventario',s.inventoryValue]].map(([k,v])=>row([k,money(v)])))+'<p class="muted">Incluye historial archivado del periodo; no incluye cuentas por cobrar, depreciación, impuestos sobre ganancias ni gastos sin clasificar.</p><h4>Próximos pagos a proveedores</h4>'+(payables.length?table(['Proveedor / compromiso','Próximo vencimiento','Próxima cuota'],payables.slice().sort((a,b)=>a.due.localeCompare(b.due)).map(b=>row([safe(b.name),safe(b.due),money(b.amount)]))):'<p class="muted">No hay compromisos con categoría Proveedores.</p>');
+ el('business-summary').innerHTML=table(['Indicador del mes (movimientos clasificados)','Importe'],[['Ventas cobradas antes del IVU',s.sales],['Compras de inventario pagadas (flujo de caja)',s.purchases],['Costo de materiales/mercancía utilizados',s.cost],['Gastos operacionales clasificados',s.operating],['Margen de gestión estimado',s.margin],['Valor actual de inventario',s.inventoryValue],['Cuentas por cobrar (no efectivo)',sum(pending.map(i=>i.remaining))]].map(([k,v])=>row([k,money(v)])))+'<p class="muted">Incluye historial archivado del periodo; no incluye cuentas por cobrar, depreciación, impuestos sobre ganancias ni gastos sin clasificar.</p><h4>Próximos pagos a proveedores</h4>'+(payables.length?table(['Proveedor / compromiso','Próximo vencimiento','Próxima cuota'],payables.slice().sort((a,b)=>a.due.localeCompare(b.due)).map(b=>row([safe(b.name),safe(b.due),money(b.amount)]))):'<p class="muted">No hay compromisos con categoría Proveedores.</p>')+'<h4>Cuentas por cobrar</h4>'+(receivables.length?table(['Referencia','Cliente','Vencimiento','Cobrado','Pendiente'],receivables.map(i=>row([safe(i.number),safe(i.client),safe(i.due)+(i.remaining&&i.due<day?' · Vencida':''),money(i.received),money(i.remaining)]))):'<p class="muted">No hay cuentas por cobrar.</p>');
 }
 function businessRefresh(){
  const inv=businessInventory(state),select=el('business-item-select'),old=select.value;
@@ -4391,7 +4412,7 @@ function businessRefresh(){
 function businessMode(){el('business-buy-fields').hidden=el('business-kind').value!=='buy';}
 el('business-payable').addEventListener('click',()=>{if(!ready)return;if(el('bill-editor').open&&!confirm('¿Descartar los cambios sin guardar del editor de responsabilidades?'))return;clearBillEditor();el('bill-category').value='Proveedores';el('bill-frequency').value='once';el('bill-editor').open=true;location.hash='calendar-title';showView();el('bill-name').focus();});
 el('business-open').addEventListener('click',()=>{
- if(!ready||!businessEnabled())return;businessEpoch=cloudEpoch;el('business-item-form').reset();el('business-stock-form').reset();
+ if(!ready||!businessEnabled())return;businessEpoch=cloudEpoch;el('business-invoice-form').reset();el('business-item-form').reset();el('business-stock-form').reset();
  el('business-account').innerHTML='<option value="">Selecciona cuenta</option>'+options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
  el('business-day').value=localDay();el('business-day').max=localDay();el('business-message').textContent='';businessMode();businessRefresh();el('business-modal').showModal();
 });
@@ -4400,7 +4421,8 @@ el('business-kind').addEventListener('change',businessMode);
 el('business-item-form').addEventListener('submit',event=>{
  event.preventDefault();if(!ready||businessEpoch!==cloudEpoch)return;
  try{const name=el('business-item-name').value.trim();if(!name||state.business.items.some(i=>i.name.toLocaleLowerCase()===name.toLocaleLowerCase()))throw Error('Indica un nombre de artículo único.');
- const item={id:syncId(),name,minimum:Number(el('business-minimum').value)};
+ const quantity=Number(el('business-opening-qty').value),value=units(el('business-opening-value').value),day=el('business-opening-day').value;if(!boundedInt(quantity,0,1000000)||!boundedInt(value,0,maxIncome)||!quantity&&value||quantity&&(!validDay(day)||day>localDay()))throw Error('Revisa la cantidad, costo y fecha del inventario inicial.');
+ const item={id:syncId(),name,minimum:Number(el('business-minimum').value),...(quantity?{opening:{day,quantity,value}}:{})};
  if(save({...state,business:{...state.business,items:[...state.business.items,item]}})){el('business-item-form').reset();render();businessRefresh();el('business-message').textContent='Artículo creado.';}else el('business-message').textContent=el('status').textContent;
  }catch(e){el('business-message').textContent=e.message;}
 });
@@ -4416,6 +4438,7 @@ el('business-stock-form').addEventListener('submit',event=>{
  }catch(e){el('business-message').textContent=e.message;}
 });
 
+el('business-invoice-form').addEventListener('submit',event=>{event.preventDefault();if(!ready||businessEpoch!==cloudEpoch)return;try{const invoice={id:syncId(),number:el('business-invoice-number').value,client:el('business-invoice-client').value,day:el('business-invoice-day').value,due:el('business-invoice-due').value,amount:units(el('business-invoice-amount').value)};if(invoice.day>localDay())throw Error('Usa una referencia emitida hoy o antes.');if(save({...state,business:{...state.business,invoices:[...state.business.invoices,invoice]}})){el('business-invoice-form').reset();render();businessRefresh();el('business-message').textContent='Cuenta por cobrar guardada; no se añadió efectivo.';}else el('business-message').textContent=el('status').textContent;}catch(e){el('business-message').textContent=e.message;}});
 let payrollEpoch=-1;
 function payrollEnabled(){return state.smartFinance?.profiles.some(p=>['company','business','independent','mixed'].includes(p))||state.bills.some(b=>b.id.startsWith('payroll-'))||state.billHistory.some(b=>b.id.startsWith('payroll-'));}
 function renderPayroll(){
