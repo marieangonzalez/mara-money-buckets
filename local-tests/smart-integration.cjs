@@ -53,7 +53,7 @@ const financial=({syncWriteId,...d})=>d;
  d.debts=[{id:'loan',name:'Préstamo ficticio',balance:10000,apr:1200,payment:1000,asOf:day,due:'2026-12-30',account:1}];d=m.validate(d);
  const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1');
-  const assets={'/academic.css':'text/css','/smart-dashboard.css':'text/css','/smart-finance.js':'application/javascript'};
+  const assets={'/academic.css':'text/css','/smart-dashboard.css':'text/css','/smart-finance.js':'application/javascript','/bank-reconciliation-draft.mjs':'application/javascript'};
   if(Object.hasOwn(assets,url.pathname)){res.setHeader('Content-Type',assets[url.pathname]);res.end(fs.readFileSync(path.join(root,url.pathname.slice(1))));return;}
   if(url.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);return;}
   res.statusCode=404;res.end();
