@@ -4254,7 +4254,7 @@ el('business-stock-form').addEventListener('submit',event=>{
 });
 
 let payrollEpoch=-1;
-function payrollEnabled(){return state.smartFinance?.profiles.includes('company')||state.bills.some(b=>b.id.startsWith('payroll-'))||state.billHistory.some(b=>b.id.startsWith('payroll-'));}
+function payrollEnabled(){return state.smartFinance?.profiles.some(p=>['company','business','independent','mixed'].includes(p))||state.bills.some(b=>b.id.startsWith('payroll-'))||state.billHistory.some(b=>b.id.startsWith('payroll-'));}
 function renderPayroll(){
  const enabled=ready&&payrollEnabled();el('smart-payroll').hidden=!enabled;
  if(!enabled){el('payroll-summary').replaceChildren();return;}
