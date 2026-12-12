@@ -117,6 +117,17 @@ function taxPaymentPlan({annual,paid,reserved,periods,mode,installments}){
  const outstanding=Math.max(0,annual-paid),needed=Math.max(0,outstanding-reserved);
  return {outstanding,needed,perPeriod:Math.ceil(needed/periods),illustrativePayment:Math.ceil(outstanding/(mode==="quarterly"?installments:1)),reviewRequired:mode!=="quarterly",mode};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan};
+function allocateTaxedSale({gross,ivu,rates,taxIndex,sourceIndex}){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000;
+ if(!valid(gross)||gross<2||!valid(ivu)||ivu<1||ivu>=gross||!Array.isArray(rates)||rates.length<2||rates.length>100||!rates.every(n=>valid(n)&&n<=10000)||rates.reduce((a,b)=>a+b,0)!==10000||!Number.isInteger(taxIndex)||taxIndex<0||taxIndex>=rates.length||!Number.isInteger(sourceIndex)||sourceIndex<0||sourceIndex>=rates.length||taxIndex===sourceIndex||rates[taxIndex]!==0)throw Error("Revisa el depósito, IVU y cuenta dedicada con 0% de reparto.");
+ const parts=apportion(gross-ivu,rates);parts[taxIndex]=ivu;
+ return {gross,net:gross-ivu,ivu,parts};
+}
+function ivuPosition({collected,paid,confirmed,pending}){
+ if(![collected,paid,pending].every(n=>Number.isSafeInteger(n)&&n>=0)||!Number.isSafeInteger(confirmed)||paid>collected)throw Error("Revisa los movimientos del IVU.");
+ const outstanding=collected-paid;
+ return {outstanding,pending,confirmed,shortfall:Math.max(0,outstanding-Math.max(0,confirmed)),available:Math.max(0,confirmed-outstanding)};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
