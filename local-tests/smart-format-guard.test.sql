@@ -7,7 +7,7 @@ for each row execute function public.protect_money_smart_format();
 do $$
 declare
   legacy jsonb := '{"version":1,"entries":[],"expenses":[],"manualTransfers":[]}'::jsonb;
-  current_data jsonb := '{"version":1,"smartSchema":1,"smartFinance":null,"entries":[],"expenses":[],"manualTransfers":[]}'::jsonb;
+  current_data jsonb := '{"version":1,"smartSchema":2,"business":{"items":[],"usage":[]},"debts":[],"subBuckets":[],"smartFinance":null,"entries":[],"expenses":[],"manualTransfers":[]}'::jsonb;
   bad jsonb;
 begin
   insert into smart_format_fixture values (1,legacy),(2,legacy),(3,current_data);
@@ -20,7 +20,12 @@ begin
     current_data - 'entries',
     current_data - 'expenses',
     current_data - 'manualTransfers',
-    current_data || '{"smartSchema":2}'::jsonb,
+    current_data || '{"smartSchema":1}'::jsonb,
+    current_data || '{"smartSchema":3}'::jsonb,
+    current_data - 'business',
+    current_data - 'debts',
+    current_data - 'subBuckets',
+    current_data || '{"business":{"items":[]}}'::jsonb,
     current_data || '{"smartSchema":null}'::jsonb,
     current_data || '{"smartFinance":[]}'::jsonb,
     current_data || '{"entries":{}}'::jsonb
@@ -47,7 +52,10 @@ begin
     legacy || '{"entries":[{"adaptive":true}]}'::jsonb,
     legacy || '{"entries":[{"external":true}]}'::jsonb,
     legacy || '{"expenses":[{"shared":{"id":"fixture"}}]}'::jsonb,
-    legacy || '{"manualTransfers":[{"sharedId":"fixture"}]}'::jsonb
+    legacy || '{"manualTransfers":[{"sharedId":"fixture"}]}'::jsonb,
+    legacy || '{"entries":[{"ivu":{"amount":100}}]}'::jsonb,
+    legacy || '{"expenses":[{"stock":{"quantity":1}}]}'::jsonb,
+    legacy || '{"subBuckets":[]}'::jsonb
   ] loop
     begin
       insert into smart_format_fixture values (4,bad);
