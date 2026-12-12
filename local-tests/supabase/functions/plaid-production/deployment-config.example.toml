@@ -1,0 +1,6 @@
+# Merge into the future production project's Supabase config after review.
+# This example does not enable banking or deploy anything.
+[functions.plaid-production]
+# The handler verifies the session with Auth /user and enforces the UUID.
+# Legacy gateway verification rejects asymmetric signing keys before the handler.
+verify_jwt = false

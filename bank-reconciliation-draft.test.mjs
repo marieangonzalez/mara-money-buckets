@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent} from './bank-reconciliation-draft.mjs';
+const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
+const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
+const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
+const snapshot=JSON.stringify({item,money});
+const d=bankDraft(item,'t',money);
+assert.deepEqual(d,{itemId:'i',transactionId:'t',account:0,day:tx.date,amount:2545,direction:'inflow',possibleDuplicate:false,requiresClassification:true});
+assert.equal(JSON.stringify({item,money}),snapshot);
+assert.equal(bankDraft({...item,transactions:[{...tx,amount:25.45}]},'t',money).direction,'outflow');
+for(const patch of [{pending:true},{removed:true},{recorded:true},{decision:'existing'},{decision:'ignore'},{decision:'changed'},{amount:0},{amount:1.001},{amount:NaN},{iso_currency_code:'EUR'},{date:'2026-02-30'}]) assert.throws(()=>bankDraft({...item,transactions:[{...tx,...patch}]},'t',money));
+for(const m of [{...money,removedAccounts:[0]},{...money,accounts:['Other']}]) assert.throws(()=>bankDraft(item,'t',m));
+assert.throws(()=>bankDraft({...item,status:'disconnected'},'t',money));
+for(const [key,row] of [['entries',{source:0}],['expenses',{account:0}],['manualTransfers',{destination:0}]]) {
+ const movement={...row,amount:2545,day:tx.date};
+ assert.equal(bankDraft(item,'t',{...money,[key]:[movement]}).possibleDuplicate,true);
+ assert.equal(bankDraft(item,'t',{...money,[key]:[{...movement,archived:true}]}).possibleDuplicate,false);
+}
+console.log('Bank reconciliation draft tests passed');
+
+const draft={account:1,day:tx.date,amount:1000,direction:'inflow'};
+const split={source:0,day:tx.date,amount:2000,parts:[1000,1000],done:[false,true],completedOn:[null,tx.date]};
+const transfer={source:0,destination:1,day:tx.date,amount:1000};
+const expense={account:1,day:tx.date,amount:1000};
+assert.equal(bankMatches(draft,{entries:[split],manualTransfers:[transfer],expenses:[expense]}).length,2);
+assert.deepEqual(bankMatches({...draft,direction:'outflow'},{expenses:[expense]}),[{kind:'expense',index:0}]);
+assert.deepEqual(bankMatches(draft,{entries:[{...split,done:[false,false]}]}),[]);
+assert.deepEqual(bankMatches(draft,{entries:[{...split,cancelled:[1]}]}),[]);
+assert.deepEqual(bankMatches(draft,{entries:[{...split,completedOn:[null,null]}]}),[]);
+assert.deepEqual(bankMatches(draft,{manualTransfers:[{...transfer,archived:true}]}),[]);
+assert.deepEqual(bankMatches({...draft,day:'2026-12-11'},{manualTransfers:[transfer]}),[]);
+assert.deepEqual(bankMatches(draft,{entries:[{source:1,day:tx.date,amount:1000}]}),[{kind:'income',index:0}]);
+assert.deepEqual(bankMatches({...draft,account:0,direction:'outflow'},{entries:[split]}),[{kind:'allocation-transfer',index:0,destination:1}]);
+console.log('Bank reconciliation matching tests passed');
+
+const linkedMoney={...money,smartSchema:2,entries:[{day:tx.date,source:0,amount:2545}]};
+const linkedItem={...item,transactions:[{...tx}]},doc={items:[linkedItem]};
+const mid='00000000-0000-4000-8000-000000000001';
+const req={transaction_id:'t',match:{kind:'income',index:0}};
+const receipt=linkBankExisting(doc,linkedItem,req,linkedMoney,()=>mid);
+assert.equal(linkedMoney.smartSchema,3);
+assert.equal(linkedMoney.entries[0].bankMovementId,mid);
+assert.equal(linkedItem.transactions[0].decision,'linked');
+assert.equal(bankLinkCurrent(receipt,linkedMoney),true);
+assert.throws(()=>linkBankExisting(doc,linkedItem,req,linkedMoney,()=>mid));
+const other={...linkedItem,id:'other',transactions:[{...tx,transaction_id:'other'}]};doc.items.push(other);
+assert.throws(()=>linkBankExisting(doc,other,{...req,transaction_id:'other'},linkedMoney,()=>mid),/already linked/);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{...linkedMoney.entries[0],amount:1}]}),false);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[]}),false);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{...linkedMoney.entries[0],archived:true}]}),false);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{day:tx.date,source:0,amount:1},...linkedMoney.entries]}),true);
+console.log('Persistent bank link tests passed');
+
+const splitItem={...item,transactions:[{...tx,amount:-10}]};
+assert.equal(bankDraft(splitItem,'t',{...money,accounts:['Test','Other'],entries:[{day:tx.date,source:1,amount:2000,parts:[1000,1000],done:[true,false],completedOn:[tx.date,null]}]}).possibleDuplicate,true);
+assert.equal(bankDraft(splitItem,'t',{...money,accounts:['Test','Other'],entries:[{day:tx.date,source:1,amount:2000,parts:[1000,1000],done:[false,false]}]}).possibleDuplicate,true);
+const lostId={...linkedMoney,entries:[{day:tx.date,source:0,amount:2545}]};
+assert.throws(()=>linkBankExisting(doc,other,{...req,transaction_id:'other'},lostId,()=>'00000000-0000-4000-8000-000000000002'),/already linked/);
+const bothMoney={smartSchema:2,accounts:['A','B'],entries:[],expenses:[],manualTransfers:[{source:0,destination:1,day:tx.date,amount:1000,note:''}]};
+const bothItem={id:'both',status:'connected',accounts:[{account_id:'out',bucket:0,bucketName:'A'},{account_id:'in',bucket:1,bucketName:'B'}],transactions:[{...tx,transaction_id:'out',account_id:'out',amount:10},{...tx,transaction_id:'in',account_id:'in',amount:-10}]};
+const bothDoc={items:[bothItem]};
+const outReceipt=linkBankExisting(bothDoc,bothItem,{transaction_id:'out',match:{kind:'transfer',index:0}},bothMoney,()=>mid);
+const inReceipt=linkBankExisting(bothDoc,bothItem,{transaction_id:'in',match:{kind:'transfer',index:0}},bothMoney,()=>{throw Error('ID must be reused');});
+assert.equal(outReceipt.movementId,inReceipt.movementId);
+assert.equal(bankLinkCurrent(outReceipt,bothMoney),true);
+assert.equal(bankLinkCurrent(inReceipt,bothMoney),true);
+console.log('Transfer leg and restored identifier checks passed');
