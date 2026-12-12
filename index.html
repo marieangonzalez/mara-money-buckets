@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><a href="#calendar-title" data-finance-link>Planificar cuentas por pagar en el calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
 <p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
@@ -2243,6 +2243,7 @@ function recordTouchesRemoved(collection,index,part) {
   return !activeAccount(record.source) || !activeAccount(record.destination);
 }
 function removeButton(collection,index,label,part) {
+  if(collection==='expenses'&&state.expenses[index]?.stock)return '<span class="muted">Compra vinculada al inventario</span>';
   if(collection==='entries'&&state.entries[index]?.ivu&&(part===undefined||part===state.entries[index].ivu.account))return '<span class="muted">Registro de IVU protegido</span>';
   if(recordTouchesRemoved(collection,index,part)) return '<span class="muted">Historial de cuenta eliminada</span>';
   const target = part === undefined ? '' : ' data-part="'+part+'"';
@@ -3643,6 +3644,7 @@ for (const section of ['transfers','history','expenses','manual-history']) {
     const record = state[collection][index];
     const part = button.hasAttribute('data-part') ? Number(button.dataset.part) : undefined;
     if (!record || recordTouchesRemoved(collection,index,part)) return;
+    if(collection==='expenses'&&record.stock){say('Las compras de inventario requieren un ajuste vinculado. No se eliminan desde gastos.',true);return;}
     if(collection==='entries'&&record.ivu&&(part===undefined||part===record.ivu.account)){say('Este registro de IVU requiere conciliación antes de corregirse.',true);return;}
     let records;
     if (part !== undefined) {
@@ -4175,10 +4177,11 @@ el('shared-form').addEventListener('submit',event=>{
 let businessEpoch=-1;
 function businessEnabled(){return state.smartFinance?.profiles.some(p=>['independent','business','company','mixed'].includes(p))||state.business?.items.length||state.entries.some(e=>e.businessSale)||state.expenses.some(e=>e.businessExpense||e.stock);}
 function renderBusiness(){
- const enabled=ready&&businessEnabled();el('smart-business').hidden=!enabled;el('business-sale').parentElement.hidden=!enabled;el('business-expense').parentElement.hidden=!enabled;
+ const enabled=ready&&businessEnabled();el('smart-business').hidden=!enabled;el('business-sale').parentElement.hidden=!enabled;el('business-expense').parentElement.hidden=!enabled;if(!enabled){el('business-sale').checked=false;el('business-expense').checked=false;}
  if(!enabled){el('business-summary').replaceChildren();return;}
  const day=localDay(),s=businessSummary(state,day.slice(0,7)+'-01',day);
- el('business-summary').innerHTML=table(['Indicador del mes (movimientos clasificados)','Importe'],[['Ventas cobradas antes del IVU',s.sales],['Compras de inventario pagadas (flujo de caja)',s.purchases],['Costo de materiales/mercancía utilizados',s.cost],['Gastos operacionales clasificados',s.operating],['Margen de gestión estimado',s.margin],['Valor actual de inventario',s.inventoryValue]].map(([k,v])=>row([k,money(v)])))+'<p class="muted">Incluye historial archivado del periodo; no incluye cuentas por cobrar, depreciación, impuestos sobre ganancias ni gastos sin clasificar.</p>';
+ const payables=state.bills.filter(b=>b.due&&b.category?.toLocaleLowerCase('es')==='proveedores');
+ el('business-summary').innerHTML=table(['Indicador del mes (movimientos clasificados)','Importe'],[['Ventas cobradas antes del IVU',s.sales],['Compras de inventario pagadas (flujo de caja)',s.purchases],['Costo de materiales/mercancía utilizados',s.cost],['Gastos operacionales clasificados',s.operating],['Margen de gestión estimado',s.margin],['Valor actual de inventario',s.inventoryValue]].map(([k,v])=>row([k,money(v)])))+'<p class="muted">Incluye historial archivado del periodo; no incluye cuentas por cobrar, depreciación, impuestos sobre ganancias ni gastos sin clasificar.</p><h4>Próximos pagos a proveedores</h4>'+(payables.length?table(['Proveedor / compromiso','Próximo vencimiento','Próxima cuota'],payables.slice().sort((a,b)=>a.due.localeCompare(b.due)).map(b=>row([safe(b.name),safe(b.due),money(b.amount)]))):'<p class="muted">No hay compromisos con categoría Proveedores.</p>');
 }
 function businessRefresh(){
  const inv=businessInventory(state),select=el('business-item-select'),old=select.value;
@@ -4189,6 +4192,7 @@ function businessRefresh(){
  el('business-detail').innerHTML='<h3>Inventario actual</h3>'+(inv.items.length?table(['Artículo','Unidades','Valor','Reposición'],inv.items.map(i=>row([safe(i.name),String(i.quantity),money(i.value),i.quantity<=i.minimum?'Revisar stock':'—']))):'<p>No hay artículos.</p>')+'<h3>Proveedores registrados · compras históricas</h3>'+(suppliers.size?table(['Proveedor','Total pagado'],[...suppliers].map(([k,v])=>row([safe(k),money(v)]))):'<p>No hay proveedores registrados.</p>');
 }
 function businessMode(){el('business-buy-fields').hidden=el('business-kind').value!=='buy';}
+el('business-payable').addEventListener('click',()=>{if(!ready)return;if(el('bill-editor').open&&!confirm('¿Descartar los cambios sin guardar del editor de responsabilidades?'))return;clearBillEditor();el('bill-category').value='Proveedores';el('bill-frequency').value='once';el('bill-editor').open=true;location.hash='calendar-title';showView();el('bill-name').focus();});
 el('business-open').addEventListener('click',()=>{
  if(!ready||!businessEnabled())return;businessEpoch=cloudEpoch;el('business-item-form').reset();el('business-stock-form').reset();
  el('business-account').innerHTML='<option value="">Selecciona cuenta</option>'+options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
