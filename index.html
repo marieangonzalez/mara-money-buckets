@@ -904,6 +904,29 @@ body.cloud-locked #home-overview { display:none; }
 <button id="st-copy" type="button" class="secondary" disabled>Usar estimación de cuenta propia</button>
 <p class="muted">Los impuestos estimados sobre salarios son solo referencia: normalmente ya se retienen del sueldo. El botón copia únicamente Seguro Social y Medicare de cuenta propia; no modifica Hacienda, pagos previos ni retenciones. Revisa que esos importes correspondan a las obligaciones incluidas. Los datos del simulador no se guardan; las cantidades copiadas se guardan al confirmar Smart Setup.</p>
 <p><a href="https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes" target="_blank" rel="noopener noreferrer">IRS: trabajo por cuenta propia</a> · <a href="https://www.ssa.gov/oact/COLA/cbb.html" target="_blank" rel="noopener noreferrer">SSA: límites por año</a></p></details>
+<details id="st-pr-estimator"><summary>Puerto Rico · IVU, retenciones y beneficios por edad</summary><p class="muted">Simulación orientativa. Clasifica ventas antes del impuesto según tu certificado y SURI. No determina exenciones por profesión ni calcula créditos, IVU de uso, tasas especiales distintas o saldo final de la planilla.</p>
+<div class="goal-plan-income">
+<label>Actividad<select id="pr-activity"><option>Servicios al consumidor</option><option>Servicios profesionales o entre comerciantes</option><option>Venta de inventario</option><option>Actividad mixta</option><option>Empleado u otra actividad</option></select></label>
+<label>Certificado de IVU<select id="pr-certificate"><option value="unknown">Pendiente de verificar</option><option value="retainer">Agente retenedor</option><option value="nonretainer">Agente no retenedor</option><option value="none">No tengo certificado</option></select></label>
+<label>Ventas del mes sujetas a 11.5% ($)<input id="pr-standard" inputmode="decimal" value="0.00"></label>
+<label>Servicios del mes sujetos a 4% ($)<input id="pr-special" inputmode="decimal" value="0.00"></label>
+<label>Ventas exentas ($)<input id="pr-exempt" inputmode="decimal" value="0.00"></label>
+<label>Ventas con IVU remitido por facilitador ($)<input id="pr-market" inputmode="decimal" value="0.00"></label>
+<label>Edad al 31 de diciembre del año fiscal (opcional)<input id="pr-age" type="number" min="0" max="120"></label>
+<label class="backup-check"><input id="pr-resident" type="checkbox"> Residente de Puerto Rico elegible</label>
+<label>Ingreso anual potencialmente elegible por edad ($)<input id="pr-youth" inputmode="decimal" value="0.00"></label>
+<label>Retención por servicios pagados a terceros<select id="pr-withhold"><option>Por verificar</option><option>Aplica retención</option><option>Relevo o excepción confirmada</option><option>No realizo pagos por servicios</option></select></label>
+</div><p id="pr-result" role="status"></p><p class="muted">El IVU recaudado debe separarse del ingreso propio. Si eres agente retenedor, verifica la radicación mensual aun cuando no tengas cobros; el plazo general es el día 20 del mes siguiente. La exención juvenil no elimina automáticamente la radicación ni Seguro Social. Las retenciones por servicios y salarios son obligaciones independientes. Esta simulación no registra IVU, no modifica ingresos, ni guarda estos campos.</p><p><a href="https://hacienda.pr.gov/node/1820" target="_blank" rel="noopener noreferrer">Planilla mensual IVU</a> · <a href="https://hacienda.pr.gov/node/2519" target="_blank" rel="noopener noreferrer">Exención juvenil</a></p></details>
+<details id="st-payment-plan"><summary>Planificar pagos estimados o reserva hasta la planilla</summary>
+<p class="muted">Elige por separado para IRS y Hacienda. Las cantidades son una simulación de presupuesto, no cuotas legales. Guardar hasta rendir no elimina los pagos estimados exigibles ni posibles penalidades. Confirma las fechas y el cálculo oficial antes de escoger esa modalidad.</p>
+<div class="goal-plan-income">
+<label>Autoridad a simular<select id="st-authority"><option value="federal">IRS · Seguro Social y Medicare propios</option><option value="pr">Hacienda · contribución sobre ingresos</option></select></label>
+<label>Modalidad federal<select id="st-federal-mode"><option value="review">Pendiente de confirmar</option><option value="quarterly">Pagos estimados por plazos</option><option value="annual">Guardar hasta rendir, sujeto a revisión</option></select></label>
+<label>Modalidad Hacienda<select id="st-pr-mode"><option value="review">Pendiente de confirmar</option><option value="quarterly">Pagos estimados por plazos</option><option value="annual">Guardar hasta rendir, sujeto a revisión</option></select></label>
+<label>Pagado a la autoridad seleccionada ($)<input id="st-plan-paid" inputmode="decimal" value="0.00"></label>
+<label>Reservado para esa autoridad ($)<input id="st-plan-reserved" inputmode="decimal" value="0.00"></label>
+<label>Plazos estimados restantes (1–4)<input id="st-plan-installments" type="number" min="1" max="4" value="4"></label>
+</div><p id="st-plan-result" role="status"></p><p class="muted">Los periodos de ahorro se toman del campo anual de arriba. Los importes separados de esta simulación no se guardan ni se suman a los totales pagados/reservados. Solo se guarda la preferencia de modalidad. Registra vencimientos confirmados en el calendario. El IRS usa fechas específicas, no intervalos exactos de tres meses.</p><a href="https://www.irs.gov/faqs/estimated-tax/individuals" target="_blank" rel="noopener noreferrer">IRS · pagos estimados</a></details>
 <h4>Conectar la reserva con la distribución</h4><p class="muted">Puedes establecer la obligación anual aún no pagada como meta de una cuenta dedicada exclusivamente a contribuciones. El saldo de esa cuenta se descuenta al calcular aportaciones; no añadas otra reserva protegida por el mismo importe. Si existen cuotas fiscales en el calendario, el objetivo y las cuotas no se suman automáticamente entre sí.</p>
 <label>Cuenta contributiva<select id="st-goal-account"></select></label><button id="st-apply-goal" type="button" class="secondary">Proponer meta contributiva</button><p id="st-goal-message" role="status"></p>
 <div class="actions"><button type="submit">Guardar configuración</button><button id="smart-cancel" type="button" class="secondary">Cancelar</button></div></form>
@@ -1436,10 +1459,11 @@ function validateSmartConfig(value,accounts,removed=[]) {
   }
   const t=value.tax;
   if(!t || !boundedInt(t.year,2000,2199) || !['income','social','medicare','paid','reserved'].every(k=>boundedInt(t[k],0,maxIncome)) || !boundedInt(t.periods,1,366))bad();
+  if(['federalMode','prMode'].some(k=>t[k]!==undefined&&!['review','quarterly','annual'].includes(t[k])))bad();
   let overflow=value.overflow;
   if(overflow!==null && !boundedInt(overflow,0,accounts.length-1))bad();
   if(overflow!==null && (removed.includes(overflow) || rules.some(r=>r.account===overflow&&r.role==='managed')))overflow=null;
-  return {version:1,profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,...(value.allocationMode===undefined?{}:{allocationMode:value.allocationMode}),tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods}};
+  return {version:1,profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,...(value.allocationMode===undefined?{}:{allocationMode:value.allocationMode}),tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods,...(t.federalMode===undefined?{}:{federalMode:t.federalMode}),...(t.prMode===undefined?{}:{prMode:t.prMode})}};
 }
 function smartStarterBuckets(profiles){
   const business=profiles.some(p=>['independent','business','company','mixed'].includes(p));
@@ -1809,7 +1833,7 @@ function cloudLock() {
   goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
-  federalEstimate=null;el('st-estimate-result').textContent='';el('st-goal-message').textContent='';el('st-goal-account').replaceChildren();el('st-copy').disabled=true;el('smart-federal-estimator').open=false;
+  resetExtraTax();federalEstimate=null;el('st-estimate-result').textContent='';el('st-goal-message').textContent='';el('st-goal-account').replaceChildren();el('st-copy').disabled=true;el('smart-federal-estimator').open=false;
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
   clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
@@ -3798,6 +3822,7 @@ function smartRead(){
   const rules=activeIndices().map(i=>({account:i,role:el('smart-role-'+i).value,target:el('smart-target-'+i).value.trim()===''?null:units(el('smart-target-'+i).value),protected:units(el('smart-protected-'+i).value),priority:Number(el('smart-priority-'+i).value)}));
   const tax={year:Number(el('smart-year').value),periods:Number(el('smart-tax-periods').value)};
   for(const k of ['income','social','medicare','paid','reserved'])tax[k]=units(el('smart-tax-'+k).value);
+  tax.federalMode=el('st-federal-mode').value;tax.prMode=el('st-pr-mode').value;
   return validateSmartConfig({version:1,profiles:Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k).checked),jurisdiction:el('smart-jurisdiction').value,horizon:Number(el('smart-horizon').value),rules,overflow:el('smart-overflow').value===''?null:Number(el('smart-overflow').value),allocationMode:el('smart-default-allocation').value,tax},state.accounts,state.removedAccounts||[]);
 }
 function smartOpen(){
@@ -3813,6 +3838,7 @@ function smartOpen(){
   el('smart-year').value=p?.tax.year||Number(localDay().slice(0,4));el('smart-tax-periods').value=p?.tax.periods||12;
   for(const k of ['income','social','medicare','paid','reserved'])el('smart-tax-'+k).value=smartDollars(p?.tax[k]||0);
   for(const id of ['st-net','st-ss-wages','st-med-wages','st-spouse'])el(id).value='0.00';el('st-filing').value='single';el('smart-federal-estimator').open=false;el('st-goal-message').textContent='';
+  el('st-federal-mode').value=p?.tax.federalMode||'review';el('st-pr-mode').value=p?.tax.prMode||'review';resetExtraTax();
   el('smart-result').replaceChildren();el('smart-message').textContent='';smartTaxPreview();smartStarterPreview();if(!el('smart-modal').open)el('smart-modal').showModal();
 }
 function smartStarterPreview(){
@@ -3835,12 +3861,30 @@ el('smart-create-starter').addEventListener('click',()=>{
   }catch(e){el('smart-message').textContent=e.message;}
 });
 function smartTaxPreview(){
-  renderFederalEstimate();renderTaxGoalOptions();
+  renderFederalEstimate();renderTaxGoalOptions();renderExtraTax();
   try{const vals=['income','social','medicare','paid','reserved'].map(k=>units(el('smart-tax-'+k).value));if(vals.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('Completa los importes contributivos.');
     const r=SmartFinance.reserveEstimate({annual:vals[0]+vals[1]+vals[2],paid:vals[3],reserved:vals[4],periods:Number(el('smart-tax-periods').value)});
     el('smart-tax-result').textContent='Pendiente de reservar: '+money(r.needed)+' · Por periodo: '+money(r.perPeriod);
   }catch(e){el('smart-tax-result').textContent=e.message;}
 }
+function resetExtraTax(){
+  for(const id of ['pr-standard','pr-special','pr-exempt','pr-market','pr-youth','st-plan-paid','st-plan-reserved'])el(id).value='0.00';
+  el('pr-age').value='';el('pr-resident').checked=false;el('pr-certificate').value='unknown';el('pr-activity').selectedIndex=0;el('pr-withhold').selectedIndex=0;el('st-authority').value='federal';el('st-plan-installments').value='4';
+  el('st-pr-estimator').open=false;el('st-payment-plan').open=false;el('pr-result').textContent='';el('st-plan-result').textContent='';
+}
+function renderExtraTax(){
+  try{
+    const r=SmartFinance.prTaxPreview({year:Number(el('smart-year').value),age:el('pr-age').value===''?null:Number(el('pr-age').value),resident:el('pr-resident').checked,eligibleIncome:units(el('pr-youth').value),standardSales:units(el('pr-standard').value),specialSales:units(el('pr-special').value),exemptSales:units(el('pr-exempt').value),marketplaceSales:units(el('pr-market').value),certificate:el('pr-certificate').value});
+    el('pr-result').textContent='IVU bruto estimado: '+money(r.ivuEstimate)+' (11.5%: '+money(r.standardTax)+'; 4%: '+money(r.specialTax)+'). '+(r.youthPotential===null?'Beneficio juvenil no estimado; revisa elegibilidad y año.':'Ingreso potencialmente exento por edad: '+money(r.youthPotential)+'. No equivale a ahorro contributivo.')+(r.reviewCertificate?' Verifica tu certificado y clasificación de ventas.':'');
+  }catch(e){el('pr-result').textContent=e.message;}
+  try{
+    const fed=el('st-authority').value==='federal',mode=el(fed?'st-federal-mode':'st-pr-mode').value;
+    const annual=fed?units(el('smart-tax-social').value)+units(el('smart-tax-medicare').value):units(el('smart-tax-income').value);
+    const r=SmartFinance.taxPaymentPlan({annual,paid:units(el('st-plan-paid').value),reserved:units(el('st-plan-reserved').value),periods:Number(el('smart-tax-periods').value),mode,installments:Number(el('st-plan-installments').value)});
+    el('st-plan-result').textContent='Pendiente de pagar: '+money(r.outstanding)+' · Falta reservar: '+money(r.needed)+' · Ahorro por periodo: '+money(r.perPeriod)+'. '+(mode==='quarterly'?'Promedio ilustrativo por plazo restante: '+money(r.illustrativePayment)+'. Confirma las cuotas legales y vencimientos.': 'Reserva el total pendiente sin omitir pagos estimados obligatorios. Revisión requerida antes de esperar a la planilla.');
+  }catch(e){el('st-plan-result').textContent=e.message;}
+}
+
 let federalEstimate=null;
 function renderFederalEstimate(){
   federalEstimate=null;el('st-copy').disabled=true;
