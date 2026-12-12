@@ -24,8 +24,29 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
-    await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:'2026-12-12',amount:10,iso_currency_code:'USD',pending:false}]}]}));
-    assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','existing','ignore']);
+    await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
+    assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
+    page.on('dialog',d=>d.accept());
+    await page.evaluate(()=>{location.hash='settings';showView();el('bank-connections').open=true;});
+    await page.evaluate(()=>{
+      const form=el('bank-review').querySelector('form');
+      form.elements.kind.value='draft';
+      form.requestSubmit();
+    });
+    await page.waitForFunction(()=>bankDraftTicket!==null&&!bankBusy);
+    assert.equal(await page.locator('#expense-amount').inputValue(),'10.00');
+    assert.equal(await page.locator('#expense-account').inputValue(),'0');
+    assert.equal(await page.locator('#bank-draft-link').isDisabled(),true);
+    assert.equal(await page.evaluate(()=>state.expenses.length),0,'Draft must not post an expense');
+    await page.evaluate(()=>{
+      state=validate({...state,expenses:[{day:localDay(),amount:1000,account:0,note:'Fixture'}]});
+      cloudPending=state;refreshBankDraft();
+    });
+    assert.equal(await page.locator('#bank-draft-link').isDisabled(),true,'Pending cloud write');
+    await page.evaluate(()=>{cloudPending=null;refreshBankDraft();});
+    assert.equal(await page.locator('#bank-draft-link').isDisabled(),false,'Unique confirmed match');
+    await page.evaluate(()=>{bankDraftTicket=null;refreshBankDraft();el('expense').reset();});
+    assert.equal(await page.locator('#bank-draft-status').isHidden(),true);
     for(const [anchor,button,modal,close] of [['smart-subbuckets','sub-open','sub-modal','sub-cancel'],['smart-recovery','recovery-open','recovery-modal','recovery-cancel'],['smart-debt','debt-open','debt-modal','debt-cancel'],['smart-payroll','payroll-open','payroll-modal','payroll-cancel'],['smart-business','business-open','business-modal','business-cancel'],['smart-setup-section','smart-open','smart-modal','smart-cancel']]){
      await page.evaluate(id=>{location.hash=id;showView();},anchor);
      await page.locator('#'+button).click();
