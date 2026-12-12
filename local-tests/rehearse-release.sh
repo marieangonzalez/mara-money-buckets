@@ -43,19 +43,19 @@ sql restored_fixture <<'SQL'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
-do $
+do $$
 declare n integer;
 begin
  if (select count(*) from public.mara_money_data)<>1 then raise exception 'Restored RLS read isolation failed'; end if;
  update public.mara_money_data set data='{"forbidden":true}' where user_id='00000000-0000-4000-8000-000000000002';
  get diagnostics n=row_count;
  if n<>0 then raise exception 'Restored RLS foreign update succeeded'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
-do $
+do $$
 begin
  if (select count(*) from public.mara_money_data)<>1 then raise exception 'Second identity isolation failed'; end if;
-end $;
+end $$;
 rollback;
 SQL
 sql restored_fixture <<'SQL'
