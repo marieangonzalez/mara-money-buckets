@@ -378,6 +378,7 @@ body.cloud-locked #home-overview { display:none; }
 .bucket-modal [hidden] { display:none !important; }
 </style>
 <link rel="stylesheet" href="academic.css">
+<link rel="stylesheet" href="smart-dashboard.css">
 </head>
 <body class="assessment-home assessment-dashboard">
 <a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
@@ -386,47 +387,32 @@ body.cloud-locked #home-overview { display:none; }
 <p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p>
 </header>
 <div class="nav-bar">
-<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas y movimientos</a><a href="#calendar-title">Calendario de pagos</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configuración</a></nav>
+<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a></nav>
 <div id="cloud-status-bar" hidden>
   <p id="cloud-sync-state" role="status" aria-live="polite"></p>
   <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
 </div>
 </div>
 <main class="dashboard-main">
-<section id="inicio" class="assessment-main" tabindex="-1">
-<section class="assessment-hero">
-<div class="hero-content">
-<h2>Organiza tus finanzas</h2>
-<p>Consulta tus saldos y distribuye tus ingresos entre tus cuentas.</p>
-<a class="btn btn-primary" href="#account-balances" data-finance-link>Ver mis buckets</a>
+<section id="inicio" class="assessment-main smart-home" tabindex="-1">
+<section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
+<section id="home-overview" class="home-overview smart-overview" aria-labelledby="smart-home-title">
+<div class="smart-heading"><div><p class="smart-eyebrow">MI PLAN FINANCIERO</p><h2 id="smart-home-title">Tu dinero, con propósito</h2><p id="smart-home-date" class="smart-muted"></p></div><a class="smart-secondary" href="#smart-setup-section" data-finance-link>Mi configuración</a></div>
+<div id="home-summary"></div>
+<div class="smart-actions" aria-label="Accesos rápidos">
+<a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
+<a class="smart-action" href="#spending" data-finance-link>Registrar gasto</a>
+<a class="smart-action" href="#calendar-title" data-finance-link>Responsabilidades</a>
+<a class="smart-action" href="#account-balances" data-finance-link>Mis buckets</a>
 </div>
-<div class="hero-visual">
-<img alt="Billetera lila con tarjetas bancarias y monedas doradas" class="hero-image" height="400" src="images/finanzas.png" width="400"/>
+<div class="smart-panels">
+<section class="smart-panel" aria-labelledby="home-insights-title"><h3 id="home-insights-title">Smart Insights</h3><p class="smart-muted">Recomendaciones calculadas con tus datos registrados.</p><div id="smart-home-insights"></div></section>
+<section class="smart-panel" aria-labelledby="home-next-title"><h3 id="home-next-title">Próximos pagos</h3><div id="smart-home-next"></div><a href="#calendar-title" data-finance-link>Ver calendario completo</a></section>
+<section class="smart-panel smart-wide" aria-labelledby="home-goals-title"><h3 id="home-goals-title">Mis metas por cuenta</h3><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></section>
 </div>
+<div class="smart-tools"><a href="#smart-setup-section" data-finance-link>Planificación y prevención financiera</a><a href="#smart-shared" data-finance-link>Fondos administrados</a><a href="#tracking-title" data-finance-link>Mis reportes</a></div>
 </section>
-<section class="assessment-benefits">
-<h2>Accesos rápidos</h2>
-<div class="assessment-grid">
-<div class="assessment-card">
-<img alt="Billetes rosados y lilas con monedas doradas" class="benefit-image" height="180" loading="lazy" src="images/ingresos.png" width="180"/>
-<h3><a href="#income" data-finance-link>Registrar ingreso</a></h3>
-</div>
-<div class="assessment-card">
-<img alt="Tarjeta bancaria rosada junto a un recibo de compra" class="benefit-image" height="180" loading="lazy" src="images/gastos.png" width="180"/>
-<h3><a href="#spending" data-finance-link>Registrar gasto</a></h3>
-</div>
-<div class="assessment-card">
-<img alt="Alcancía lila con monedas que representa el ahorro" class="benefit-image" height="180" loading="lazy" src="images/ahorros.png" width="180"/>
-<h3><a href="#goal-plan-section" data-finance-link>Planear metas</a></h3>
-</div>
-</div>
 </section>
-<section id="comenzar" class="bucket-welcome" aria-labelledby="welcome-title" tabindex="-1">
-  <img src="images/ahorros.png" alt="Alcancía lila con monedas doradas" width="180" height="180" class="bucket-welcome-image" loading="lazy">
-  <h2 id="welcome-title">Añade una cuenta</h2>
-  <a class="btn bucket-start-button" href="#bank-account-name" data-finance-link>+ Crear un bucket</a>
-</section>
-<section id="home-overview" class="home-overview"><h2>Mi resumen</h2><div id="home-summary" class="analysis-metrics"></div><p><a href="#smart-setup-section" data-finance-link>Planificación y prevención financiera</a> · <a href="smart-finance-preview.html">Probar simulación independiente</a></p></section></section>
 <section id="cloud-access" aria-labelledby="cloud-title">
 <h2 id="cloud-title" tabindex="-1">Mi cuenta</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con Supabase…</p>
@@ -1582,6 +1568,44 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
   return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained};
 }
 
+// Dashboard uses registered cash only. Pending receipts and reimbursements are not cash.
+function smartDashboard(data,day){
+  const cfg=data.smartFinance,active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
+  const own=active.filter(i=>!isManaged(data,i)),managed=active.filter(i=>isManaged(data,i));
+  const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+  const out=data.accounts.map(()=>0),incoming=data.accounts.map(()=>0);
+  for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i)){
+    out[e.source]+=e.parts[i];incoming[i]+=e.parts[i];
+  }
+  const horizon=cfg?.horizon||30;
+  const bills=billForecast(data.bills,posted,data.removedAccounts||[],day,horizon);
+  const groups=new Map(bills.accounts.map(g=>[g.account,g]));
+  const accounts=own.map(i=>{
+    const r=cfg?.rules.find(r=>r.account===i),role=r?.role||'other',balance=posted[i],adjusted=balance-out[i];
+    const required=(groups.get(i)?.required||0)+(r?.protected||0);
+    const target=r?.target??null;
+    return {account:i,role,balance,adjusted,required,covered:Math.min(required,Math.max(0,adjusted)),shortfall:Math.max(0,required-adjusted),target,targetGap:target===null?null:Math.max(0,target-adjusted),pendingIn:incoming[i],pendingOut:out[i],remaining:Math.max(0,adjusted-required)};
+  });
+  const unassigned=sum(bills.accounts.filter(g=>g.inactive).map(g=>g.required));
+  const summary=smartPersonalSummary(data,day.slice(0,7)+'-01',day);
+  const tax=cfg?.tax;
+  const taxNeeded=tax?Math.max(0,tax.income+tax.social+tax.medicare-tax.paid-tax.reserved):null;
+  const shortfall=sum(accounts.map(a=>a.shortfall))+unassigned;
+  const personal=accounts.filter(a=>a.role==='personal');
+  const taxAccounts=accounts.filter(a=>a.role==='tax');
+  const personalMargin=cfg&&personal.length?sum(personal.map(a=>a.remaining)):null;
+  const next=bills.rows.filter(r=>r.count&&r.bill.account!==null&&own.includes(r.bill.account)).sort((a,b)=>a.bill.due.localeCompare(b.bill.due)).slice(0,5).map(r=>({name:r.bill.name,day:r.bill.due,amount:r.bill.amount,account:r.bill.account,overdue:r.overdue}));
+  const notices=[];
+  if(!cfg)notices.push({kind:'setup',tone:'info'});
+  if(unassigned)notices.push({kind:'unassigned',tone:'warning',amount:unassigned});
+  if(shortfall>unassigned)notices.push({kind:'shortfall',tone:'warning',amount:shortfall-unassigned});
+  if(sum(own.map(i=>out[i])))notices.push({kind:'pending',tone:'info',amount:sum(own.map(i=>out[i]))});
+  if(taxNeeded>0)notices.push({kind:'tax',tone:'info',amount:taxNeeded});
+  if(summary.pending>0)notices.push({kind:'shared',tone:'info',amount:summary.pending});
+  for(const a of accounts.filter(a=>a.target!==null&&a.target>0&&a.targetGap===0&&!a.shortfall))notices.push({kind:'target',tone:'positive',account:a.account});
+  return {summary,horizon,until:bills.until,accounts,managedCount:managed.length,required:sum(accounts.map(a=>a.required))+unassigned,covered:sum(accounts.map(a=>a.covered)),shortfall,unassigned,personalMargin,taxNeeded,taxBalance:sum(taxAccounts.map(a=>a.balance)),savingsBalance:sum(accounts.filter(a=>a.role==='savings').map(a=>a.balance)),next,notices,configured:!!cfg};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
@@ -1767,6 +1791,7 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
+  for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
   goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
@@ -2527,14 +2552,33 @@ function bucketCardsMarkup(posted, expected) {
   }).join('')+'</div><div class="bucket-total"><strong>Total distribuido</strong><span class="bucket-valid">'+pct(sum(indices.map(i=>incomeRates(localDay())[i])))+' ✓</span></div><a class="bucket-edit-link" href="#settings">Editar porcentajes de reparto</a>';
 }
 
+function renderSmartDashboard(){
+  const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'];
+  if(!ready){for(const id of ids)el(id).replaceChildren();return;}
+  const day=localDay(),d=smartDashboard(state,day),s=d.summary;
+  const amt=n=>money(n);
+  const dateLabel=v=>new Intl.DateTimeFormat('es-PR',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(v+'T00:00:00Z'));
+  const tile=(label,value,detail='')=>'<div class="smart-tile"><span>'+label+'</span><strong>'+value+'</strong>'+(detail?'<small>'+detail+'</small>':'')+'</div>';
+  el('smart-home-date').textContent='Datos registrados · '+dateLabel(day);
+  const ratio=d.required?Math.min(100,Math.round(d.covered/d.required*100)):0;
+  el('home-summary').innerHTML='<div class="smart-balance"><span>Saldo propio registrado</span><strong>'+amt(s.ownBalance)+'</strong><p>Excluye fondos de terceros. No equivale a dinero libre para gastar.</p><div class="smart-balance-sub"><div><span>Margen en cuentas personales</span><b>'+(d.personalMargin===null?'Por configurar':amt(d.personalMargin))+'</b><small>Después de reservas y pagos del horizonte en esas cuentas.</small></div><div><span>Fondos de terceros</span><b>'+amt(s.managedBalance)+'</b><small>Separados de tu dinero.</small></div></div></div>'+
+    '<div class="smart-tiles">'+tile('Compromisos y reservas · '+d.horizon+' días',amt(d.required),'Cubierto: '+amt(d.covered))+tile('Faltante de cobertura',amt(d.shortfall),'Incluye faltantes por cuenta y cuotas sin asignar')+tile('Ahorros registrados',amt(d.savingsBalance))+tile('Contribuciones pendientes de reservar',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Estimación manual; no es cálculo fiscal')+'</div>'+
+    '<div class="smart-coverage"><div><strong>Cobertura hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">No se consideran depósitos pendientes ni posibles ingresos futuros. Revisa otros gastos antes de disponer del dinero.</p></div>'+
+    '<div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div>';
+  const messages={setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Responsabilidades sin cuenta asignada',amt(n.amount)+' requieren una cuenta de pago.','#calendar-title'],shortfall:n=>['Anticipa un faltante',amt(n.amount)+' faltan para cubrir los compromisos y reservas por cuenta.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Reserva para contribuciones',amt(n.amount)+' pendientes según tu estimación manual. Registra las cuotas o reservas para incluirlas en el reparto.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
+  el('smart-home-insights').innerHTML=d.notices.length?d.notices.slice(0,8).map(n=>{const [title,detail,link]=messages[n.kind](n);return '<article class="smart-notice" data-tone="'+n.tone+'"><strong>'+safe(title)+'</strong><p>'+safe(detail)+'</p><a href="'+link+'" data-finance-link>Revisar</a></article>';}).join(''):'<p class="smart-muted">No hay alertas según los datos registrados. Esto no garantiza que todos tus gastos estén cubiertos.</p>';
+  el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
+  const goals=d.accounts.filter(a=>a.target!==null);
+  el('smart-home-goals').innerHTML=goals.length?'<div class="smart-goal-grid">'+goals.map(a=>{const p=a.target?Math.max(0,Math.min(100,Math.floor(a.adjusted/a.target*100))):100;return '<article class="smart-goal"><strong>'+safe(state.accounts[a.account])+'</strong><div><b>'+amt(a.adjusted)+'</b><span> / '+amt(a.target)+'</span></div><progress max="100" value="'+p+'" aria-label="Progreso de '+safe(state.accounts[a.account])+'"></progress><small>'+(a.targetGap?amt(a.targetGap)+' por completar':'Meta alcanzada')+(a.pendingIn?' · '+amt(a.pendingIn)+' pendiente de recibir':'')+'</small></article>';}).join('')+'</div>':'<p class="smart-muted">Todavía no tienes metas de balance. Configúralas en Smart Setup.</p>';
+}
+
 function render(openEntryIndex) {
   renderSmartShared();
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
   el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
-  const homeFunds=smartPersonalSummary(state,localDay().slice(0,7)+'-01',localDay());
-  el('home-summary').innerHTML='<div><strong>'+activeIndices().length+'</strong><p>Buckets activos</p></div><div><strong>'+money(homeFunds.ownBalance)+'</strong><p>Saldo propio registrado</p></div>'+(activeIndices().some(i=>isManaged(state,i))?'<div><strong>'+money(homeFunds.managedBalance)+'</strong><p>Fondos de terceros</p></div>':'');
+  renderSmartDashboard();
   renderAccountOptions();
   el('bank-account-add').disabled = !ready;
   el('reset-balances').disabled = !ready;
