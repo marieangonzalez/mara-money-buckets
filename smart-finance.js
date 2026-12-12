@@ -160,6 +160,13 @@ function recoveryBudget({income,essential,required,buffer,discretionary,stress=2
  }
  return {normal:scenario(income),stressed:scenario(Number(BigInt(income)*BigInt(100-stress)/100n)),restricted,stress};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate,debtAmortization,recoveryBudget};
+function prRegularTax({year,taxable,grossForFactor}){
+ if(![2025,2026].includes(year)||![taxable,grossForFactor].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=50000000)||taxable>grossForFactor)throw Error("Solo cálculo ordinario 2025–2026 hasta $500,000; revisa los ingresos y ajustes.");
+ const round=(n,p)=>Number((BigInt(n)*BigInt(p)+50n)/100n);
+ const tax=taxable<=900000?0:taxable<=2500000?round(taxable-900000,7):taxable<=4150000?112000+round(taxable-2500000,14):taxable<=6150000?343000+round(taxable-4150000,25):843000+round(taxable-6150000,33);
+ const factor=grossForFactor<=10000000?92:95;
+ return {tableTax:tax,factor,regularTax:round(tax,factor),provisional:year===2026,reviewRequired:true};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate,debtAmortization,recoveryBudget,prRegularTax};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
