@@ -42,3 +42,37 @@ export function bankMatches(draft,money) {
  });
  return matches;
 }
+
+// Persistent reconciliation: only adds a movement identifier and a review receipt.
+// The caller must commit both documents atomically with their observed revisions.
+export function bankLinkCurrent(receipt, money) {
+ if(!receipt || !['income','expense','transfer','allocation-transfer'].includes(receipt.kind))return false;
+ const rows=receipt.kind==='expense'?money.expenses:receipt.kind==='transfer'?money.manualTransfers:money.entries;
+ const records=(rows||[]).filter(r=>r.bankMovementId===receipt.movementId);
+ if(records.length!==1)return false;
+ const r=records[0];
+ if(r.archived || money.removedAccounts?.includes(receipt.account) || money.accounts[receipt.account]!==receipt.bucketName)return false;
+ const exact=bankMatches(receipt,money);
+ return exact.some(m=>m.kind===receipt.kind&&rows[m.index]===r&&m.destination===receipt.destination);
+}
+export function linkBankExisting(doc,item,body,money,makeId) {
+ if(![2,3].includes(money.smartSchema))throw Error('Update financial format before linking');
+ const draft=bankDraft(item,body.transaction_id,money);
+ const matches=bankMatches(draft,money);
+ if(matches.length!==1)throw Error('Exactly one active financial movement is required');
+ const m=matches[0];
+ if(body.match?.kind!==m.kind||body.match?.index!==m.index||body.match?.destination!==m.destination)throw Error('Financial match changed');
+ const rows=m.kind==='expense'?money.expenses:m.kind==='transfer'?money.manualTransfers:money.entries;
+ const record=rows[m.index];
+ const id=record.bankMovementId||makeId();
+ if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))throw Error('Invalid movement identifier');
+ const all=[...(money.entries||[]),...(money.expenses||[]),...(money.manualTransfers||[])];
+ if(all.some(r=>r!==record&&r.bankMovementId===id))throw Error('Duplicate movement identifier');
+ const receipt={movementId:id,kind:m.kind,account:draft.account,bucketName:money.accounts[draft.account],day:draft.day,amount:draft.amount,direction:draft.direction,...(m.destination===undefined?{}:{destination:m.destination})};
+ const leg=r=>r.kind==='income'||r.kind==='expense'?r.kind:r.kind+':'+(r.destination??'manual')+':'+r.direction;
+ if(doc.items.some(i=>i.transactions?.some(t=>t.reconciliation?.movementId===id&&leg(t.reconciliation)===leg(receipt))))throw Error('Financial movement leg already linked');
+ record.bankMovementId=id;money.smartSchema=3;
+ const t=item.transactions.find(x=>x.transaction_id===body.transaction_id);
+ t.reconciliation=receipt;t.decision='linked';
+ return receipt;
+}
