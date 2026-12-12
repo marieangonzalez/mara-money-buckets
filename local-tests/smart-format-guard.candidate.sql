@@ -8,11 +8,14 @@ security invoker
 set search_path = ''
 as $$
 declare
-  marked boolean := (new.data -> 'smartSchema') is not distinct from '2'::jsonb;
+  marked boolean := coalesce(new.data -> 'smartSchema' in ('2'::jsonb,'3'::jsonb),false);
   was_marked boolean := false;
   feature_data boolean;
 begin
   if tg_op = 'UPDATE' then
+    if old.data -> 'smartSchema' = '3'::jsonb and new.data -> 'smartSchema' is distinct from '3'::jsonb then
+      raise exception using errcode = '23514', message = 'SMART_SCHEMA: la conciliación exige el formato 3.';
+    end if;
     was_marked := old.data ? 'smartSchema'
       or old.data ?| array['business','debts','subBuckets']
       or (old.data ? 'smartFinance' and old.data -> 'smartFinance' <> 'null'::jsonb)
@@ -28,6 +31,11 @@ begin
   if (was_marked or new.data ? 'smartSchema' or feature_data) and not marked then
     raise exception using errcode = '23514', message = 'SMART_SCHEMA: actualiza la aplicación antes de guardar.';
   end if;
+  if new.data -> 'smartSchema' is distinct from '3'::jsonb and (
+    jsonb_path_exists(new.data, '$.entries[*] ? (exists(@.bankMovementId))')
+    or jsonb_path_exists(new.data, '$.expenses[*] ? (exists(@.bankMovementId))')
+    or jsonb_path_exists(new.data, '$.manualTransfers[*] ? (exists(@.bankMovementId))')
+  ) then raise exception using errcode = '23514', message = 'SMART_SCHEMA: identificadores bancarios requieren el formato 3.'; end if;
   if marked and (
       jsonb_typeof(new.data) is distinct from 'object'
       or not (new.data ? 'smartFinance')
