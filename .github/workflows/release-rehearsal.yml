@@ -1,0 +1,47 @@
+name: Release rehearsal (no deployment)
+on:
+  push:
+    branches: [feature/release-readiness]
+  workflow_dispatch:
+  pull_request:
+    branches: [feature/smart-finance-redesign]
+    paths: ['release/**', 'local-tests/rehearse-release.sh', 'local-tests/package-release.cjs', '.github/workflows/release-rehearsal.yml']
+permissions:
+  contents: read
+jobs:
+  restore-and-migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: smart_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d smart_fixture"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Rehearse backup and additive migrations
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash local-tests/rehearse-release.sh
+  prepare-migration-and-static-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify CLI-generated migration against tested candidate
+        run: |
+          cmp release/migrations/20261212063923_protect_money_smart_format.sql local-tests/smart-format-guard.candidate.sql
+          cmp release/migrations/20261211033950_plaid_production.sql local-tests/supabase/migrations/20261211033950_plaid_production.sql
+          sha256sum release/migrations/*.sql
+      - name: Validate static release package (not deployed)
+        run: |
+          node local-tests/package-release.cjs "$RUNNER_TEMP/smart-preview"
+          cd "$RUNNER_TEMP/smart-preview"
+          sha256sum --check SHA256SUMS.txt
