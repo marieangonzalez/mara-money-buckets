@@ -410,7 +410,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="smart-panel" aria-labelledby="home-next-title"><h3 id="home-next-title">Próximos pagos</h3><div id="smart-home-next"></div><a href="#calendar-title" data-finance-link>Ver calendario completo</a></section>
 <section class="smart-panel smart-wide" aria-labelledby="home-goals-title"><h3 id="home-goals-title">Mis metas por cuenta</h3><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></section>
 </div>
-<div class="smart-tools"><a href="#smart-recovery" data-finance-link>Plan de recuperación financiera</a><a href="#smart-setup-section" data-finance-link>Planificación y prevención financiera</a><a href="#smart-shared" data-finance-link>Fondos administrados</a><a href="#tracking-title" data-finance-link>Mis reportes</a></div>
+<div class="smart-tools"><a href="#smart-subbuckets" data-finance-link>Mis apartados virtuales</a><a href="#smart-recovery" data-finance-link>Plan de recuperación financiera</a><a href="#smart-setup-section" data-finance-link>Planificación y prevención financiera</a><a href="#smart-shared" data-finance-link>Fondos administrados</a><a href="#tracking-title" data-finance-link>Mis reportes</a></div>
 </section>
 </section>
 <section id="cloud-access" aria-labelledby="cloud-title">
@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="smart-recovery" aria-labelledby="smart-recovery-title"><h3 id="smart-recovery-title">Smart Recovery · Recuperación financiera</h3><p class="muted">Evalúa si tus ingresos previstos cubren tus necesidades y compromisos, incluso si disminuyen. No modifica el reparto, las deudas ni las obligaciones. No sustituye asesoramiento financiero o legal.</p><button id="recovery-open" type="button">Preparar mi plan de recuperación</button></section><section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-subbuckets" aria-labelledby="smart-subbuckets-title"><h3 id="smart-subbuckets-title">Sub-buckets · Apartados virtuales</h3><p class="muted">Separa el dinero de una cuenta en reservas internas sin crear cuentas bancarias ni transferencias. Vincula una responsabilidad del calendario para evitar duplicar su reserva. No sustituye el saldo bancario confirmado.</p><div id="sub-summary"></div><button id="sub-open" type="button">Gestionar sub-buckets</button></section><section id="smart-recovery" aria-labelledby="smart-recovery-title"><h3 id="smart-recovery-title">Smart Recovery · Recuperación financiera</h3><p class="muted">Evalúa si tus ingresos previstos cubren tus necesidades y compromisos, incluso si disminuyen. No modifica el reparto, las deudas ni las obligaciones. No sustituye asesoramiento financiero o legal.</p><button id="recovery-open" type="button">Preparar mi plan de recuperación</button></section><section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
 <p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
@@ -1029,6 +1029,11 @@ body.cloud-locked #home-overview { display:none; }
 <label class="backup-check"><input id="recovery-restricted" type="checkbox"> Existen restricciones legales o contractuales sobre el uso de mis fondos o pagos adicionales</label>
 <h3>Necesidades esenciales del calendario</h3><div id="recovery-bills"></div><p class="muted">Los demás compromisos permanecen en el presupuesto. Esta clasificación es solo para la simulación y no altera su orden legal o contractual.</p><button type="submit">Evaluar mi recuperación</button><button id="recovery-cancel" type="button" class="secondary">Cerrar</button></form>
 <div id="recovery-result" role="status" aria-live="polite"></div><p id="recovery-message" role="status"></p></dialog>
+<dialog id="sub-modal" class="goal-plan-modal" aria-labelledby="sub-title"><div class="bucket-modal-header"><h2 id="sub-title">Mis sub-buckets</h2><button id="sub-close" type="button" class="secondary" aria-label="Cerrar apartados">×</button></div>
+<label>Cuenta propia<select id="sub-account"></select></label><div id="sub-position"></div>
+<form id="sub-form"><h3>Crear o editar apartado</h3><label>Apartado<select id="sub-select"></select></label><label>Nombre<input id="sub-name" maxlength="65" required></label><label>Meta ($)<input id="sub-target" inputmode="decimal" value="0.00" required></label><label>Prioridad (0–100; mayor primero)<input id="sub-priority" type="number" min="0" max="100" step="1" value="50" required></label><label>Responsabilidad vinculada (opcional)<select id="sub-bill"></select></label><p class="muted">El vínculo evita contar dos veces el mismo compromiso dentro del horizonte. No dupliques una reserva protegida, un fondo de pareja ni otra obligación sin vínculo. La meta orienta el reparto de ingresos hacia la cuenta; solo el dinero confirmado puede apartarse.</p><button type="submit">Guardar apartado</button><button id="sub-delete" type="button" class="secondary">Eliminar apartado vacío</button></form>
+<form id="sub-adjust-form"><h3>Apartar o liberar dinero</h3><label>Importe ($)<input id="sub-amount" inputmode="decimal" required></label><label>Acción<select id="sub-action"><option value="fund">Apartar saldo confirmado</option><option value="release">Liberar reserva</option></select></label><button id="sub-adjust" type="submit">Confirmar ajuste virtual</button></form>
+<p class="muted">Al realizar un pago, registra el desembolso real una sola vez en gastos, actualiza el calendario si corresponde y libera el importe consumido del apartado. El ajuste virtual no mueve dinero. Si el saldo baja, se muestra un faltante; no se inventa efectivo para mantener la reserva.</p><button id="sub-replenish" type="button">Proponer reposición por prioridad</button><div id="sub-proposal"></div><button id="sub-apply" type="button" disabled>Aplicar reposición propuesta</button><p id="sub-message" role="status" aria-live="polite"></p><button id="sub-cancel" type="button" class="secondary">Cerrar</button></dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
 <footer class="assessment-footer">
@@ -2090,6 +2095,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
+  el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
   el('recovery-modal').close();el('recovery-form').reset();for(const id of ['recovery-bills','recovery-result','recovery-message'])el(id).replaceChildren();
   el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
   el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
@@ -2891,7 +2897,7 @@ function renderSmartDashboard(){
 }
 
 function render(openEntryIndex) {
-  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();renderDebt();el('recovery-open').disabled=!ready;
+  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();renderDebt();renderSubBuckets();el('recovery-open').disabled=!ready;
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
@@ -4511,6 +4517,71 @@ el('recovery-form').addEventListener('submit',event=>{
  el('recovery-result').innerHTML='<h3>Plan de recuperación</h3>'+results+'<p>'+safe(guidance)+'</p><h3>Cobertura registrada hoy (separada del presupuesto futuro)</h3><p>Faltante por cuenta, incluyendo reservas protegidas e IVU: '+money(d.currentGap)+'. No se cuentan entradas pendientes.</p>'+(gaps.length?table(['Cuenta','Saldo ajustado','Compromisos/reservas','Faltante'],gaps.map(x=>row([safe(x.name),money(x.adjusted),money(x.obligations),money(x.missing)]))):'')+(d.unassigned?'<p class="note">Compromisos sin cuenta activa: '+money(d.unassigned)+'.</p>':'')+(d.excluded?'<p class="muted">Compromisos asignados a fondos de terceros excluidos: '+money(d.excluded)+'.</p>':'')+(d.ivuOutstanding?'<p class="note">IVU pendiente registrado: '+money(d.ivuOutstanding)+'. No es ingreso utilizable; revisa su cobertura y cualquier diferencia no presupuestada.</p>':'')+'<h3>Revisión de deudas y contribuciones</h3><p>Cuotas mensuales de préstamos informadas: '+money(d.debt.monthly)+' · mínimos de tarjetas informados: '+money(d.debt.cardsMinimum)+'. Comprueba que cada vencimiento esté en el calendario o en otras obligaciones no registradas; estas cifras no se suman automáticamente. '+(d.debt.missingMinimum?'Existen tarjetas sin mínimo registrado. ':'')+'Incluye pagos fiscales, nómina y demás obligaciones que correspondan.</p>'+(r.restricted?'<p class="note">No se proponen aportaciones adicionales a deudas ni cambios de reparto. Revisa las restricciones con tu abogado o profesional antes de actuar.</p>':'<p class="muted">Antes de destinar un excedente a ahorros o deudas, verifica cobertura por fecha, obligaciones no registradas y condiciones contractuales. No se aprueba ni ejecuta ningún pago.</p>')+'<p class="muted">La cobertura agregada no garantiza liquidez por fecha. Usa Smart Protection para revisar el flujo de efectivo. Esta simulación no guarda datos ni modifica balances.</p>';
  el('recovery-message').textContent='Evaluación calculada con los datos actuales; no se guardó ningún movimiento.';
  }catch(e){el('recovery-message').textContent=e.message;}
+});
+
+let subEpoch=-1,subTicket=null;
+function subEligible(){return activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i));}
+function renderSubBuckets(){
+ el('sub-open').disabled=!ready||!subEligible().length;
+ if(!ready){el('sub-summary').replaceChildren();return;}
+ const groups=subEligible().filter(i=>state.subBuckets.some(s=>s.account===i)).map(i=>({i,p:subBucketPosition(state,i,localDay())}));
+ el('sub-summary').innerHTML=groups.length?table(['Cuenta','Reservas virtuales nominales','Disponible sin compromisos del horizonte','Faltante de cobertura'],groups.map(({i,p})=>row([safe(state.accounts[i]),money(p.reserved),money(p.free),money(p.gap)]))):'<p class="muted">Todavía no tienes apartados virtuales.</p>';
+}
+function subInvalidate(){subTicket=null;el('sub-proposal').replaceChildren();el('sub-apply').disabled=true;}
+function subCurrent(){const i=Number(el('sub-account').value);return el('sub-account').value!==''&&subEligible().includes(i)?i:null;}
+function subFill(id){
+ const account=subCurrent(),s=state.subBuckets.find(s=>s.id===id&&s.account===account);
+ el('sub-name').value=s?.name||'';el('sub-target').value=smartDollars(s?.target||0);el('sub-priority').value=String(s?.priority??50);el('sub-amount').value='';
+ const other=new Set(state.subBuckets.filter(x=>x.id!==s?.id).map(x=>x.bill));
+ el('sub-bill').innerHTML='<option value="">Sin vínculo</option>'+state.bills.filter(b=>b.account===account&&!other.has(b.id)).map(b=>'<option value="'+safe(b.id)+'">'+safe(b.name)+'</option>').join('');
+ el('sub-bill').value=s?.bill||'';el('sub-adjust').disabled=!s;el('sub-delete').disabled=!s||s.reserved!==0;subInvalidate();
+}
+function subRefresh(id=''){
+ subInvalidate();const i=subCurrent();if(i===null)return;
+ const p=subBucketPosition(state,i,localDay());
+ el('sub-position').innerHTML=table(['Saldo de la cuenta','Importe'],[['Saldo registrado',p.posted],['Salidas pendientes',p.outgoing],['Reservas virtuales nominales',p.reserved],['Compromisos y reservas sin duplicidad',p.required],['Margen sin compromisos del horizonte',p.free],['Faltante de cobertura',p.gap]].map(([k,v])=>row([k,money(v)])))+
+ (p.items.length?table(['Apartado','Reservado nominal','Meta','Por completar','Prioridad','Responsabilidad'],p.items.map(s=>row([safe(s.name),money(s.reserved),money(s.target),money(Math.max(0,s.target-s.reserved)),String(s.priority),safe(state.bills.find(b=>b.id===s.bill)?.name||'Sin vínculo')]))):'<p>No hay apartados en esta cuenta.</p>')+(p.gap?'<p class="note">Las reservas y compromisos superan el saldo ajustado. No se considera cubierto ese faltante. Revisa pagos, transferencias y ajustes.</p>':'');
+ el('sub-select').innerHTML='<option value="">Nuevo apartado</option>'+p.items.map(s=>'<option value="'+safe(s.id)+'">'+safe(s.name)+'</option>').join('');el('sub-select').value=p.items.some(s=>s.id===id)?id:'';subFill(el('sub-select').value);
+}
+function subSave(next,id,message){
+ if(save(next)){render();subRefresh(id);el('sub-message').textContent=message;}else el('sub-message').textContent=el('status').textContent;
+}
+el('sub-open').addEventListener('click',()=>{if(!ready)return;subEpoch=cloudEpoch;el('sub-form').reset();el('sub-adjust-form').reset();el('sub-account').innerHTML=options(subEligible());el('sub-message').textContent='';subRefresh();el('sub-modal').showModal();});
+for(const id of ['sub-close','sub-cancel'])el(id).addEventListener('click',()=>{subInvalidate();el('sub-modal').close();});
+el('sub-account').addEventListener('change',()=>subRefresh());el('sub-select').addEventListener('change',()=>subFill(el('sub-select').value));
+el('sub-form').addEventListener('input',subInvalidate);
+el('sub-form').addEventListener('submit',event=>{
+ event.preventDefault();if(!ready||subEpoch!==cloudEpoch)return;
+ try{const account=subCurrent(),old=state.subBuckets.find(s=>s.id===el('sub-select').value),id=old?.id||syncId();
+ if(account===null||old&&old.account!==account)throw Error('Selecciona una cuenta válida.');
+ const s={id,account,name:el('sub-name').value,target:units(el('sub-target').value),priority:Number(el('sub-priority').value),reserved:old?.reserved||0,bill:el('sub-bill').value||null};
+ if(s.target<s.reserved)throw Error('Libera primero la reserva que supera la nueva meta.');
+ const next=validate({...state,subBuckets:old?state.subBuckets.map(x=>x.id===id?s:x):[...state.subBuckets,s]});
+ if(old&&old.bill!==s.bill&&subBucketPosition(next,account,localDay()).gap>subBucketPosition(state,account,localDay()).gap&&!confirm('El cambio aumenta el faltante de cobertura. ¿Guardar de todos modos?'))return;
+ subSave(next,id,'Apartado guardado. No se movió dinero.');
+ }catch(e){el('sub-message').textContent=e.message;}
+});
+el('sub-delete').addEventListener('click',()=>{
+ if(!ready||subEpoch!==cloudEpoch)return;const s=state.subBuckets.find(s=>s.id===el('sub-select').value);
+ if(s&&!s.reserved&&confirm('¿Eliminar el apartado vacío? Su responsabilidad vinculada se conserva.'))subSave({...state,subBuckets:state.subBuckets.filter(x=>x.id!==s.id)},'','Apartado eliminado.');
+});
+el('sub-adjust-form').addEventListener('submit',event=>{
+ event.preventDefault();if(!ready||subEpoch!==cloudEpoch)return;
+ try{const id=el('sub-select').value,amount=units(el('sub-amount').value);if(!boundedInt(amount,1,maxIncome))throw Error('Indica un importe válido.');
+ const next=changeSubBucket(state,id,el('sub-action').value==='fund'?amount:-amount,localDay());subSave(next,id,'Ajuste virtual registrado. El saldo bancario no cambió.');
+ }catch(e){el('sub-message').textContent=e.message;}
+});
+el('sub-replenish').addEventListener('click',()=>{
+ subInvalidate();if(!ready||subEpoch!==cloudEpoch)return;
+ try{const i=subCurrent(),day=localDay(),r=replenishSubBuckets(state,i,day);
+ if(!r.changes.length){el('sub-proposal').textContent='No hay aportaciones posibles con el saldo confirmado y las metas actuales. Revisa los faltantes.';return;}
+ el('sub-proposal').innerHTML=table(['Apartado','Aportación propuesta'],r.changes.map(x=>row([safe(state.subBuckets.find(s=>s.id===x.id).name),money(x.amount)])));
+ subTicket={epoch:cloudEpoch,user:cloudUser.id,day,account:i,state:JSON.stringify(state),next:r.next};el('sub-apply').disabled=false;
+ }catch(e){el('sub-message').textContent=e.message;}
+});
+el('sub-apply').addEventListener('click',()=>{
+ const t=subTicket;if(!t||!ready||!cloudUser||t.epoch!==cloudEpoch||t.user!==cloudUser.id||t.day!==localDay()||t.account!==subCurrent()||t.state!==JSON.stringify(state)){subInvalidate();el('sub-message').textContent='La propuesta cambió. Calcúlala nuevamente.';return;}
+ if(confirm('¿Aplicar estas reservas internas sin efectuar transferencias bancarias?'))subSave(t.next,el('sub-select').value,'Reposición aplicada a las reservas internas.');
 });
 
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
