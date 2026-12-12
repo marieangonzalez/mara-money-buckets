@@ -11,7 +11,7 @@ exports.configureAssets=async(page,{fonts=false}={})=>{
   if(url.hostname==='smart-money.test'){
    const asset=url.pathname.slice(1);
    const type=['academic.css','smart-dashboard.css'].includes(asset)?'text/css'
-    : asset==='smart-finance.js'?'application/javascript'
+    : ['smart-finance.js','bank-reconciliation-draft.mjs'].includes(asset)?'application/javascript'
     : /^images\/[a-z]+\.png$/.test(asset)?'image/png'
     : /^fonts\/(dynapuff|quicksand)\.woff2$/.test(asset)?'font/woff2':null;
    if(type){

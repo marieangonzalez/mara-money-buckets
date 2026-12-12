@@ -1,4 +1,5 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
+import {linkBankExisting} from '../_shared/bank-reconciliation.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 function allowed(origin:string) {
@@ -102,11 +103,18 @@ Deno.serve(async req=>{
     if(body.action==='map'){
      const a=item.accounts.find((a:any)=>a.account_id===body.account_id),i=body.bucket;
      if(!a || (i!==null && (!Number.isInteger(i) || i<0 || i>=moneyRow.data.accounts.length || moneyRow.data.removedAccounts?.includes(i))))throw Error('Invalid bucket');
-     a.bucket=i;a.bucketName=i===null?null:moneyRow.data.accounts[i];
+     const newName=i===null?null:moneyRow.data.accounts[i];
+     if(a.bucket!==i||a.bucketName!==newName)for(const t of item.transactions)if(t.account_id===a.account_id&&t.reconciliation)t.decision='changed';
+     a.bucket=i;a.bucketName=newName;
     }else {
      if(body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
-     if(!['existing','ignore'].includes(body.kind))throw Error('Direct financial import is disabled; use the financial forms');
+     if(body.kind==='link_existing'){
+      linkBankExisting(doc,item,body,moneyRow.data,()=>crypto.randomUUID());
+      financial=moneyRow.data;financialRevision=moneyRow.updated_at;
+     }else{
+     if(!['ignore','reopen'].includes(body.kind))throw Error('Direct financial import is disabled; use the financial forms');
      review(item,body,moneyRow.data);
+     }
     }
    } else if(body.action==='disconnect') {
     try {await plaid('/item/remove',{access_token:await crypt(item.token,true)});}

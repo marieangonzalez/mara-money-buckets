@@ -21,7 +21,7 @@ begin
     current_data - 'expenses',
     current_data - 'manualTransfers',
     current_data || '{"smartSchema":1}'::jsonb,
-    current_data || '{"smartSchema":3}'::jsonb,
+    current_data || '{"smartSchema":4}'::jsonb,
     current_data - 'business',
     current_data - 'debts',
     current_data - 'subBuckets',
@@ -45,6 +45,25 @@ begin
   exception when check_violation then
     if sqlerrm not like 'SMART_SCHEMA:%' then raise; end if;
   end;
+  update smart_format_fixture set data=current_data || '{"smartSchema":3}'::jsonb where id=3;
+  begin
+    update smart_format_fixture set data=current_data where id=3;
+    raise exception 'Reconciliation format downgrade accepted';
+  exception when check_violation then
+    if sqlerrm not like 'SMART_SCHEMA:%' then raise; end if;
+  end;
+  foreach bad in array array[
+    current_data || '{"smartSchema":3,"entries":[{"bankMovementId":"invalid"}]}'::jsonb,
+    current_data || '{"smartSchema":3,"entries":[{"bankMovementId":"00000000-0000-4000-8000-000000000001"}],"expenses":[{"bankMovementId":"00000000-0000-4000-8000-000000000001"}]}'::jsonb,
+    current_data || '{"entries":[{"bankMovementId":"00000000-0000-4000-8000-000000000001"}]}'::jsonb
+  ] loop
+    begin
+      update smart_format_fixture set data=bad where id=3;
+      raise exception 'Invalid movement identifier accepted';
+    exception when check_violation then
+      if sqlerrm not like 'SMART_SCHEMA:%' then raise; end if;
+    end;
+  end loop;
   -- Legacy users are not migrated or blocked until they use the new format.
   update smart_format_fixture set data=legacy where id=2;
   foreach bad in array array[

@@ -1,7 +1,7 @@
 name: Smart finance validation
 on:
   push:
-    branches: [feature/smart-finance-redesign]
+    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,7 @@ jobs:
       - run: |
           for file in smart-*-tests.cjs; do node "$file" || exit 1; done
           node local-tests/plaid-core-tests.mjs
+          if [ -f bank-reconciliation-draft.test.mjs ]; then cmp bank-reconciliation-draft.mjs local-tests/supabase/functions/_shared/bank-reconciliation.mjs && node bank-reconciliation-draft.test.mjs; fi
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
