@@ -60,3 +60,37 @@ jobs:
           psql -v ON_ERROR_STOP=1 -1 -f local-tests/smart-format-guard.candidate.sql
           psql -v ON_ERROR_STOP=1 -f local-tests/smart-format-guard.test.sql
           psql -v ON_ERROR_STOP=1 -f local-tests/smart-rls-fixtures.sql
+
+  supabase-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --prefix local-tests
+      - run: npx --prefix local-tests playwright install --with-deps chromium
+      - name: Start ephemeral local Supabase
+        working-directory: local-tests
+        run: npm run start
+      - name: Apply candidate only to local database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 54322
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -1 -f local-tests/smart-format-guard.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f local-tests/smart-format-guard.test.sql
+      - name: Fetch exact pinned browser SDK for local fixture
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js --output "$RUNNER_TEMP/supabase-sdk.js"
+          test -s "$RUNNER_TEMP/supabase-sdk.js"
+      - name: Real local Auth and persistence tests
+        run: TEST_SUPABASE_SDK="$RUNNER_TEMP/supabase-sdk.js" node local-tests/smart-integration.cjs
+      - name: Stop local stack
+        if: always()
+        working-directory: local-tests
+        run: npm run stop
