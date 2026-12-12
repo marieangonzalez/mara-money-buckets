@@ -1057,7 +1057,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},debts:[],subBuckets:[],smartSchema:1});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},debts:[],subBuckets:[],smartSchema:2});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1905,7 +1905,7 @@ function replenishSubBuckets(data,account,day){
 
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
-  if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
+  if(Object.hasOwn(data,'smartSchema')&&![1,2].includes(data.smartSchema))throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
     throw Error('El respaldo debe incluir las responsabilidades y el historial del calendario.');
   }
@@ -1994,7 +1994,7 @@ function validate(data) {
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
-  return {version,smartSchema:1,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
+  return {version,smartSchema:2,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
@@ -3962,7 +3962,7 @@ function restoreBackup(raw,current) {
   if(!Object.hasOwn(raw,'debts')&&current.debts?.length)throw Error('El respaldo no contiene tus préstamos. Usa un respaldo compatible.');
   const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
   if(ivuLedger(current).some(r=>r.outstanding)&&(JSON.stringify(current.entries.filter(e=>e.ivu))!==JSON.stringify(restored.entries.filter(e=>e.ivu))||JSON.stringify(current.expenses.filter(e=>e.ivuPayment))!==JSON.stringify(restored.expenses.filter(e=>e.ivuPayment))))throw Error('El respaldo modifica registros de IVU pendiente. Concilia antes de restaurar.');
-  if(raw.smartSchema!==1&&hasSmartHistory)throw Error('Este respaldo anterior al rediseño no garantiza conservar tus repartos y reembolsos. Usa un respaldo del formato actual.');
+  if(![1,2].includes(raw.smartSchema)&&hasSmartHistory)throw Error('Este respaldo anterior al rediseño no garantiza conservar tus repartos y reembolsos. Usa un respaldo del formato actual.');
   if (!Object.hasOwn(raw,'smartFinance') && current.smartFinance) {
     const same=i=>current.accounts[i]===restored.accounts[i] && Boolean(current.removedAccounts?.includes(i))===Boolean(restored.removedAccounts?.includes(i));
     restored.smartFinance={...current.smartFinance,rules:current.smartFinance.rules.filter(r=>same(r.account)),overflow:current.smartFinance.overflow!==null&&same(current.smartFinance.overflow)?current.smartFinance.overflow:null};
