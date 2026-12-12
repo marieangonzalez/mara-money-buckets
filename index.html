@@ -4336,8 +4336,9 @@ let debtEpoch=-1;
 function renderDebt(){
  el('debt-open').disabled=!ready;if(!ready){el('debt-summary').replaceChildren();return;}
  const s=debtSummary(state);
+ const stale=state.debts.filter(d=>!d.balance&&state.bills.some(b=>b.id.startsWith('debt-'+d.id+'-')&&b.due));
  el('debt-summary').innerHTML=table(['Concepto','Importe registrado'],[['Préstamos pendientes',s.loans],['Tarjetas de crédito',s.cards],['Total de deudas registradas',s.loans+s.cards],['Cuotas mensuales de préstamos activos',s.monthly],['Mínimos de tarjetas informados',s.cardsMinimum]].map(([k,v])=>row([k,money(v)])))+(s.missingMinimum?'<p class="muted">Hay tarjetas sin mínimo registrado.</p>':'')+
- (state.debts.length?table(['Préstamo','Principal pendiente','Fecha del saldo','Próxima cuota','Estado'],state.debts.map(d=>row([safe(d.name),money(d.balance),safe(d.asOf),d.balance?money(d.payment)+' · '+safe(d.due):'—',d.balance?'Activo':'Liquidado según saldo informado']))):'<p class="muted">Todavía no has registrado préstamos.</p>');
+ (state.debts.length?table(['Préstamo','Principal pendiente','Fecha del saldo','Próxima cuota','Estado'],state.debts.map(d=>row([safe(d.name),money(d.balance),safe(d.asOf),d.balance?money(d.payment)+' · '+safe(d.due):'—',d.balance?'Activo':'Liquidado según saldo informado']))):'<p class="muted">Todavía no has registrado préstamos.</p>')+(stale.length?'<p class="note">Revisa cuotas todavía pendientes de préstamos liquidados: '+stale.map(d=>safe(d.name)).join(', ')+'. No se liberan automáticamente las reservas del calendario.</p>':'');
 }
 function debtFormData(){
  const saved=state.debts.find(d=>d.id===el('debt-select').value),balance=units(el('debt-balance').value);
@@ -4369,10 +4370,10 @@ el('debt-form').addEventListener('input',debtPreview);
 el('debt-form').addEventListener('submit',event=>{
  event.preventDefault();if(!ready||debtEpoch!==cloudEpoch)return;
  try{const d=debtFormData(),existing=state.debts.find(x=>x.id===d.id);if(!existing)d.id=syncId();
- if(d.asOf>localDay()||existing&&d.asOf<existing.asOf)throw Error('Usa un saldo confirmado de hoy o una fecha posterior al saldo anterior, sin fechas futuras.');
+ if(d.asOf>localDay()||existing&&d.asOf<existing.asOf)throw Error('Usa una fecha no futura y no anterior al último saldo confirmado.');
  if(d.account!==null&&(!activeAccount(d.account)||isManaged(state,d.account)||isIvu(state,d.account)))throw Error('Selecciona una cuenta propia activa.');
  const next={...state,debts:existing?state.debts.map(x=>x.id===d.id?d:x):[...state.debts,d]};
- if(save(next)){render();debtOptions(d.id);el('debt-message').textContent='Saldo confirmado guardado. Revisa las cuotas anteriores en el calendario; no se registró un pago ni se cambió el saldo bancario.';}else el('debt-message').textContent=el('status').textContent;
+ if(save(next)){render();debtOptions(d.id);el('debt-message').textContent=existing?.balance>0&&d.balance===0?'Préstamo liquidado según el saldo informado. Revisa y cierra sus compromisos restantes en el calendario antes de redistribuir la cuota liberada de '+money(existing.payment)+'. No se cambió el saldo bancario.':'Saldo confirmado guardado. Revisa las cuotas anteriores en el calendario; no se registró un pago ni se cambió el saldo bancario.';}else el('debt-message').textContent=el('status').textContent;
  }catch(e){el('debt-message').textContent=e.message;}
 });
 el('debt-schedule').addEventListener('click',()=>{
