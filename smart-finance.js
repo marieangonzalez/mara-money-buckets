@@ -111,6 +111,12 @@ function prTaxPreview({year,age,resident,eligibleIncome,standardSales,specialSal
   const youthPotential=year===2026&&resident&&age!==null&&age>=16&&age<=26?Math.min(4000000,eligibleIncome):null;
   return {standardTax,specialTax,ivuEstimate:standardTax+specialTax,salesTotal:standardSales+specialSales+exemptSales+marketplaceSales,youthPotential,reviewCertificate:certificate==="unknown"||certificate==="none"||certificate==="nonretainer"&&(standardSales+specialSales>0)};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview};
+function taxPaymentPlan({annual,paid,reserved,periods,mode,installments}){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000;
+ if(![annual,paid,reserved].every(valid)||!Number.isInteger(periods)||periods<1||periods>366||!["review","quarterly","annual"].includes(mode)||!Number.isInteger(installments)||installments<1||installments>4)throw Error("Revisa el plan de pagos.");
+ const outstanding=Math.max(0,annual-paid),needed=Math.max(0,outstanding-reserved);
+ return {outstanding,needed,perPeriod:Math.ceil(needed/periods),illustrativePayment:Math.ceil(outstanding/(mode==="quarterly"?installments:1)),reviewRequired:mode!=="quarterly",mode};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
