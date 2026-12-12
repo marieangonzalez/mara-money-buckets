@@ -16,7 +16,7 @@ grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 SQL
 sql smart_fixture < local-tests/supabase/migrations/20261204184418_local_money_data.sql
-sql smart_fixture < local-tests/supabase/migrations/20261209122338_protect_calendar_format.sql
+{ printf 'begin;\n'; cat local-tests/supabase/migrations/20261209122338_protect_calendar_format.sql; printf '\ncommit;\n'; } | sql smart_fixture
 sql smart_fixture <<'SQL'
 insert into auth.users values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
 insert into public.mara_money_data(user_id,data,updated_at) values
@@ -39,7 +39,25 @@ sql restored_fixture < local-tests/supabase/migrations/20261211033950_plaid_prod
 after="$(docker exec "$FIXTURE_CONTAINER" psql -XAt -U postgres -d restored_fixture -c "select md5(string_agg(row_to_json(m)::text,',' order by user_id)) from public.mara_money_data m")"
 test "$after" = "$before"
 sql restored_fixture < local-tests/smart-format-guard.test.sql
-sql restored_fixture < local-tests/smart-rls-fixtures.sql
+sql restored_fixture <<'SQL'
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+do $
+declare n integer;
+begin
+ if (select count(*) from public.mara_money_data)<>1 then raise exception 'Restored RLS read isolation failed'; end if;
+ update public.mara_money_data set data='{"forbidden":true}' where user_id='00000000-0000-4000-8000-000000000002';
+ get diagnostics n=row_count;
+ if n<>0 then raise exception 'Restored RLS foreign update succeeded'; end if;
+end $;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+do $
+begin
+ if (select count(*) from public.mara_money_data)<>1 then raise exception 'Second identity isolation failed'; end if;
+end $;
+rollback;
+SQL
 sql restored_fixture <<'SQL'
 do $$
 begin
