@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
 <p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
@@ -1001,6 +1001,21 @@ body.cloud-locked #home-overview { display:none; }
 <label>Vencimiento de costos patronales<input id="pay-employer-day" type="date"></label></div>
 <p class="muted">No dupliques horas incluidas en el sueldo fijo. Introduce cada retención y costo solo una vez. Si existen distintos vencimientos o autoridades, programa cada obligación por separado en el calendario; no combines remesas con vencimientos diferentes.</p>
 <div id="payroll-result" role="status" aria-live="polite"></div><button id="payroll-save" type="submit">Programar compromisos en el calendario</button><button id="payroll-cancel" type="button" class="secondary">Cancelar</button></form><p id="payroll-message" role="status"></p></dialog>
+<dialog id="debt-modal" class="goal-plan-modal" aria-labelledby="debt-title">
+<div class="bucket-modal-header"><h2 id="debt-title">Smart Debt</h2><button id="debt-close" type="button" class="secondary" aria-label="Cerrar préstamos">×</button></div>
+<form id="debt-form"><div class="goal-plan-income">
+<label>Préstamo<select id="debt-select"></select></label>
+<label>Nombre o alias<input id="debt-name" maxlength="60" required></label>
+<label>Principal pendiente confirmado ($)<input id="debt-balance" inputmode="decimal" required value="0.00"></label>
+<label>Tasa anual fija (%)<input id="debt-apr" inputmode="decimal" required value="0.00"></label>
+<label>Cuota mensual contractual ($)<input id="debt-payment" inputmode="decimal" required value="0.00"></label>
+<label>Fecha del saldo confirmado<input id="debt-asof" type="date" required></label>
+<label>Próximo vencimiento (vacío si liquidado)<input id="debt-due" type="date"></label>
+<label>Cuenta de pago<select id="debt-account"></select></label>
+<label>Pago adicional mensual para simular ($)<input id="debt-extra" inputmode="decimal" value="0.00" required></label></div>
+<p class="muted">Simula un préstamo de tasa fija con interés mensual sobre saldo y pagos al final de cada mes. No incluye interés diario, comisiones, seguros, mora, tasa variable ni penalidades por prepago. Verifica con el acreedor cómo se aplican los pagos adicionales. No modifica la cuota contractual.</p>
+<div id="debt-result" role="status" aria-live="polite"></div><div class="actions"><button id="debt-save" type="submit">Guardar préstamo / actualizar saldo confirmado</button><button id="debt-schedule" type="button" class="secondary">Programar próxima cuota guardada</button><button id="debt-cancel" type="button" class="secondary">Cerrar</button></div></form>
+<p class="muted">Programa una cuota solo si no existe ya en tu calendario. El importe contractual no incluye el extra simulado. Al pagar, registra el desembolso real una vez, marca la obligación pagada y actualiza el saldo según el acreedor. Guardar saldo no registra un gasto ni liquida el calendario.</p><p id="debt-message" role="status"></p></dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
 <footer class="assessment-footer">
@@ -1024,7 +1039,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},smartSchema:1});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},debts:[],smartSchema:1});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1760,6 +1775,31 @@ function payrollCalendarPlan(data,{code,label,kind,day,remitDay,employerDay,acco
  return validate({...data,bills:[...data.bills,...bills]});
 }
 
+function validateDebts(value,count){
+ const rows=value??[];
+ if(!Array.isArray(rows)||rows.length>250)throw Error('Lista de préstamos inválida.');
+ const ids=new Set(),names=new Set();
+ return rows.map(d=>{
+  if(!d||typeof d.id!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(d.id)||ids.has(d.id)||typeof d.name!=='string'||!d.name.trim()||d.name.length>60||names.has(d.name.trim().toLowerCase())||!boundedInt(d.balance,0,maxIncome)||!boundedInt(d.apr,0,100000)||!boundedInt(d.payment,1,maxIncome)||!billDay(d.asOf)||!(d.due===null||billDay(d.due))||d.balance>0&&(!d.due||d.due<d.asOf)||d.balance===0&&d.due!==null||!(d.account===null||boundedInt(d.account,0,count-1)))throw Error('Revisa los datos del préstamo.');
+  ids.add(d.id);names.add(d.name.trim().toLowerCase());return {id:d.id,name:d.name.trim(),balance:d.balance,apr:d.apr,payment:d.payment,asOf:d.asOf,due:d.due,account:d.account};
+ });
+}
+function debtCalendarPlan(data,id){
+ const debt=data.debts.find(d=>d.id===id);
+ if(!debt||!debt.balance||!debt.due||debt.account===null||data.removedAccounts?.includes(debt.account)||isManaged(data,debt.account)||isIvu(data,debt.account))throw Error('Selecciona un préstamo activo con cuenta de pago propia.');
+ const prefix='debt-'+id+'-';
+ if(data.bills.some(b=>b.id.startsWith(prefix)&&b.due))throw Error('Ya hay una cuota de este préstamo pendiente en el calendario. Revísala primero.');
+ const bid=prefix+debt.due;
+ if([...data.bills,...data.billHistory].some(b=>b.id===bid))throw Error('Esta fecha ya está registrada en el calendario o su historial.');
+ const bill={id:bid,name:'Préstamo: '+debt.name,category:'Deudas',amount:debt.payment,account:debt.account,frequency:'once',due:debt.due,anchor:Number(debt.due.slice(8)),lastPaid:null};
+ return validate({...data,bills:[...data.bills,bill]});
+}
+function debtSummary(data){
+ const loans=data.debts??[];
+ const cards=data.creditCards.map(c=>({name:c.label,balance:Math.max(0,c.opening+sum(c.movements.map(m=>['payment','refund'].includes(m.kind)?-m.amount:m.amount))),minimum:c.minimum}));
+ return {loans:sum(loans.map(d=>d.balance)),cards:sum(cards.map(c=>c.balance)),monthly:sum(loans.filter(d=>d.balance>0).map(d=>d.payment)),cardsMinimum:sum(cards.filter(c=>c.balance>0).map(c=>c.minimum||0)),missingMinimum:cards.filter(c=>c.balance>0&&c.minimum===null).length};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
@@ -1853,7 +1893,7 @@ function validate(data) {
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
-    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,debts:validateDebts(data.debts,accounts.length),smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
 }
 
 const el = id => document.getElementById(id);
@@ -1953,6 +1993,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
+  el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
   el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
   el('business-modal').close();el('business-item-form').reset();el('business-stock-form').reset();for(const id of ['business-summary','business-detail','business-message','business-item-select','business-account'])el(id).replaceChildren();el('business-sale').checked=false;el('business-expense').checked=false;
   ivuTicket=null;el('ivu-sale-account').replaceChildren();el('ivu-sale-approve').checked=false;el('ivu-sale-options').hidden=true;el('smart-ivu-summary').replaceChildren();
@@ -2749,7 +2790,7 @@ function renderSmartDashboard(){
 }
 
 function render(openEntryIndex) {
-  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();
+  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();renderDebt();
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
@@ -3808,6 +3849,7 @@ function restoreBackup(raw,current) {
     });
   }
   if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
+  if(!Object.hasOwn(raw,'debts')&&current.debts?.length)throw Error('El respaldo no contiene tus préstamos. Usa un respaldo compatible.');
   const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
   if(ivuLedger(current).some(r=>r.outstanding)&&(JSON.stringify(current.entries.filter(e=>e.ivu))!==JSON.stringify(restored.entries.filter(e=>e.ivu))||JSON.stringify(current.expenses.filter(e=>e.ivuPayment))!==JSON.stringify(restored.expenses.filter(e=>e.ivuPayment))))throw Error('El respaldo modifica registros de IVU pendiente. Concilia antes de restaurar.');
   if(raw.smartSchema!==1&&hasSmartHistory)throw Error('Este respaldo anterior al rediseño no garantiza conservar tus repartos y reembolsos. Usa un respaldo del formato actual.');
@@ -4288,6 +4330,57 @@ el('payroll-form').addEventListener('submit',event=>{
  if(save(next)){el('payroll-modal').close();render();say('Compromisos de nómina programados. Registra los desembolsos reales por separado y marca cada compromiso pagado.');}
  else el('payroll-message').textContent=el('status').textContent;
  }catch(e){el('payroll-message').textContent=e.message;}
+});
+
+let debtEpoch=-1;
+function renderDebt(){
+ el('debt-open').disabled=!ready;if(!ready){el('debt-summary').replaceChildren();return;}
+ const s=debtSummary(state);
+ el('debt-summary').innerHTML=table(['Concepto','Importe registrado'],[['Préstamos pendientes',s.loans],['Tarjetas de crédito',s.cards],['Total de deudas registradas',s.loans+s.cards],['Cuotas mensuales de préstamos activos',s.monthly],['Mínimos de tarjetas informados',s.cardsMinimum]].map(([k,v])=>row([k,money(v)])))+(s.missingMinimum?'<p class="muted">Hay tarjetas sin mínimo registrado.</p>':'')+
+ (state.debts.length?table(['Préstamo','Principal pendiente','Fecha del saldo','Próxima cuota','Estado'],state.debts.map(d=>row([safe(d.name),money(d.balance),safe(d.asOf),d.balance?money(d.payment)+' · '+safe(d.due):'—',d.balance?'Activo':'Liquidado según saldo informado']))):'<p class="muted">Todavía no has registrado préstamos.</p>');
+}
+function debtFormData(){
+ const saved=state.debts.find(d=>d.id===el('debt-select').value),balance=units(el('debt-balance').value);
+ return {id:saved?.id||'preview',name:el('debt-name').value,balance,apr:units(el('debt-apr').value),payment:units(el('debt-payment').value),asOf:el('debt-asof').value,due:balance===0?null:el('debt-due').value,account:el('debt-account').value===''?null:Number(el('debt-account').value)};
+}
+function debtPreview(){
+ const d=debtFormData(),extra=units(el('debt-extra').value),saved=state.debts.find(x=>x.id===d.id);
+ el('debt-schedule').disabled=!saved||!saved.balance||JSON.stringify(saved)!==JSON.stringify(d);
+ try{
+ const base=SmartFinance.debtAmortization({principal:d.balance,apr:d.apr,payment:d.payment}),plus=SmartFinance.debtAmortization({principal:d.balance,apr:d.apr,payment:d.payment,extra});
+ const result=r=>r.status==='paid'?r.months+' meses':r.status==='insufficient'?'Pago insuficiente para amortizar':'Más de 600 meses';
+ el('debt-result').innerHTML=table(['Proyección','Cuota habitual','Con pago adicional'],[row(['Tiempo estimado',result(base),result(plus)]),row(['Intereses estimados',base.status==='paid'?money(base.totalInterest):'No determinado',plus.status==='paid'?money(plus.totalInterest):'No determinado']),row(['Pago mensual simulado',money(d.payment),money(d.payment+extra)])])+(base.status==='paid'&&plus.status==='paid'?'<p>Posible reducción: '+(base.months-plus.months)+' meses · '+money(base.totalInterest-plus.totalInterest)+' de intereses.</p>':'')+
+ (plus.rows.length?table(['Mes','Pago','Interés','Principal','Saldo'],plus.rows.slice(0,12).map(r=>row([String(r.month),money(r.paid),money(r.interest),money(r.principalPaid),money(r.balance)]))):'');
+ }catch(e){el('debt-result').textContent=e.message;}
+}
+function debtFill(id){
+ const d=state.debts.find(x=>x.id===id);
+ el('debt-name').value=d?.name||'';el('debt-balance').value=smartDollars(d?.balance||0);el('debt-apr').value=smartDollars(d?.apr||0);el('debt-payment').value=smartDollars(d?.payment||0);el('debt-asof').value=d?.asOf||localDay();el('debt-due').value=d?.due||'';el('debt-extra').value='0.00';el('debt-account').value=d?.account==null?'':String(d.account);debtPreview();
+}
+function debtOptions(id=''){
+ el('debt-select').innerHTML='<option value="">Nuevo préstamo</option>'+state.debts.map(d=>'<option value="'+safe(d.id)+'">'+safe(d.name)+'</option>').join('');el('debt-select').value=id;
+ el('debt-account').innerHTML='<option value="">Sin cuenta asignada</option>'+options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
+ debtFill(id);
+}
+el('debt-open').addEventListener('click',()=>{if(!ready)return;debtEpoch=cloudEpoch;el('debt-form').reset();debtOptions();el('debt-message').textContent='';el('debt-modal').showModal();});
+for(const id of ['debt-close','debt-cancel'])el(id).addEventListener('click',()=>el('debt-modal').close());
+el('debt-select').addEventListener('change',()=>debtFill(el('debt-select').value));
+el('debt-form').addEventListener('input',debtPreview);
+el('debt-form').addEventListener('submit',event=>{
+ event.preventDefault();if(!ready||debtEpoch!==cloudEpoch)return;
+ try{const d=debtFormData(),existing=state.debts.find(x=>x.id===d.id);if(!existing)d.id=syncId();
+ if(d.asOf>localDay()||existing&&d.asOf<existing.asOf)throw Error('Usa un saldo confirmado de hoy o una fecha posterior al saldo anterior, sin fechas futuras.');
+ if(d.account!==null&&(!activeAccount(d.account)||isManaged(state,d.account)||isIvu(state,d.account)))throw Error('Selecciona una cuenta propia activa.');
+ const next={...state,debts:existing?state.debts.map(x=>x.id===d.id?d:x):[...state.debts,d]};
+ if(save(next)){render();debtOptions(d.id);el('debt-message').textContent='Saldo confirmado guardado. Revisa las cuotas anteriores en el calendario; no se registró un pago ni se cambió el saldo bancario.';}else el('debt-message').textContent=el('status').textContent;
+ }catch(e){el('debt-message').textContent=e.message;}
+});
+el('debt-schedule').addEventListener('click',()=>{
+ if(!ready||debtEpoch!==cloudEpoch)return;
+ try{const d=state.debts.find(x=>x.id===el('debt-select').value);if(!d||JSON.stringify(d)!==JSON.stringify(debtFormData()))throw Error('Guarda primero los cambios.');
+ if(!confirm('¿Programar la próxima cuota contractual de '+money(d.payment)+'? Confirma que no existe otra obligación por este mismo pago.'))return;
+ if(save(debtCalendarPlan(state,d.id))){render();el('debt-message').textContent='Cuota programada; no se ha registrado ningún desembolso.';}else el('debt-message').textContent=el('status').textContent;
+ }catch(e){el('debt-message').textContent=e.message;}
 });
 
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
