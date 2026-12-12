@@ -22,13 +22,23 @@ export function applySync(item,result) {
     // Changes always return to review, without touching an already recorded movement.
     const changed=old&&['account_id','amount','date','iso_currency_code','pending'].some(k=>old[k]!==t[k]);
     const decision=old?.decision==='changed'||old?.decision==='recorded'||(changed&&['linked','existing','ignore'].includes(old?.decision))?'changed':old?.decision||'review';
-    rows.set(t.transaction_id,{...t,decision,recorded:old?.recorded||false,...(old?.reconciliation?{reconciliation:old.reconciliation}:{})});
+    rows.set(t.transaction_id,{...t,decision,recorded:old?.recorded||false,...(old?.reconciliation?{reconciliation:old.reconciliation}:{}),...(old?.reconciliationHistory?{reconciliationHistory:old.reconciliationHistory}:{})});
     if(t.pending_transaction_id && rows.has(t.pending_transaction_id)) rows.set(t.pending_transaction_id,{...rows.get(t.pending_transaction_id),removed:true});
   }
   item.transactions=[...rows.values()]; item.cursor=result.cursor;
 }
 export function review(item, body, money) {
  const t=item.transactions.find(t=>t.transaction_id===body.transaction_id);
+ if(body.kind==='reopen'){
+   if(!t||t.recorded||(!t.reconciliation&&!['existing','ignore','changed'].includes(t.decision)))throw Error('Review cannot be reopened');
+   if(t.reconciliation){
+     const history=t.reconciliationHistory||[];
+     if(history.length>=20)throw Error('Reconciliation history limit; operator review required');
+     t.reconciliationHistory=[...history,{...t.reconciliation,reopenedAt:new Date().toISOString()}];
+     delete t.reconciliation;
+   }
+   t.decision='review';return false;
+ }
  if(!t || t.removed || t.pending || t.recorded || t.reconciliation) throw Error('Transaction unavailable for recording');
  if(['ignore','existing'].includes(body.kind)) { t.decision=body.kind; return false; }
  // The redesigned format must be changed through its validated financial forms.
