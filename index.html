@@ -904,6 +904,12 @@ body.cloud-locked #home-overview { display:none; }
 <button id="st-copy" type="button" class="secondary" disabled>Usar estimación de cuenta propia</button>
 <p class="muted">Los impuestos estimados sobre salarios son solo referencia: normalmente ya se retienen del sueldo. El botón copia únicamente Seguro Social y Medicare de cuenta propia; no modifica Hacienda, pagos previos ni retenciones. Revisa que esos importes correspondan a las obligaciones incluidas. Los datos del simulador no se guardan; las cantidades copiadas se guardan al confirmar Smart Setup.</p>
 <p><a href="https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes" target="_blank" rel="noopener noreferrer">IRS: trabajo por cuenta propia</a> · <a href="https://www.ssa.gov/oact/COLA/cbb.html" target="_blank" rel="noopener noreferrer">SSA: límites por año</a></p></details>
+<details id="st-pr-regular"><summary>Hacienda · referencia de contribución normal (2025–2026)</summary>
+<p class="muted">Cálculo ordinario de la tabla de la Sección 1021.01, para individuos. 2026 es preliminar hasta validar el folleto final; no aplica la tabla especial del alivio 2025. No calcula CBA, ajustes graduales, créditos, regímenes opcionales, ni elegibilidad de deducciones/exenciones por edad. No es el saldo final a pagar.</p>
+<label>Ingreso bruto para el factor 92% / 95% ($)<input id="pr-regular-gross" inputmode="decimal" value="0.00"></label>
+<label>Ingreso neto sujeto a contribución, después de deducciones y exenciones verificadas ($)<input id="pr-regular-net" inputmode="decimal" value="0.00"></label>
+<p id="pr-regular-business" class="muted"></p><p id="pr-regular-result" role="status"></p>
+<p class="muted">La estimación no se copia automáticamente a la reserva. Confirma con tu especialista si corresponde otra contribución o ajustes; introduce el importe anual confirmado arriba. Para otros años usa una estimación manual.</p><a href="https://hacienda.pr.gov/individuos/contribucion-sobre-ingresos/informacion-para-radicar-la-planilla/como-calcular-su-contribucion" target="_blank" rel="noopener noreferrer">Tabla de Hacienda</a></details>
 <details id="st-pr-estimator"><summary>Puerto Rico · IVU, retenciones y beneficios por edad</summary><p class="muted">Simulación orientativa. Clasifica ventas antes del impuesto según tu certificado y SURI. No determina exenciones por profesión ni calcula créditos, IVU de uso, tasas especiales distintas o saldo final de la planilla.</p>
 <div class="goal-plan-income">
 <label>Actividad<select id="pr-activity"><option>Servicios al consumidor</option><option>Servicios profesionales o entre comerciantes</option><option>Venta de inventario</option><option>Actividad mixta</option><option>Empleado u otra actividad</option></select></label>
@@ -4201,11 +4207,16 @@ function smartTaxPreview(){
   }catch(e){el('smart-tax-result').textContent=e.message;}
 }
 function resetExtraTax(){
+  el('pr-regular-gross').value='0.00';el('pr-regular-net').value='0.00';el('pr-regular-result').textContent='';el('pr-regular-business').textContent='';el('st-pr-regular').open=false;
   for(const id of ['pr-standard','pr-special','pr-exempt','pr-market','pr-youth','st-plan-paid','st-plan-reserved'])el(id).value='0.00';
   el('pr-age').value='';el('pr-resident').checked=false;el('pr-certificate').value='unknown';el('pr-activity').selectedIndex=0;el('pr-withhold').selectedIndex=0;el('st-authority').value='federal';el('st-plan-installments').value='4';
   el('st-pr-estimator').open=false;el('st-payment-plan').open=false;el('pr-result').textContent='';el('st-plan-result').textContent='';
 }
 function renderExtraTax(){
+  try{const year=Number(el('smart-year').value),r=SmartFinance.prRegularTax({year,taxable:units(el('pr-regular-net').value),grossForFactor:units(el('pr-regular-gross').value)});
+    el('pr-regular-result').textContent='Contribución de tabla: '+money(r.tableTax)+' · Factor '+r.factor+'% · Referencia de contribución normal: '+money(r.regularTax)+'.'+(r.provisional?' Año 2026 preliminar.':'');
+  }catch(e){el('pr-regular-result').textContent=e.message;}
+  try{const year=String(el('smart-year').value);const s=businessSummary(state,year+'-01-01',year+'-12-31');el('pr-regular-business').textContent='Referencia del negocio registrado en ese año: ventas clasificadas '+money(s.sales)+' · costo consumido '+money(s.cost)+' · gastos operacionales '+money(s.operating)+' · margen de gestión '+money(s.margin)+'. No es ingreso neto fiscal ni proyección anual; comprueba los gastos y ajustes con tu contable.';}catch(e){el('pr-regular-business').textContent='';}
   try{
     const r=SmartFinance.prTaxPreview({year:Number(el('smart-year').value),age:el('pr-age').value===''?null:Number(el('pr-age').value),resident:el('pr-resident').checked,eligibleIncome:units(el('pr-youth').value),standardSales:units(el('pr-standard').value),specialSales:units(el('pr-special').value),exemptSales:units(el('pr-exempt').value),marketplaceSales:units(el('pr-market').value),certificate:el('pr-certificate').value});
     el('pr-result').textContent='IVU bruto estimado: '+money(r.ivuEstimate)+' (11.5%: '+money(r.standardTax)+'; 4%: '+money(r.specialTax)+'). '+(r.youthPotential===null?'Beneficio juvenil no estimado; revisa elegibilidad y año.':'Ingreso potencialmente exento por edad: '+money(r.youthPotential)+'. No equivale a ahorro contributivo.')+(r.reviewCertificate?' Verifica tu certificado y clasificación de ventas.':'');
