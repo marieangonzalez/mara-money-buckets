@@ -1483,6 +1483,54 @@ function smartForecastInput(data,day,days,planIncome,newBill,stress=0){
   return {start:day,days,accounts,events};
 }
 
+function isManaged(data,i){return data.smartFinance?.rules.some(r=>r.account===i&&r.role==='managed')===true;}
+function sharedLedger(data){
+  const byId=new Map(),reimbursed=new Map();
+  for(const e of data.expenses)if(e.shared){
+    if(byId.has(e.shared.id))throw Error('El identificador del gasto compartido está repetido.');
+    byId.set(e.shared.id,e);
+  }
+  for(const m of data.manualTransfers)if(m.sharedId){
+    const e=byId.get(m.sharedId);
+    if(!e||m.source!==e.shared.account||m.destination!==e.account||m.day<e.day||Boolean(m.archived)!==Boolean(e.archived))throw Error('El reembolso debe corresponder al gasto compartido. Elimina primero sus reembolsos si deseas modificar o eliminar ese gasto.');
+    const amount=(reimbursed.get(m.sharedId)||0)+m.amount;
+    if(amount>e.shared.amount)throw Error('Los reembolsos superan la parte de la otra persona.');
+    reimbursed.set(m.sharedId,amount);
+  }
+  return [...byId.values()].map(e=>({expense:e,reimbursed:reimbursed.get(e.shared.id)||0,pending:e.shared.amount-(reimbursed.get(e.shared.id)||0)}));
+}
+function recordManagedContribution(data,{day,account,amount}){
+  if(!validDay(day)||!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||!isManaged(data,account)||!boundedInt(amount,1,maxIncome))throw Error('Selecciona una cuenta activa de terceros y un importe válido.');
+  const rates=data.accounts.map((_,i)=>i===account?10000:0);
+  return validate({...data,entries:[...data.entries,{day,amount,source:account,rates,parts:allocate(amount,rates),done:data.accounts.map(()=>false),external:true}]});
+}
+function recordSharedExpense(data,{day,account,other,amount,share,note,category,id}){
+  const active=i=>boundedInt(i,0,data.accounts.length-1)&&!data.removedAccounts?.includes(i);
+  if(!active(account)||!active(other)||isManaged(data,account)||!isManaged(data,other)||!boundedInt(share,1,amount)||!boundedInt(amount,1,maxIncome))throw Error('Selecciona una cuenta propia, una cuenta de terceros y una parte válida.');
+  return validate({...data,expenses:[...data.expenses,{day,account,amount,note,category,shared:{id,account:other,amount:share}}]});
+}
+function recordSharedReimbursement(data,{id,day,amount}){
+  const row=sharedLedger(data).find(r=>r.expense.shared.id===id&&!r.expense.archived);
+  if(!row||!boundedInt(amount,1,row.pending)||!validDay(day)||day<row.expense.day)throw Error('El reembolso no corresponde a un importe pendiente.');
+  const source=row.expense.shared.account,destination=row.expense.account;
+  if(data.removedAccounts?.includes(source)||data.removedAccounts?.includes(destination)||!isManaged(data,source)||isManaged(data,destination))throw Error('Revisa las cuentas asociadas al gasto compartido.');
+  const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+  const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==source?n:n+e.parts.reduce((s,p,j)=>s+(j!==source&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
+  if(posted[source]-pendingOut<amount)throw Error('El saldo registrado de terceros, descontando transferencias pendientes, no cubre este reembolso.');
+  return validate({...data,manualTransfers:[...data.manualTransfers,{day,source,destination,amount,note:'Reembolso: '+row.expense.note.slice(0,108),sharedId:id}]});
+}
+function smartPersonalSummary(data,start,end){
+  const managed=i=>isManaged(data,i);
+  const active=i=>!data.removedAccounts?.includes(i);
+  const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+  let income=0,external=0,ownExpense=0,thirdExpense=0,reimbursements=0;
+  for(const e of data.entries)if(!e.archived&&active(e.source)&&e.day>=start&&e.day<=end){if(e.external||managed(e.source))external+=e.amount;else income+=e.amount;}
+  for(const e of data.expenses)if(!e.archived&&active(e.account)&&e.day>=start&&e.day<=end){if(managed(e.account))thirdExpense+=e.amount;else{ownExpense+=e.amount-(e.shared?.amount||0);thirdExpense+=e.shared?.amount||0;}}
+  for(const m of data.manualTransfers)if(!m.archived&&m.sharedId&&m.day>=start&&m.day<=end)reimbursements+=m.amount;
+  const pending=sharedLedger(data).filter(r=>!r.expense.archived).reduce((s,r)=>s+r.pending,0);
+  return {income,external,ownExpense,thirdExpense,reimbursements,pending,ownBalance:sum(posted.filter((_,i)=>active(i)&&!managed(i))),managedBalance:sum(posted.filter((_,i)=>active(i)&&managed(i)))};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
@@ -1506,6 +1554,7 @@ function validate(data) {
         || !vector(entry.done,accounts.length,(x,index) => typeof x === 'boolean' && (!x || (index !== entry.source && entry.parts[index] > 0)))) throw Error('El respaldo contiene un ingreso o una transferencia inválida.');
     const result = {day:entry.day,amount:entry.amount,source:entry.source,rates:entry.rates,parts:entry.parts,done:entry.done};
     if (entry.archived === true) result.archived = true;
+    if(entry.external!==undefined){if(entry.external!==true||entry.rates[entry.source]!==10000)throw Error('Aportación externa inválida.');result.external=true;}
     if (entry.cancelled !== undefined) {
       if (!Array.isArray(entry.cancelled) || entry.cancelled.length > accounts.length
           || !entry.cancelled.every(i => boundedInt(i,0,accounts.length-1) && i !== entry.source && entry.parts[i] > 0 && !entry.done[i])
@@ -1540,6 +1589,11 @@ function validate(data) {
       if (!validExpenseCategory(expense.category)) throw Error('El respaldo contiene una categoría de gasto inválida.');
       result.category = expense.category;
     }
+    if(expense.shared!==undefined){
+      const s=expense.shared;
+      if(!s||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||!boundedInt(s.account,0,accounts.length-1)||s.account===expense.account||!boundedInt(s.amount,1,expense.amount))throw Error('Gasto compartido inválido.');
+      result.shared={id:s.id,account:s.account,amount:s.amount};
+    }
     return result;
   });
   const manualTransfers = Object.hasOwn(data,'manualTransfers') ? data.manualTransfers : [];
@@ -1550,8 +1604,10 @@ function validate(data) {
         || !boundedInt(move.amount,1,maxIncome) || typeof move.note !== 'string' || move.note.length > 120) {
       throw Error('El respaldo contiene una transferencia manual inválida.');
     }
-    return {...(move.archived === true ? {archived:true} : {}),day:move.day,source:move.source,destination:move.destination,amount:move.amount,note:move.note};
+    if(move.sharedId!==undefined&&(typeof move.sharedId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(move.sharedId)))throw Error('Referencia de reembolso inválida.');
+    return {...(move.archived === true ? {archived:true} : {}),day:move.day,source:move.source,destination:move.destination,amount:move.amount,note:move.note,...(move.sharedId?{sharedId:move.sharedId}:{})};
   });
+  sharedLedger({expenses:checkedExpenses,manualTransfers:checkedTransfers});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
@@ -1881,6 +1937,8 @@ function addBucket(data,name) {
 }
 function removeBucket(data,index,target,day,options={}) {
   const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
+  if(sharedLedger(data).some(r=>!r.expense.archived&&r.pending&&(r.expense.account===index||r.expense.shared.account===index)))throw Error('Resuelve primero los reembolsos pendientes asociados a esta cuenta.');
+  if(isManaged(data,index)&&balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers).posted[index]!==0)throw Error('Concilia el saldo de terceros antes de eliminar esta cuenta.');
   const remaining=data.accounts.map((_,i)=>i).filter(i=>active(i) && i!==index);
   const transfer=options.transfer!==false, balanceTarget=options.balanceTarget ?? target;
   if (!active(index) || (remaining.length && (!active(target) || index===target))) throw Error('Escoge otra cuenta activa para recibir el porcentaje.');
@@ -1920,7 +1978,7 @@ function incomeRates(day) {
   return day >= nextPlanStart && state.nextRates ? state.nextRates : state.rates;
 }
 function selectedIncomeRates(day,source) {
-  return el('income-allocation').value==='direct' && boundedInt(source,0,state.accounts.length-1)
+  return (el('income-allocation').value==='direct'||isManaged(state,source)) && boundedInt(source,0,state.accounts.length-1)
     ? state.accounts.map((_,index)=>index===source?10000:0) : [...incomeRates(day)];
 }
 
@@ -1928,7 +1986,7 @@ function renderPreview() {
   const day = el('day').value;
   const rates = selectedIncomeRates(day,el('source').value===''?-1:Number(el('source').value));
   const hasNextPlan = day >= nextPlanStart && state.nextRates !== null;
-el('plan').textContent = el('income-allocation').value==='direct' ? 'Este aporte se registra completo en la cuenta elegida; no se reparte entre tus otras metas.' : state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
+el('plan').textContent = isManaged(state,Number(el('source').value))&&el('source').value!=='' ? 'Aportación externa: no se repartirá entre tus buckets propios.' : el('income-allocation').value==='direct' ? 'Este aporte se registra completo en la cuenta elegida; no se reparte entre tus otras metas.' : state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
   const amount = units(el('amount').value);
   if (!boundedInt(amount,1,maxIncome)) {
     el('preview').textContent = '';
@@ -1981,7 +2039,7 @@ function renderManualTransfers() {
 }
 function dailyIncomeTotals(entries) {
   const totals = new Map();
-  for (const entry of entries) totals.set(entry.day,(totals.get(entry.day) ?? 0)+entry.amount);
+  for (const entry of entries) if(!entry.external)totals.set(entry.day,(totals.get(entry.day) ?? 0)+entry.amount);
   return totals;
 }
 function renderHistory(openEntryIndex) {
@@ -1989,7 +2047,7 @@ function renderHistory(openEntryIndex) {
   let previousDay;
   el('history').innerHTML = state.entries.length ? state.entries.map((entry,entryIndex) => ({entry,entryIndex}))
     .sort((a,b) => b.entry.day.localeCompare(a.entry.day) || b.entryIndex-a.entryIndex).map(({entry,entryIndex}) => {
-    const heading = entry.day === previousDay ? '' : '<h4>'+entry.day+' · Total del día '+money(totals.get(entry.day))+'</h4>';
+    const heading = entry.day === previousDay ? '' : '<h4>'+entry.day+' · Total del día '+money(totals.get(entry.day)||0)+'</h4>';
     previousDay = entry.day;
     const pending = entry.parts.filter((part,index) => part > 0 && index !== entry.source && !entry.done[index] && !entry.archived && !entry.cancelled?.includes(index)).length;
     const rows = state.accounts.map((_,index) => {
@@ -1999,7 +2057,7 @@ function renderHistory(openEntryIndex) {
       const action = move && !entry.archived && !entry.cancelled?.includes(index) ? transferButton(entry,entryIndex,index) : '';
       return row([bucketLabel(index),pct(entry.rates[index]),cash(part),stateChip(status,move ? (entry.done[index] ? 'done' : 'pending') : 'neutral'),action]);
     });
-    return heading+'<details '+(entryIndex === openEntryIndex ? 'open' : '')+'><summary>Ingreso '+(entryIndex+1)+' · '+money(entry.amount)+' · '+pending+' pendientes</summary><p>Ingreso recibido en <strong>'+safe(state.accounts[entry.source])+'</strong>.'+(entry.archived ? ' Anterior al restablecimiento.' : '')+'</p>'+removeButton('entries',entryIndex,'Eliminar ingreso')+table(['Bucket','Porcentaje','Importe','Estado','Acción'],rows)+'</details>';
+    return heading+'<details '+(entryIndex === openEntryIndex ? 'open' : '')+'><summary>'+(entry.external?'Aportación externa ':'Ingreso ')+(entryIndex+1)+' · '+money(entry.amount)+' · '+pending+' pendientes</summary><p>Ingreso recibido en <strong>'+safe(state.accounts[entry.source])+'</strong>.'+(entry.archived ? ' Anterior al restablecimiento.' : '')+'</p>'+removeButton('entries',entryIndex,'Eliminar ingreso')+table(['Bucket','Porcentaje','Importe','Estado','Acción'],rows)+'</details>';
   }).join('') : '<p class="muted">Todavía no hay ingresos registrados.</p>';
 }
 function renderExpenses() {
@@ -2150,7 +2208,7 @@ function reportRows(data,start,end,account,type) {
     rows.push({day,kind,source,destination,amount,note,dateBasis,expenseCategory,archived});
   }
   for (const entry of data.entries) {
-    add(entry.day,'Ingreso',null,entry.source,entry.amount,'Ingreso registrado','Fecha registrada','',entry.archived);
+    add(entry.day,entry.external?'Aportación externa':'Ingreso',null,entry.source,entry.amount,entry.external?'Fondos administrados':'Ingreso registrado','Fecha registrada','',entry.archived);
     entry.parts.forEach((part,index) => {
       if (!entry.done[index]) return;
       const completed = entry.completedOn?.[index];
@@ -3157,7 +3215,9 @@ el('entry').addEventListener('submit',event => {
     return;
   }
   const rates = selectedIncomeRates(day,source);
-  const entry = {day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(() => false)};
+  if(isManaged(state,source)&&day>localDay()){say('Registra la aportación externa después de recibirla.',true);return;}
+  if(!isManaged(state,source)&&rates.some((r,i)=>r&&isManaged(state,i))){say('Las cuentas de terceros deben tener 0% en el reparto propio.',true);return;}
+  const entry = {day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(() => false),...(isManaged(state,source)?{external:true}:{})};
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
     el('amount').value = '';el('income-allocation').value='split';el('save-entry').textContent='Registrar y repartir';
@@ -3376,6 +3436,7 @@ function restoreBackup(raw,current) {
       return matches ? item : {...item,account:null};
     });
   }
+  if(!Object.hasOwn(raw,'smartFinance')&&current.expenses.some(e=>e.shared&&!e.archived))throw Error('Este respaldo antiguo no incluye las referencias de gastos compartidos. Exporta un respaldo actualizado antes de reemplazar los datos.');
   if (!Object.hasOwn(raw,'smartFinance') && current.smartFinance) {
     const same=i=>current.accounts[i]===restored.accounts[i] && Boolean(current.removedAccounts?.includes(i))===Boolean(restored.removedAccounts?.includes(i));
     restored.smartFinance={...current.smartFinance,rules:current.smartFinance.rules.filter(r=>same(r.account)),overflow:current.smartFinance.overflow!==null&&same(current.smartFinance.overflow)?current.smartFinance.overflow:null};
