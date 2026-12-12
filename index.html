@@ -892,7 +892,7 @@ body.cloud-locked #home-overview { display:none; }
 <form id="smart-form">
 <fieldset><legend>¿Para qué quieres organizar tu dinero?</legend><div id="smart-profiles"></div></fieldset>
 <label>Jurisdicción contributiva (opcional)<input id="smart-jurisdiction" maxlength="80" placeholder="Puerto Rico, por ejemplo"></label>
-<label>Horizonte de responsabilidades (días)<input id="smart-horizon" type="number" min="1" max="90" required value="30"></label>
+<label>Horizonte de responsabilidades (días)<input id="smart-horizon" type="number" min="1" max="90" required value="30"></label><label>Distribución habitual<select id="smart-default-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label>
 <h3>Metas y propósitos de tus cuentas</h3><p class="muted">Las cuentas de terceros deben tener 0% en el reparto habitual. La reserva adicional no debe repetir gastos del calendario. Las metas son límites para nuevas aportaciones, no instrucciones para retirar saldos.</p>
 <div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
 <label>Destino del excedente<select id="smart-overflow"></select></label>
@@ -1427,6 +1427,7 @@ function validateSmartConfig(value,accounts,removed=[]) {
   const roles=['income','responsibilities','personal','savings','tax','managed','other'];
   const bad=()=>{throw Error('La configuración financiera inteligente no es válida.');};
   if(!value || value.version!==1 || !Array.isArray(value.profiles) || !value.profiles.length || value.profiles.length>profiles.length || new Set(value.profiles).size!==value.profiles.length || value.profiles.some(p=>!profiles.includes(p)) || typeof value.jurisdiction!=='string' || value.jurisdiction.length>80 || !boundedInt(value.horizon,1,90) || !Array.isArray(value.rules) || value.rules.length>accounts.length)bad();
+  if(value.allocationMode!==undefined&&!['split','adaptive'].includes(value.allocationMode))bad();
   const seen=new Set(),rules=[];
   for(const r of value.rules){
     if(!r || !boundedInt(r.account,0,accounts.length-1) || seen.has(r.account) || !roles.includes(r.role) || !(r.target===null || boundedInt(r.target,0,maxIncome)) || !boundedInt(r.protected,0,maxIncome) || !boundedInt(r.priority,0,100))bad();
@@ -1438,7 +1439,7 @@ function validateSmartConfig(value,accounts,removed=[]) {
   let overflow=value.overflow;
   if(overflow!==null && !boundedInt(overflow,0,accounts.length-1))bad();
   if(overflow!==null && (removed.includes(overflow) || rules.some(r=>r.account===overflow&&r.role==='managed')))overflow=null;
-  return {version:1,profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods}};
+  return {version:1,profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,...(value.allocationMode===undefined?{}:{allocationMode:value.allocationMode}),tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods}};
 }
 function smartStarterBuckets(profiles){
   const business=profiles.some(p=>['independent','business','company','mixed'].includes(p));
@@ -1569,7 +1570,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
   const input=smartProposalInput(data,amount,day,data.smartFinance);
   if(overflow!==undefined)input.overflowId=overflow===null?null:String(overflow);
   const incoming=data.accounts.map(()=>0);
-  for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))incoming[i]+=e.parts[i];
+  for(const e of data.entries)if(!e.archived&&!e.external&&!isManaged(data,e.source))for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))incoming[i]+=e.parts[i];
   const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required}));
   for(const a of input.accounts)if(!a.managed)a.balance+=incoming[Number(a.id)];
   const proposal=engine(input),parts=data.accounts.map(()=>0);
@@ -1825,6 +1826,7 @@ function cloudUnlock() {
   el('cloud-status-bar').hidden = false;
   el('cloud-user').textContent = 'Sesión: ' + cloudUser.email;
   ready = true;
+  el('income-allocation').value=state.smartFinance?.allocationMode||'split';
   renderSettings(); renderOpening(); render();
   const target = el(location.hash.slice(1));
   if (target && target.closest('main') && target.getClientRects().length) {
@@ -3286,9 +3288,11 @@ function renderAdaptivePreview(){
     const r=adaptiveIncomeProposal(state,{amount,source,day,overflow,engine:SmartFinance.proposeAllocation});
     const rows=r.proposal.rows.map(x=>{const i=Number(x.id);return row([bucketLabel(i),cash(x.base),cash(r.entry.parts[i]),x.target===null?'Sin meta':money(x.target),i===source?'Dejar en cuenta':r.entry.parts[i]?'Transferencia pendiente':'Sin movimiento']);});
     const pending=r.gaps.filter(g=>g.pending>0),short=r.gaps.filter(g=>g.afterNewTransfer>0);
+    const personalReduced=r.proposal.rows.filter(x=>state.smartFinance.rules.some(rule=>rule.account===Number(x.id)&&rule.role==='personal')&&r.entry.parts[Number(x.id)]<x.base);
     el('preview').innerHTML='<h4>Propuesta inteligente</h4>'+table(['Bucket','Habitual','Propuesto exacto','Meta','Acción'],rows)+'<p>Excedente antes de redistribuir: '+money(r.proposal.overflowBefore)+' · Sin reasignar (permanece en origen): '+money(r.retained)+'.</p>'
       +(pending.length?'<p class="note">Se consideraron '+money(sum(pending.map(g=>g.pending)))+' de transferencias entrantes pendientes para no reservar dos veces la misma meta. No son saldo bancario confirmado; complétalas o revísalas antes de gastar.</p>':'')
       +(short.length?'<p class="error">Aun completando las nuevas asignaciones, las obligaciones y reservas requieren atención: '+short.map(g=>safe(state.accounts[g.account])+' ('+money(g.afterNewTransfer)+')').join(', ')+'. No se cuentan entradas pendientes como saldo confirmado en este aviso.</p>':'')
+      +(personalReduced.length?'<p class="note">Tu aportación personal queda por debajo del reparto habitual en '+money(sum(personalReduced.map(x=>x.base-r.entry.parts[Number(x.id)])))+'. Revisa si se debe a una meta completada o a obligaciones prioritarias antes de aprobar.</p>':'')
       +'<p class="muted">Las contribuciones se priorizan si están registradas en el calendario o en reservas protegidas; el estimador anual no genera aportaciones por sí solo.</p>';
     adaptiveTicket={entry:r.entry,epoch:cloudEpoch,user:cloudUser.id,state:JSON.stringify(state),day,amount,source,overflow:select.value};
   }catch(e){el('preview').textContent=e.message;}
@@ -3323,7 +3327,7 @@ el('entry').addEventListener('submit',event => {
   }else entry={day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(()=>false),...(isManaged(state,source)?{external:true}:{})};
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('amount').value = '';el('income-allocation').value='split';el('save-entry').textContent='Registrar y repartir';
+    el('amount').value = '';el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say(entry.adaptive?'Ingreso registrado con el reparto exacto aprobado. Realiza y concilia las transferencias pendientes.':'Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
@@ -3732,13 +3736,13 @@ function smartRead(){
   const rules=activeIndices().map(i=>({account:i,role:el('smart-role-'+i).value,target:el('smart-target-'+i).value.trim()===''?null:units(el('smart-target-'+i).value),protected:units(el('smart-protected-'+i).value),priority:Number(el('smart-priority-'+i).value)}));
   const tax={year:Number(el('smart-year').value),periods:Number(el('smart-tax-periods').value)};
   for(const k of ['income','social','medicare','paid','reserved'])tax[k]=units(el('smart-tax-'+k).value);
-  return validateSmartConfig({version:1,profiles:Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k).checked),jurisdiction:el('smart-jurisdiction').value,horizon:Number(el('smart-horizon').value),rules,overflow:el('smart-overflow').value===''?null:Number(el('smart-overflow').value),tax},state.accounts,state.removedAccounts||[]);
+  return validateSmartConfig({version:1,profiles:Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k).checked),jurisdiction:el('smart-jurisdiction').value,horizon:Number(el('smart-horizon').value),rules,overflow:el('smart-overflow').value===''?null:Number(el('smart-overflow').value),allocationMode:el('smart-default-allocation').value,tax},state.accounts,state.removedAccounts||[]);
 }
 function smartOpen(){
   if(!ready)return;smartEpoch=cloudEpoch;
   const p=state.smartFinance;
   el('smart-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="smart-profile-'+k+'"'+(p?.profiles.includes(k)?' checked':'')+'> '+label+'</label>').join('');
-  el('smart-jurisdiction').value=p?.jurisdiction||'';el('smart-horizon').value=p?.horizon||30;
+  el('smart-jurisdiction').value=p?.jurisdiction||'';el('smart-horizon').value=p?.horizon||30;el('smart-default-allocation').value=p?.allocationMode||'split';
   el('smart-rules').innerHTML=activeIndices().map(i=>{
     const r=p?.rules.find(r=>r.account===i);
     return '<fieldset class="goal-plan-item"><legend>'+safe(state.accounts[i])+'</legend><label>Propósito<select id="smart-role-'+i+'">'+Object.entries(smartRoles).map(([k,v])=>'<option value="'+k+'"'+((r?.role||'other')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Meta de balance ($), vacío = sin límite<input id="smart-target-'+i+'" type="text" inputmode="decimal" value="'+(r?.target==null?'':smartDollars(r.target))+'"></label><label>Reserva protegida adicional ($)<input id="smart-protected-'+i+'" type="text" inputmode="decimal" required value="'+smartDollars(r?.protected||0)+'"></label><label>Prioridad (0–100)<input id="smart-priority-'+i+'" type="number" min="0" max="100" required value="'+(r?.priority??0)+'"></label></fieldset>';
@@ -3779,7 +3783,7 @@ el('smart-form').addEventListener('input',()=>{smartStarterPreview();smartTaxPre
 el('smart-form').addEventListener('submit',event=>{
   event.preventDefault();if(!ready||smartEpoch!==cloudEpoch)return;
   try{const config=smartRead();const rates=incomeRates(localDay());if(config.rules.some(r=>r.role==='managed'&&rates[r.account]!==0))throw Error('Configura primero el reparto habitual en 0% para las cuentas de terceros.');
-    if(save({...state,smartFinance:config})){render();el('smart-message').textContent='Configuración guardada en el borrador. Verifica el estado de sincronización en la nube.';}else el('smart-message').textContent=el('status').textContent;
+    if(save({...state,smartFinance:config})){el('income-allocation').value=config.allocationMode||'split';render();el('smart-message').textContent='Configuración guardada en el borrador. Verifica el estado de sincronización en la nube.';}else el('smart-message').textContent=el('status').textContent;
   }catch(e){el('smart-message').textContent=e.message;}
 });
 el('smart-calculate').addEventListener('click',()=>{
