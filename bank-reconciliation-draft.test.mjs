@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bankDraft} from './bank-reconciliation-draft.mjs';
+import {bankDraft,bankMatches} from './bank-reconciliation-draft.mjs';
 const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
 const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
 const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
@@ -17,3 +17,18 @@ for(const [key,row] of [['entries',{source:0}],['expenses',{account:0}],['manual
  assert.equal(bankDraft(item,'t',{...money,[key]:[{...movement,archived:true}]}).possibleDuplicate,false);
 }
 console.log('Bank reconciliation draft tests passed');
+
+const draft={account:1,day:tx.date,amount:1000,direction:'inflow'};
+const split={source:0,day:tx.date,amount:2000,parts:[1000,1000],done:[false,true],completedOn:[null,tx.date]};
+const transfer={source:0,destination:1,day:tx.date,amount:1000};
+const expense={account:1,day:tx.date,amount:1000};
+assert.equal(bankMatches(draft,{entries:[split],manualTransfers:[transfer],expenses:[expense]}).length,2);
+assert.deepEqual(bankMatches({...draft,direction:'outflow'},{expenses:[expense]}),[{kind:'expense',index:0}]);
+assert.deepEqual(bankMatches(draft,{entries:[{...split,done:[false,false]}]}),[]);
+assert.deepEqual(bankMatches(draft,{entries:[{...split,cancelled:[1]}]}),[]);
+assert.deepEqual(bankMatches(draft,{entries:[{...split,completedOn:[null,null]}]}),[]);
+assert.deepEqual(bankMatches(draft,{manualTransfers:[{...transfer,archived:true}]}),[]);
+assert.deepEqual(bankMatches({...draft,day:'2026-12-11'},{manualTransfers:[transfer]}),[]);
+assert.deepEqual(bankMatches(draft,{entries:[{source:1,day:tx.date,amount:1000}]}),[{kind:'income',index:0}]);
+assert.deepEqual(bankMatches({...draft,account:0,direction:'outflow'},{entries:[split]}),[{kind:'allocation-transfer',index:0,destination:1}]);
+console.log('Bank reconciliation matching tests passed');
