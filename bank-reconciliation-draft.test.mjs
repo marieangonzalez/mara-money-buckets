@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bankDraft,bankMatches} from './bank-reconciliation-draft.mjs';
+import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent} from './bank-reconciliation-draft.mjs';
 const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
 const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
 const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
@@ -32,3 +32,21 @@ assert.deepEqual(bankMatches({...draft,day:'2026-12-11'},{manualTransfers:[trans
 assert.deepEqual(bankMatches(draft,{entries:[{source:1,day:tx.date,amount:1000}]}),[{kind:'income',index:0}]);
 assert.deepEqual(bankMatches({...draft,account:0,direction:'outflow'},{entries:[split]}),[{kind:'allocation-transfer',index:0,destination:1}]);
 console.log('Bank reconciliation matching tests passed');
+
+const linkedMoney={...money,smartSchema:2,entries:[{day:tx.date,source:0,amount:2545}]};
+const linkedItem={...item,transactions:[{...tx}]},doc={items:[linkedItem]};
+const mid='00000000-0000-4000-8000-000000000001';
+const req={transaction_id:'t',match:{kind:'income',index:0}};
+const receipt=linkBankExisting(doc,linkedItem,req,linkedMoney,()=>mid);
+assert.equal(linkedMoney.smartSchema,3);
+assert.equal(linkedMoney.entries[0].bankMovementId,mid);
+assert.equal(linkedItem.transactions[0].decision,'linked');
+assert.equal(bankLinkCurrent(receipt,linkedMoney),true);
+assert.throws(()=>linkBankExisting(doc,linkedItem,req,linkedMoney,()=>mid));
+const other={...linkedItem,id:'other',transactions:[{...tx,transaction_id:'other'}]};doc.items.push(other);
+assert.throws(()=>linkBankExisting(doc,other,{...req,transaction_id:'other'},linkedMoney,()=>mid),/already linked/);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{...linkedMoney.entries[0],amount:1}]}),false);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[]}),false);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{...linkedMoney.entries[0],archived:true}]}),false);
+assert.equal(bankLinkCurrent(receipt,{...linkedMoney,entries:[{day:tx.date,source:0,amount:1},...linkedMoney.entries]}),true);
+console.log('Persistent bank link tests passed');
