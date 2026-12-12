@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: smart-finance-validation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   logic:
     runs-on: ubuntu-latest
@@ -56,3 +59,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "create role anon; create role authenticated; create table public.mara_money_data (data jsonb not null);"
           psql -v ON_ERROR_STOP=1 -1 -f local-tests/smart-format-guard.candidate.sql
           psql -v ON_ERROR_STOP=1 -f local-tests/smart-format-guard.test.sql
+          psql -v ON_ERROR_STOP=1 -f local-tests/smart-rls-fixtures.sql
