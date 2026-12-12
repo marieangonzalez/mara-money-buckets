@@ -4086,7 +4086,7 @@ function renderBank(data) {
  el('bank-filter-account').value=selected;
  const options=selected=>'<option value="">Sin vincular</option>'+activeIndices().map(i=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+safe(state.accounts[i])+'</option>').join('');
  el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Última sincronización: '+safe(bankDate(item.synced_at))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'?'disabled':'')+'>'+options(a.bucket)+'</select></label></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
- el('bank-review').innerHTML=data.items.flatMap(item=>item.transactions.filter(t=>(!selected || selected===item.id+':'+t.account_id) && (!el('bank-filter-from').value || t.date>=el('bank-filter-from').value) && (!el('bank-filter-to').value || t.date<=el('bank-filter-to').value) && (!el('bank-filter-status').value || bankStatus(t)===el('bank-filter-status').value)).map(t=>'<section class="bank-transaction"><p>'+safe(bankDate(t.date))+' · '+safe(t.name)+' · '+bankAmount(t.amount,t.iso_currency_code || 'USD',true)+' · '+safe(bankLabels[bankStatus(t)])+' · '+safe(item.institution_name || 'Institución ficticia')+' · '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.name || 'Cuenta')+' · Bucket: '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.bucketName || 'Sin vincular')+'</p>'+(t.recorded?'<p>Registrada anteriormente. Cualquier corrección requiere revisión manual.</p>':!t.removed&&!t.pending&&item.status==='connected'?'<form data-bank-review="'+safe(t.transaction_id)+'" data-item="'+safe(item.id)+'"><label>Clasificación <select name="kind" required><option value="">Selecciona</option><option value="existing">Ya existe en mis movimientos</option><option value="ignore">Ignorar</option></select></label><button>Confirmar revisión</button></form>':'')+'</section>')).join('');
+ el('bank-review').innerHTML=data.items.flatMap(item=>item.transactions.filter(t=>(!selected || selected===item.id+':'+t.account_id) && (!el('bank-filter-from').value || t.date>=el('bank-filter-from').value) && (!el('bank-filter-to').value || t.date<=el('bank-filter-to').value) && (!el('bank-filter-status').value || bankStatus(t)===el('bank-filter-status').value)).map(t=>'<section class="bank-transaction"><p>'+safe(bankDate(t.date))+' · '+safe(t.name)+' · '+bankAmount(t.amount,t.iso_currency_code || 'USD',true)+' · '+safe(bankLabels[bankStatus(t)])+' · '+safe(item.institution_name || 'Institución ficticia')+' · '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.name || 'Cuenta')+' · Bucket: '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.bucketName || 'Sin vincular')+'</p>'+(t.recorded?'<p>Registrada anteriormente. Cualquier corrección requiere revisión manual.</p>':!t.removed&&!t.pending&&item.status==='connected'?'<form data-bank-review="'+safe(t.transaction_id)+'" data-item="'+safe(item.id)+'"><label>Clasificación <select name="kind" required><option value="">Selecciona</option><option value="draft">Preparar formulario (sin registrar)</option><option value="existing">Ya existe en mis movimientos</option><option value="ignore">Ignorar</option></select></label><button>Confirmar revisión</button></form>':'')+'</section>')).join('');
 }
 async function bankTask(work) {
  if(bankBusy||!ready||!cloudUser)return;bankBusy=true;const epoch=cloudEpoch,user=cloudUser.id;
@@ -4140,6 +4140,38 @@ el('bank-review').addEventListener('submit',event=>{
  void bankTask(async()=>{
   if(!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Guarda o resuelve tus cambios pendientes antes de revisar.');
   const fields=new FormData(form);
+  if(fields.get('kind')==='draft'){
+   const owner=cloudUser.id,epoch=cloudEpoch;
+   const {bankDraft}=await import('./bank-reconciliation-draft.mjs');
+   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('La sesión o los datos cambiaron. Vuelve a revisar.');
+   const item=bankData.items.find(i=>i.id===form.dataset.item);
+   const draft=bankDraft(item,form.dataset.bankReview,state);
+   if(draft.possibleDuplicate)throw Error('Posible movimiento duplicado. Comprueba el historial antes de registrar.');
+   if(isManaged(state,draft.account)||isIvu(state,draft.account))throw Error('Usa el formulario especializado de fondos administrados o IVU. No se preparará un ingreso o gasto ordinario.');
+   const incoming=draft.direction==='inflow';
+   if(!confirm((incoming?'¿Es un ingreso propio recibido, no una transferencia, préstamo ni reembolso?':'¿Es un gasto real, no una transferencia ni pago de tarjeta ya contabilizado?')+' Se rellenará un formulario sin registrar nada ni conciliar automáticamente. Después de guardar y verificar el movimiento, vuelve a esta sección y marca Ya existe.'))return;
+   const target=el(incoming?'entry':'expense');
+   const amountField=el(incoming?'amount':'expense-amount');
+   if(amountField.value&&!confirm('El formulario contiene un importe. ¿Reemplazar el borrador del formulario?'))return;
+   target.reset();
+   el(incoming?'day':'expense-day').value=draft.day;
+   amountField.value=(draft.amount/100).toFixed(2);
+   const accountField=el(incoming?'source':'expense-account');
+   accountField.value=String(draft.account);
+   if(accountField.value!==String(draft.account))throw Error('La cuenta ya no está disponible.');
+   if(incoming){
+    el('income-allocation').value=state.smartFinance&&draft.day===localDay()?'adaptive':'split';
+    el('business-sale').checked=false;el('business-invoice-link').value='';el('ivu-sale-tax').value='0.00';
+    renderPreview();
+   }else{
+    el('expense-note').value=String(item.transactions.find(t=>t.transaction_id===draft.transactionId)?.name||'Movimiento bancario').slice(0,120);
+    el('expense-category').value='';
+    el('business-expense').checked=false;el('ivu-payment').checked=false;
+   }
+   location.hash=incoming?'income':'spending';
+   say('Borrador bancario preparado. Verifica la clasificación y guarda solo si corresponde. Luego vuelve a Configuración para conciliarlo.');
+   return;
+  }
   if(!['existing','ignore'].includes(fields.get('kind')))throw Error('La importación directa está deshabilitada. Usa los formularios financieros.');
   if(!confirm('¿Confirmar esta revisión bancaria? No cambiará tus saldos registrados.'))return;
   bankReviewWriting=true;
