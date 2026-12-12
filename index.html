@@ -585,6 +585,12 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
+<section id="smart-shared" aria-labelledby="smart-shared-title">
+<h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
+<p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
+<div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
+<p><a href="#smart-setup-section">Configurar propósitos de cuentas</a></p>
+<div id="shared-history"></div></section>
 <section id="couple-finances" aria-labelledby="couple-title">
 <h3 id="couple-title">Finanzas de pareja</h3>
 <p class="muted">Registro de sus aportaciones y pagos. Al apartar dinero, registra el movimiento después de hacerlo en tu banco.</p>
@@ -926,6 +932,25 @@ body.cloud-locked #home-overview { display:none; }
 <div class="actions"><button type="submit">Comparar escenarios</button><button id="sf-cancel" type="button" class="secondary">Cerrar</button></div></form>
 <p id="sf-message" role="status" aria-live="polite"></p><div id="sf-result"></div>
 <p class="muted">No es una garantía de solvencia. Los gastos no registrados, ingresos variables, intereses, contribuciones, transferencias y horarios bancarios pueden cambiar los resultados. Los pagos se evalúan antes de los ingresos del mismo día para no ocultar faltantes intradía.</p>
+</dialog>
+<dialog id="shared-modal" class="goal-plan-modal" aria-labelledby="shared-title">
+<div class="bucket-modal-header"><h2 id="shared-title">Smart Shared Finance</h2><button id="shared-close" type="button" class="secondary" aria-label="Cerrar fondos administrados">×</button></div>
+<form id="shared-form">
+<label>Movimiento<select id="shared-kind"><option value="contribution">Aportación externa recibida</option><option value="expense">Factura pagada desde mi cuenta</option><option value="reimbursement">Reembolso bancario realizado</option></select></label>
+<label>Fecha real<input type="date" id="shared-day" required></label>
+<label id="shared-other-label">Cuenta de terceros<select id="shared-other"></select></label>
+<div id="shared-expense-fields" hidden>
+<label>Cuenta propia que pagó<select id="shared-own"></select></label>
+<label>Concepto<input id="shared-note" maxlength="120" placeholder="Internet, luz…"></label>
+<label>Categoría<select id="shared-category"></select></label>
+<label>Parte de la otra persona ($)<input id="shared-share" type="text" inputmode="decimal" placeholder="0.00"></label>
+<button id="shared-half" type="button" class="secondary">Calcular 50%</button>
+</div>
+<div id="shared-reimburse-fields" hidden><label>Gasto que se reembolsa<select id="shared-bill"></select></label><p id="shared-reimburse-info" class="muted"></p></div>
+<label id="shared-amount-label">Importe total ($)<input id="shared-amount" type="text" inputmode="decimal" required></label>
+<p id="shared-preview" class="muted" role="status"></p>
+<div class="actions"><button type="submit" id="shared-save">Registrar movimiento realizado</button><button id="shared-cancel" type="button" class="secondary">Cancelar</button></div>
+</form><p id="shared-message" role="status"></p>
 </dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
@@ -1715,6 +1740,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   goalProposalTicket=null;
+  el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
@@ -2155,7 +2181,8 @@ function renderProjection() {
   const analysis = analyzeFinances(state,today);
   const total = key => sum(analysis.accounts.map(item => item[key]));
   const projectedTotal = analysis.accounts[activeIndices()[0]].end === null ? '—' : cash(total('end'));
-  const metrics = [['Ingresos',total('income')],['Gastos',total('cost')],['Margen real',total('income')-total('cost')]];
+  const personal=smartPersonalSummary(state,analysis.start,today);
+  const metrics = [['Ingresos propios',personal.income],['Gastos propios (parte asignada)',personal.ownExpense],['Margen propio',personal.income-personal.ownExpense]];
   const period = analysis.observedDays
     ? 'Movimientos del '+analysis.start+' al '+today+' · '+analysis.observedDays+' días calendario.'
     : 'Registra ingresos o gastos para ver tu ritmo. La tabla ya muestra los saldos iniciales.';
@@ -2456,11 +2483,13 @@ function bucketCardsMarkup(posted, expected) {
 }
 
 function render(openEntryIndex) {
+  renderSmartShared();
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
   el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
-  el('home-summary').innerHTML='<div><strong>'+activeIndices().length+'</strong><p>Buckets activos</p></div><div><strong>'+money(sum(balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted.filter((_,i)=>activeAccount(i))))+'</strong><p>Saldo registrado</p></div>';
+  const homeFunds=smartPersonalSummary(state,localDay().slice(0,7)+'-01',localDay());
+  el('home-summary').innerHTML='<div><strong>'+activeIndices().length+'</strong><p>Buckets activos</p></div><div><strong>'+money(homeFunds.ownBalance)+'</strong><p>Saldo propio registrado</p></div>'+(activeIndices().some(i=>isManaged(state,i))?'<div><strong>'+money(homeFunds.managedBalance)+'</strong><p>Fondos de terceros</p></div>':'');
   renderAccountOptions();
   el('bank-account-add').disabled = !ready;
   el('reset-balances').disabled = !ready;
@@ -3720,6 +3749,57 @@ el('smart-forecast-form').addEventListener('submit',event=>{
     (next.external.length?'<p class="muted">'+next.external.length+' cuotas en fondos de terceros excluidas del cálculo propio.</p>':'');
     el('sf-message').textContent=hard.largestGap?'Se detectó riesgo de insuficiencia: revisa el primer vencimiento y reserva dinero antes de asumir compromisos.':next.unassigned.length?'La proyección está incompleta: asigna las cuotas sin cuenta.':'No se detectaron faltantes bajo los supuestos registrados. Comprueba otros gastos y reservas antes de decidir.';
   }catch(e){el('sf-message').textContent=e.message;}
+});
+
+let sharedEpoch=-1;
+function renderSmartShared(){
+  const other=activeIndices().filter(i=>isManaged(state,i));
+  el('shared-open').disabled=!ready||!other.length;
+  if(!ready){el('shared-summary').replaceChildren();el('shared-history').replaceChildren();return;}
+  const s=smartPersonalSummary(state,localDay().slice(0,7)+'-01',localDay());
+  el('shared-summary').innerHTML=table(['Concepto','Importe'],[['Saldo propio registrado',s.ownBalance],['Saldo de terceros registrado',s.managedBalance],['Aportaciones externas del mes',s.external],['Gasto propio del mes',s.ownExpense],['Parte de terceros del mes',s.thirdExpense],['Reembolsos recibidos del mes',s.reimbursements],['Por reembolsar (todo el historial activo)',s.pending]].map(([label,value])=>row([label,money(value)])));
+  const rows=sharedLedger(state).filter(r=>!r.expense.archived);
+  el('shared-history').innerHTML=rows.length?'<h4>Gastos compartidos registrados</h4>'+table(['Fecha','Concepto','Cuenta de pago','Parte propia','Parte de terceros','Reembolsado','Pendiente'],rows.map(r=>{const e=r.expense;return row([safe(e.day),safe(e.note),safe(state.accounts[e.account]),money(e.amount-e.shared.amount),money(e.shared.amount),money(r.reimbursed),money(r.pending)]);})): '<p class="muted">Aún no hay gastos compartidos vinculados.</p>';
+}
+function sharedMode(){
+  const k=el('shared-kind').value;
+  el('shared-other-label').hidden=k==='reimbursement';
+  el('shared-expense-fields').hidden=k!=='expense';
+  el('shared-reimburse-fields').hidden=k!=='reimbursement';
+  el('shared-save').disabled=k==='reimbursement'&&!el('shared-bill').value;
+  sharedPreview();
+}
+function sharedPreview(){
+  const k=el('shared-kind').value,a=units(el('shared-amount').value),s=units(el('shared-share').value);
+  const r=sharedLedger(state).find(r=>r.expense.shared.id===el('shared-bill').value&&!r.expense.archived);
+  el('shared-reimburse-info').textContent=r?'De '+state.accounts[r.expense.shared.account]+' a '+state.accounts[r.expense.account]+' · Pendiente '+money(r.pending):'No hay reembolsos pendientes elegibles.';
+  el('shared-preview').textContent=k==='expense'&&boundedInt(s,1,a)?'Tu parte: '+money(a-s)+' · Parte de terceros: '+money(s):k==='contribution'?'La aportación no se incluirá en tus ingresos propios ni se repartirá.':k==='reimbursement'?'Registra la transferencia solo después de realizarla en el banco. No se considera ingreso.':'Indica el total pagado y la parte de la otra persona.';
+}
+function sharedOpen(){
+  if(!ready)return;sharedEpoch=cloudEpoch;el('shared-form').reset();
+  const own=activeIndices().filter(i=>!isManaged(state,i)),other=activeIndices().filter(i=>isManaged(state,i));
+  el('shared-other').innerHTML=options(other);el('shared-own').innerHTML=options(own);el('shared-category').innerHTML=expenseOptions();
+  const rows=sharedLedger(state).filter(r=>!r.expense.archived&&r.pending>0&&other.includes(r.expense.shared.account)&&own.includes(r.expense.account));
+  el('shared-bill').innerHTML=rows.map(r=>'<option value="'+safe(r.expense.shared.id)+'">'+safe(r.expense.note)+' · '+money(r.pending)+'</option>').join('');
+  el('shared-day').value=localDay();el('shared-day').max=localDay();el('shared-message').textContent='';sharedMode();el('shared-modal').showModal();
+}
+el('shared-open').addEventListener('click',sharedOpen);
+for(const id of ['shared-close','shared-cancel'])el(id).addEventListener('click',()=>el('shared-modal').close());
+el('shared-kind').addEventListener('change',sharedMode);el('shared-form').addEventListener('input',sharedPreview);
+el('shared-half').addEventListener('click',()=>{const a=units(el('shared-amount').value);if(boundedInt(a,1,maxIncome))el('shared-share').value=(Math.round(a/2)/100).toFixed(2);sharedPreview();});
+el('shared-bill').addEventListener('change',()=>{const r=sharedLedger(state).find(r=>r.expense.shared.id===el('shared-bill').value);if(r)el('shared-amount').value=(r.pending/100).toFixed(2);sharedPreview();});
+el('shared-form').addEventListener('submit',event=>{
+  event.preventDefault();if(!ready||sharedEpoch!==cloudEpoch)return;
+  try{
+    const day=el('shared-day').value,amount=units(el('shared-amount').value),k=el('shared-kind').value;
+    if(!validDay(day)||day>localDay()||!boundedInt(amount,1,maxIncome))throw Error('Indica una fecha real y un importe válido.');
+    let next;
+    if(k==='contribution'){if(el('shared-other').value==='')throw Error('Selecciona la cuenta.');next=recordManagedContribution(state,{day,amount,account:Number(el('shared-other').value)});}
+    else if(k==='expense'){if(el('shared-own').value===''||el('shared-other').value==='')throw Error('Selecciona las cuentas.');next=recordSharedExpense(state,{day,amount,account:Number(el('shared-own').value),other:Number(el('shared-other').value),share:units(el('shared-share').value),note:el('shared-note').value.trim(),category:el('shared-category').value,id:syncId()});}
+    else next=recordSharedReimbursement(state,{day,amount,id:el('shared-bill').value});
+    if(save(next)){el('shared-modal').close();render();say('Movimiento registrado. Comprueba el estado de sincronización.');}
+    else el('shared-message').textContent=el('status').textContent;
+  }catch(e){el('shared-message').textContent=e.message;}
 });
 
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
