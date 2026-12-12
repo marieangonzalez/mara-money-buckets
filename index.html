@@ -4002,6 +4002,7 @@ function restoreBackup(raw,current) {
     });
   }
   if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.business?.invoices?.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
+  if(current.business?.invoices?.length&&!Array.isArray(raw.business?.invoices))throw Error('El respaldo omite las cuentas por cobrar. Usa un respaldo compatible.');
   if(!Object.hasOwn(raw,'subBuckets')&&current.subBuckets?.length)throw Error('El respaldo omite tus sub-buckets. Usa un respaldo compatible.');
   if(!Object.hasOwn(raw,'debts')&&current.debts?.length)throw Error('El respaldo no contiene tus préstamos. Usa un respaldo compatible.');
   const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
