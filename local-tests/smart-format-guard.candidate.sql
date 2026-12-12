@@ -1,7 +1,6 @@
--- Migration candidate. Review and run on an isolated database first.
--- Generate the actual migration with Supabase CLI before applying to production.
+-- Candidate only. Execute in isolated PostgreSQL first, never directly in production.
+-- Generate the actual migration through the pinned Supabase CLI after review.
 set local lock_timeout = '5s';
-
 create function public.protect_money_smart_format()
 returns trigger
 language plpgsql
@@ -9,24 +8,25 @@ security invoker
 set search_path = ''
 as $$
 declare
-  marked boolean := (new.data -> 'smartSchema') is not distinct from '1'::jsonb;
+  marked boolean := (new.data -> 'smartSchema') is not distinct from '2'::jsonb;
   was_marked boolean := false;
   feature_data boolean;
 begin
   if tg_op = 'UPDATE' then
     was_marked := old.data ? 'smartSchema'
+      or old.data ?| array['business','debts','subBuckets']
       or (old.data ? 'smartFinance' and old.data -> 'smartFinance' <> 'null'::jsonb)
-      or jsonb_path_exists(old.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external))')
-      or jsonb_path_exists(old.data, '$.expenses[*] ? (exists(@.shared))')
+      or jsonb_path_exists(old.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external) || exists(@.ivu) || exists(@.businessSale))')
+      or jsonb_path_exists(old.data, '$.expenses[*] ? (exists(@.shared) || exists(@.ivuPayment) || exists(@.stock) || exists(@.businessExpense))')
       or jsonb_path_exists(old.data, '$.manualTransfers[*] ? (exists(@.sharedId))');
   end if;
-  feature_data := (new.data ? 'smartFinance' and new.data -> 'smartFinance' <> 'null'::jsonb)
-      or jsonb_path_exists(new.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external))')
-      or jsonb_path_exists(new.data, '$.expenses[*] ? (exists(@.shared))')
+  feature_data := new.data ?| array['business','debts','subBuckets']
+      or (new.data ? 'smartFinance' and new.data -> 'smartFinance' <> 'null'::jsonb)
+      or jsonb_path_exists(new.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external) || exists(@.ivu) || exists(@.businessSale))')
+      or jsonb_path_exists(new.data, '$.expenses[*] ? (exists(@.shared) || exists(@.ivuPayment) || exists(@.stock) || exists(@.businessExpense))')
       or jsonb_path_exists(new.data, '$.manualTransfers[*] ? (exists(@.sharedId))');
   if (was_marked or new.data ? 'smartSchema' or feature_data) and not marked then
-    raise exception using errcode = '23514',
-      message = 'SMART_SCHEMA: actualiza la aplicación antes de guardar.';
+    raise exception using errcode = '23514', message = 'SMART_SCHEMA: actualiza la aplicación antes de guardar.';
   end if;
   if marked and (
       jsonb_typeof(new.data) is distinct from 'object'
@@ -35,16 +35,18 @@ begin
       or jsonb_typeof(new.data -> 'entries') is distinct from 'array'
       or jsonb_typeof(new.data -> 'expenses') is distinct from 'array'
       or jsonb_typeof(new.data -> 'manualTransfers') is distinct from 'array'
+      or jsonb_typeof(new.data -> 'business') is distinct from 'object'
+      or jsonb_typeof(new.data -> 'business' -> 'items') is distinct from 'array'
+      or jsonb_typeof(new.data -> 'business' -> 'usage') is distinct from 'array'
+      or jsonb_typeof(new.data -> 'debts') is distinct from 'array'
+      or jsonb_typeof(new.data -> 'subBuckets') is distinct from 'array'
   ) then
-    raise exception using errcode = '23514',
-      message = 'SMART_SCHEMA: faltan campos requeridos del formato.';
+    raise exception using errcode = '23514', message = 'SMART_SCHEMA: faltan campos requeridos del formato.';
   end if;
   return new;
 end;
 $$;
-
 revoke execute on function public.protect_money_smart_format() from public, anon, authenticated;
-
 create trigger protect_money_smart_format
 before insert or update of data on public.mara_money_data
 for each row execute function public.protect_money_smart_format();
