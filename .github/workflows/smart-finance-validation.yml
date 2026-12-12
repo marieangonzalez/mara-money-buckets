@@ -1,0 +1,58 @@
+name: Smart finance validation
+on:
+  push:
+    branches: [feature/smart-finance-redesign]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          for file in smart-*-tests.cjs; do node "$file" || exit 1; done
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --prefix local-tests
+      - run: npx --prefix local-tests playwright install --with-deps chromium webkit
+      - run: node smart-browser-smoke.cjs
+      - run: |
+          export PLAYWRIGHT_MODULE="$PWD/local-tests/node_modules/playwright"
+          for file in test.cjs session-tests.cjs goal-tests.cjs bill-tests.cjs; do node "$file" || exit 1; done
+  format-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: smart_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d smart_fixture"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: smart_fixture
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          psql -v ON_ERROR_STOP=1 -c "create role anon; create role authenticated; create table public.mara_money_data (data jsonb not null);"
+          psql -v ON_ERROR_STOP=1 -1 -f local-tests/smart-format-guard.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f local-tests/smart-format-guard.test.sql
