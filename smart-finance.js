@@ -44,6 +44,52 @@ function reserveEstimate({annual,paid,reserved,periods}){
   const outstanding=Math.max(0,annual-paid),needed=Math.max(0,outstanding-reserved);
   return {outstanding,needed,perPeriod:Math.ceil(needed/periods)};
 }
-const api={proposeAllocation,reserveEstimate};
+function forecastCash({start,days,accounts,events}){
+  const validDay=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s;
+  const shift=(s,n)=>new Date(Date.parse(s+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
+  const integer=n=>Number.isSafeInteger(n)&&Math.abs(n)<=100000000000;
+  if(!validDay(start)||!Number.isInteger(days)||days<1||days>90||!Array.isArray(accounts)||accounts.length<1||accounts.length>1000||!Array.isArray(events)||events.length>50000)throw Error("Revisa las fechas, cuentas y movimientos de la proyección.");
+  const end=shift(start,days),map=new Map();
+  for(const a of accounts){
+    if(!a||typeof a.id!=="string"||!a.id||map.has(a.id)||!integer(a.balance)||!integer(a.protected)||a.protected<0||typeof a.managed!=="boolean")throw Error("Cuenta inválida en la proyección.");
+    map.set(a.id,{...a,current:a.balance,min:a.balance-a.protected,firstGap:a.balance<a.protected&&!a.managed?start:null});
+  }
+  const dates=new Map(),unassigned=[],external=[];
+  for(const e of events){
+    if(!e||!validDay(e.day)||!integer(e.amount)||!e.amount||!["income","bill"].includes(e.kind)||(e.kind==="bill"?e.amount>0:e.amount<0)||typeof e.label!=="string")throw Error("Movimiento inválido en la proyección.");
+    if(e.day>end)continue;
+    if(e.kind==="income"&&e.day<start)throw Error("Un ingreso proyectado no puede estar en el pasado.");
+    if(e.account===null||!map.has(e.account)){if(e.kind==="income")throw Error("Ingreso sin cuenta propia.");unassigned.push({...e});continue;}
+    if(map.get(e.account).managed){if(e.kind==="income")throw Error("No se proyectan ingresos propios en cuentas de terceros.");external.push({...e});continue;}
+    const day=e.day<start?start:e.day;
+    if(!dates.has(day))dates.set(day,[]);
+    dates.get(day).push(e);
+  }
+  const own=[...map.values()].filter(a=>!a.managed);
+  const points=[],alerts=[];
+  let income=0,expenses=0,largestGap=0,firstGap=null;
+  const gap=()=>own.reduce((s,a)=>s+Math.max(0,a.protected-a.current),0);
+  const record=(day,a,label)=>{
+    const deficit=Math.max(0,a.protected-a.current);
+    a.min=Math.min(a.min,a.current-a.protected);
+    if(deficit&&a.firstGap===null)a.firstGap=day;
+    if(deficit&&alerts.length<1000)alerts.push({day,account:a.id,label,shortfall:deficit});
+    const g=gap();if(g&&firstGap===null)firstGap=day;largestGap=Math.max(largestGap,g);
+  };
+  for(const a of own)record(start,a,"Saldo inicial");
+  for(let i=0;i<=days;i++){
+    const day=shift(start,i),list=dates.get(day)||[];
+    // Bills before deposits on the same day: timing is not guaranteed.
+    for(const e of list.sort((a,b)=>a.amount-b.amount)){
+      const a=map.get(e.account);a.current+=e.amount;
+      if(!integer(a.current))throw Error("Importe proyectado fuera del límite.");
+      if(e.kind==="income")income+=e.amount;else expenses-=e.amount;
+      record(day,a,e.label);
+    }
+    points.push({day,balance:own.reduce((s,a)=>s+a.current,0),free:own.reduce((s,a)=>s+Math.max(0,a.current-a.protected),0),shortfall:gap()});
+  }
+  return {start,end,initial:own.reduce((s,a)=>s+a.balance,0),income,expenses,largestGap,firstGap,points,alerts,unassigned,external,accounts:own.map(a=>({id:a.id,balance:a.balance,projected:a.current,protected:a.protected,minimumFree:a.min,firstGap:a.firstGap}))};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
