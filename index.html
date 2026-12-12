@@ -998,7 +998,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,smartSchema:1});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},smartSchema:1});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1671,6 +1671,58 @@ function ivuPaymentRecord(data,{day,amount,account,note,category}){
  return {day,amount,account,note,category,ivuPayment:true};
 }
 
+function validateBusiness(value){
+ const b=value??{items:[],usage:[]};
+ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x);
+ if(!b||!Array.isArray(b.items)||b.items.length>1000||!Array.isArray(b.usage)||b.usage.length>maxEntries)throw Error('Inventario inválido.');
+ const seen=new Set(),items=b.items.map(i=>{
+  if(!i||!id(i.id)||seen.has(i.id)||typeof i.name!=='string'||!i.name.trim()||i.name.length>100||!boundedInt(i.minimum,0,1000000))throw Error('Artículo inválido.');
+  seen.add(i.id);return {id:i.id,name:i.name.trim(),minimum:i.minimum};
+ });
+ const used=new Set(),usage=b.usage.map(u=>{
+  if(!u||!id(u.id)||used.has(u.id)||!seen.has(u.item)||!validDay(u.day)||!boundedInt(u.quantity,1,1000000))throw Error('Salida de inventario inválida.');
+  used.add(u.id);return {id:u.id,item:u.item,day:u.day,quantity:u.quantity};
+ });
+ return {items,usage};
+}
+function businessInventory(data){
+ const business=validateBusiness(data.business),items=new Map(business.items.map(i=>[i.id,{...i,quantity:0,value:0,lots:[]}]));
+ const events=[],purchases=new Set(),costs=[];
+ for(const e of data.expenses)if(e.stock){
+  const s=e.stock;if(!items.has(s.item)||purchases.has(s.id))throw Error('Compra de inventario sin artículo válido o repetida.');
+  purchases.add(s.id);events.push({day:e.day,kind:0,id:s.id,item:s.item,quantity:s.quantity,amount:e.amount});
+ }
+ for(const u of business.usage)events.push({...u,kind:1});
+ events.sort((a,b)=>a.day.localeCompare(b.day)||a.kind-b.kind||a.id.localeCompare(b.id));
+ for(const e of events){
+  const i=items.get(e.item);
+  if(e.kind===0){i.quantity+=e.quantity;i.value+=e.amount;i.lots.push({quantity:e.quantity,value:e.amount});continue;}
+  if(i.quantity<e.quantity)throw Error('Inventario insuficiente para '+i.name+' el '+e.day+'.');
+  let left=e.quantity,cost=0;
+  while(left){
+   const l=i.lots[0],take=Math.min(left,l.quantity);
+   const part=take===l.quantity?l.value:Number(BigInt(l.value)*BigInt(take)/BigInt(l.quantity));
+   l.quantity-=take;l.value-=part;left-=take;cost+=part;if(!l.quantity)i.lots.shift();
+  }
+  i.quantity-=e.quantity;i.value-=cost;costs.push({id:e.id,item:e.item,day:e.day,quantity:e.quantity,cost});
+ }
+ return {items:[...items.values()].map(({lots,...i})=>i),costs};
+}
+function businessPurchase(data,{id,item,day,quantity,amount,account,supplier}){
+ if(!data.business?.items.some(i=>i.id===item)||!validDay(day)||!boundedInt(quantity,1,1000000)||!boundedInt(amount,1,maxIncome)||!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||isManaged(data,account)||isIvu(data,account)||typeof supplier!=='string'||supplier.length>100)throw Error('Revisa el artículo, cantidad, proveedor y cuenta propia.');
+ const name=data.business.items.find(i=>i.id===item).name;
+ return validate({...data,expenses:[...data.expenses,{day,amount,account,note:('Inventario: '+name).slice(0,120),category:'',stock:{id,item,quantity,supplier:supplier.trim()}}]});
+}
+function businessSummary(data,start,end){
+ const within=e=>e.day>=start&&e.day<=end;
+ const inventory=businessInventory(data);
+ const sales=sum(data.entries.filter(e=>e.businessSale&&within(e)).map(e=>e.amount-(e.ivu?.amount||0)));
+ const purchases=sum(data.expenses.filter(e=>e.stock&&within(e)).map(e=>e.amount));
+ const operating=sum(data.expenses.filter(e=>e.businessExpense&&within(e)).map(e=>e.amount));
+ const cost=sum(inventory.costs.filter(within).map(e=>e.cost));
+ return {sales,purchases,operating,cost,margin:sales-cost-operating,inventoryValue:sum(inventory.items.map(i=>i.value)),inventory};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
@@ -1694,6 +1746,7 @@ function validate(data) {
         || !(entry.adaptive===true ? sum(entry.parts)===entry.amount && exactPartRates(entry.parts,entry.amount).every((r,i)=>r===entry.rates[i]) : allocate(entry.amount,entry.rates).every((part,index) => part === entry.parts[index]))
         || !vector(entry.done,accounts.length,(x,index) => typeof x === 'boolean' && (!x || (index !== entry.source && entry.parts[index] > 0)))) throw Error('El respaldo contiene un ingreso o una transferencia inválida.');
     const result = {day:entry.day,amount:entry.amount,source:entry.source,rates:entry.rates,parts:entry.parts,done:entry.done};
+    if(entry.businessSale!==undefined){if(entry.businessSale!==true||entry.external)throw Error('Venta comercial inválida.');result.businessSale=true;}
     if (entry.archived === true) result.archived = true;
     if(entry.adaptive!==undefined){if(entry.adaptive!==true||entry.external)throw Error('Reparto adaptativo inválido.');result.adaptive=true;}
     if(entry.external!==undefined){if(entry.external!==true||entry.rates[entry.source]!==10000)throw Error('Aportación externa inválida.');result.external=true;}
@@ -1733,6 +1786,8 @@ function validate(data) {
       result.category = expense.category;
     }
     if(expense.ivuPayment!==undefined){if(expense.ivuPayment!==true||expense.shared)throw Error('Pago de IVU inválido.');result.ivuPayment=true;}
+    if(expense.businessExpense!==undefined){if(expense.businessExpense!==true||expense.stock||expense.shared||expense.ivuPayment)throw Error('Gasto comercial inválido.');result.businessExpense=true;}
+    if(expense.stock!==undefined){const s=expense.stock;if(!s||expense.shared||expense.ivuPayment||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||typeof s.item!=='string'||!boundedInt(s.quantity,1,1000000)||typeof s.supplier!=='string'||s.supplier.length>100)throw Error('Compra de inventario inválida.');result.stock={id:s.id,item:s.item,quantity:s.quantity,supplier:s.supplier};}
     if(expense.shared!==undefined){
       const s=expense.shared;
       if(!s||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||!boundedInt(s.account,0,accounts.length-1)||s.account===expense.account||!boundedInt(s.amount,1,expense.amount))throw Error('Gasto compartido inválido.');
@@ -1753,6 +1808,7 @@ function validate(data) {
   });
   sharedLedger({expenses:checkedExpenses,manualTransfers:checkedTransfers});
   ivuLedger({entries,expenses:checkedExpenses});
+  const business=validateBusiness(data.business);businessInventory({business,expenses:checkedExpenses});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
@@ -1760,7 +1816,7 @@ function validate(data) {
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
-    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
 }
 
 const el = id => document.getElementById(id);
@@ -2127,7 +2183,7 @@ function removeBucket(data,index,target,day,options={}) {
 function resetState(data,mode) {
   if(ivuLedger(data).some(r=>r.outstanding))throw Error('Concilia el IVU pendiente antes de restablecer balances o borrar movimientos.');
   if(mode==='all') return {...initial(),version:data.version};
-  if(mode==='movements') return validate({...data,entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
+  if(mode==='movements') return validate({...data,business:{items:data.business.items,usage:[]},entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
   if(mode!=='balances') throw Error('Opción inválida.');
   const archive=records=>records.map(record=>({...record,archived:true}));
   return validate({...data,opening:data.accounts.map(()=>0),entries:archive(data.entries),expenses:archive(data.expenses),manualTransfers:archive(data.manualTransfers)});
@@ -3708,6 +3764,7 @@ function restoreBackup(raw,current) {
       return matches ? item : {...item,account:null};
     });
   }
+  if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
   const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
   if(ivuLedger(current).some(r=>r.outstanding)&&(JSON.stringify(current.entries.filter(e=>e.ivu))!==JSON.stringify(restored.entries.filter(e=>e.ivu))||JSON.stringify(current.expenses.filter(e=>e.ivuPayment))!==JSON.stringify(restored.expenses.filter(e=>e.ivuPayment))))throw Error('El respaldo modifica registros de IVU pendiente. Concilia antes de restaurar.');
   if(raw.smartSchema!==1&&hasSmartHistory)throw Error('Este respaldo anterior al rediseño no garantiza conservar tus repartos y reembolsos. Usa un respaldo del formato actual.');
