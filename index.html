@@ -789,7 +789,7 @@ body.cloud-locked #home-overview { display:none; }
 <select id="report-type">
 <option value="">Todos</option>
 <option value="Gasto">Solo gastos</option>
-<option value="Ingreso">Solo ingresos</option><option value="Aportación externa">Solo aportaciones externas</option>
+<option value="Ingreso">Solo ingresos</option><option value="Aportación externa">Solo aportaciones externas</option><option value="IVU recaudado">Solo IVU recaudado</option><option value="Pago IVU">Solo pagos de IVU</option>
 <option value="Transferencia">Solo transferencias</option>
 </select>
 </label>
@@ -1556,7 +1556,7 @@ function recordManagedContribution(data,{day,account,amount}){
 }
 function recordSharedExpense(data,{day,account,other,amount,share,note,category,id}){
   const active=i=>boundedInt(i,0,data.accounts.length-1)&&!data.removedAccounts?.includes(i);
-  if(!active(account)||!active(other)||isManaged(data,account)||!isManaged(data,other)||!boundedInt(share,1,amount)||!boundedInt(amount,1,maxIncome))throw Error('Selecciona una cuenta propia, una cuenta de terceros y una parte válida.');
+  if(!active(account)||!active(other)||isManaged(data,account)||isIvu(data,account)||!isManaged(data,other)||!boundedInt(share,1,amount)||!boundedInt(amount,1,maxIncome))throw Error('Selecciona una cuenta propia, una cuenta de terceros y una parte válida.');
   return validate({...data,expenses:[...data.expenses,{day,account,amount,note,category,shared:{id,account:other,amount:share}}]});
 }
 function recordSharedReimbursement(data,{id,day,amount}){
@@ -2068,6 +2068,7 @@ function save(next) {
     const checked = validate(next);
     if(checked.smartFinance?.rules.some(r=>r.role==='ivu'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas dedicadas al IVU deben tener 0% en ambos repartos habituales.');
     for(const r of ivuLedger(checked))if(r.outstanding&&(!isIvu(checked,r.account)||checked.removedAccounts?.includes(r.account)))throw Error('Conserva la cuenta de IVU mientras tenga obligaciones pendientes.');
+    if(checked.bills.some(b=>b.account!==null&&isIvu(checked,b.account)))throw Error('No asignes cuotas del calendario a una cuenta dedicada al IVU. Registra el pago de IVU una sola vez en su formulario y conserva el vencimiento sin asignar si necesitas recordarlo.');
     if(checked.smartFinance?.rules.some(r=>r.role==='managed'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas de terceros deben conservar 0% en ambos repartos habituales.');
     if(sharedLedger(checked).some(r=>!r.expense.archived&&r.pending&&(!isManaged(checked,r.expense.shared.account)||isManaged(checked,r.expense.account))))throw Error('Resuelve los reembolsos pendientes antes de cambiar el propósito de estas cuentas.');
     if (state.version === 2) checked.version = 2;
@@ -3434,7 +3435,7 @@ el('ivu-sale-approve').addEventListener('change',()=>{el('save-entry').disabled=
 function renderAdaptivePreview(){
   const day=el('day').value,amount=units(el('amount').value),source=Number(el('source').value);
   const select=el('adaptive-overflow'),previous=select.value;
-  select.innerHTML='<option value="default">Usar mi regla guardada</option><option value="retain">Dejar excedente en origen</option>'+options(activeIndices().filter(i=>!isManaged(state,i)));
+  select.innerHTML='<option value="default">Usar mi regla guardada</option><option value="retain">Dejar excedente en origen</option>'+options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
   select.value=[...select.options].some(o=>o.value===previous)?previous:'default';
   el('plan').textContent='Distribución adaptativa según tus metas, reservas y vencimientos. El saldo de origen no incluye este ingreso hasta registrarlo.';
   el('save-entry').textContent='Registrar distribución aprobada';el('save-entry').disabled=true;
@@ -3579,6 +3580,7 @@ for (const section of ['transfers','history','expenses','manual-history']) {
     const record = state[collection][index];
     const part = button.hasAttribute('data-part') ? Number(button.dataset.part) : undefined;
     if (!record || recordTouchesRemoved(collection,index,part)) return;
+    if(collection==='entries'&&record.ivu&&(part===undefined||part===record.ivu.account)){say('Este registro de IVU requiere conciliación antes de corregirse.',true);return;}
     let records;
     if (part !== undefined) {
       if (!boundedInt(part,0,record.parts.length-1) || part === record.source || !record.parts[part]) return;
@@ -3644,6 +3646,8 @@ el('manual-transfer').addEventListener('submit',event => {
     say('Se alcanzó el límite de transferencias manuales de esta copia.',true);
     return;
   }
+  if(isIvu(state,source)){say('No utilices el IVU reservado para transferencias ordinarias. Concilia primero los fondos y la obligación.',true);return;}
+  if(isIvu(state,destination)&&isManaged(state,source)){say('No utilices fondos de terceros para fondear IVU propio.',true);return;}
   const move = {day,source,destination,amount,note};
   if (save({...state,manualTransfers:[...state.manualTransfers,move]})) {
     el('manual-amount').value = '';
@@ -4079,7 +4083,7 @@ function sharedPreview(){
 }
 function sharedOpen(){
   if(!ready)return;sharedEpoch=cloudEpoch;el('shared-form').reset();
-  const own=activeIndices().filter(i=>!isManaged(state,i)),other=activeIndices().filter(i=>isManaged(state,i));
+  const own=activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)),other=activeIndices().filter(i=>isManaged(state,i));
   el('shared-other').innerHTML=options(other);el('shared-own').innerHTML=options(own);el('shared-category').innerHTML=expenseOptions();
   const rows=sharedLedger(state).filter(r=>!r.expense.archived&&r.pending>0&&other.includes(r.expense.shared.account)&&own.includes(r.expense.account));
   el('shared-bill').innerHTML=rows.map(r=>'<option value="'+safe(r.expense.shared.id)+'">'+safe(r.expense.note)+' · '+money(r.pending)+'</option>').join('');
