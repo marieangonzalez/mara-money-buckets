@@ -882,7 +882,7 @@ body.cloud-locked #home-overview { display:none; }
 <h3>Metas y propósitos de tus cuentas</h3><p class="muted">Las cuentas de terceros deben tener 0% en el reparto habitual. La reserva adicional no debe repetir gastos del calendario. Las metas son límites para nuevas aportaciones, no instrucciones para retirar saldos.</p>
 <div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
 <label>Destino del excedente<select id="smart-overflow"></select></label>
-<h3>Reserva contributiva anual</h3><p class="muted">Estimaciones manuales; no constituye un cálculo fiscal. Introduce 0 cuando no corresponda. No duplica automáticamente el calendario.</p>
+<h3>Smart Tax · Reserva contributiva anual</h3><p class="muted">Disponible para todos los perfiles. Introduce estimaciones de obligaciones propias y pagos o retenciones que correspondan a esas mismas obligaciones. No incluye impuestos patronales automáticamente. No duplica el calendario.</p>
 <div class="goal-plan-income">
 <label>Año fiscal<input id="smart-year" type="number" min="2000" max="2199" required></label>
 <label>Contribución sobre ingresos ($)<input id="smart-tax-income" type="text" inputmode="decimal" required></label>
@@ -892,6 +892,20 @@ body.cloud-locked #home-overview { display:none; }
 <label>Ya reservado ($)<input id="smart-tax-reserved" type="text" inputmode="decimal" required></label>
 <label>Periodos restantes<input id="smart-tax-periods" type="number" min="1" max="366" required></label>
 </div><p id="smart-tax-result" role="status"></p>
+<details id="smart-federal-estimator"><summary>Estimar Seguro Social y Medicare federal (2026–2027)</summary>
+<p class="muted">Para trabajo por cuenta propia ordinario y salarios cubiertos por el Seguro Social/Medicare de EE. UU., incluido Puerto Rico. No calcula Hacienda, créditos, métodos opcionales, casos especiales, nómina patronal ni Medicare adicional. No incluye otras contribuciones federales. No es una planilla.</p>
+<div class="goal-plan-income">
+<label>Ganancia neta anual estimada por cuenta propia ($)<input id="st-net" type="text" inputmode="decimal" value="0.00"></label>
+<label>Salarios anuales propios sujetos al Seguro Social ($)<input id="st-ss-wages" type="text" inputmode="decimal" value="0.00"></label>
+<label>Salarios anuales propios sujetos a Medicare ($)<input id="st-med-wages" type="text" inputmode="decimal" value="0.00"></label>
+<label>Estado civil contributivo federal<select id="st-filing"><option value="single">Soltero / jefe de familia / viudo cualificado</option><option value="separate">Casados por separado</option><option value="joint">Casados en conjunto</option></select></label>
+<label id="st-spouse-label" hidden>Salarios Medicare y ganancias netas sujetas a SE del cónyuge ($)<input id="st-spouse" type="text" inputmode="decimal" value="0.00"></label>
+</div><p id="st-estimate-result" role="status"></p>
+<button id="st-copy" type="button" class="secondary" disabled>Usar estimación de cuenta propia</button>
+<p class="muted">Los impuestos estimados sobre salarios son solo referencia: normalmente ya se retienen del sueldo. El botón copia únicamente Seguro Social y Medicare de cuenta propia; no modifica Hacienda, pagos previos ni retenciones. Revisa que esos importes correspondan a las obligaciones incluidas. Los datos del simulador no se guardan; las cantidades copiadas se guardan al confirmar Smart Setup.</p>
+<p><a href="https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes" target="_blank" rel="noopener noreferrer">IRS: trabajo por cuenta propia</a> · <a href="https://www.ssa.gov/oact/COLA/cbb.html" target="_blank" rel="noopener noreferrer">SSA: límites por año</a></p></details>
+<h4>Conectar la reserva con la distribución</h4><p class="muted">Puedes establecer la obligación anual aún no pagada como meta de una cuenta dedicada exclusivamente a contribuciones. El saldo de esa cuenta se descuenta al calcular aportaciones; no añadas otra reserva protegida por el mismo importe. Si existen cuotas fiscales en el calendario, el objetivo y las cuotas no se suman automáticamente entre sí.</p>
+<label>Cuenta contributiva<select id="st-goal-account"></select></label><button id="st-apply-goal" type="button" class="secondary">Proponer meta contributiva</button><p id="st-goal-message" role="status"></p>
 <div class="actions"><button type="submit">Guardar configuración</button><button id="smart-cancel" type="button" class="secondary">Cancelar</button></div></form>
 <h3>Probar próximo ingreso</h3><p class="muted">Usa saldos registrados menos transferencias salientes pendientes y el calendario actual. No incluye depósitos pendientes ni mueve dinero. Guarda la configuración antes de probarla.</p>
 <label>Ingreso a simular ($)<input id="smart-test-income" type="text" inputmode="decimal" value="0.00"></label><button id="smart-calculate" type="button">Calcular propuesta</button>
@@ -1795,6 +1809,7 @@ function cloudLock() {
   goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
+  federalEstimate=null;el('st-estimate-result').textContent='';el('st-goal-message').textContent='';el('st-goal-account').replaceChildren();el('st-copy').disabled=true;el('smart-federal-estimator').open=false;
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
   clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
@@ -3797,6 +3812,7 @@ function smartOpen(){
   el('smart-overflow').innerHTML='<option value="">Preguntar / dejar sin distribuir</option>'+options();el('smart-overflow').value=p?.overflow==null?'':String(p.overflow);
   el('smart-year').value=p?.tax.year||Number(localDay().slice(0,4));el('smart-tax-periods').value=p?.tax.periods||12;
   for(const k of ['income','social','medicare','paid','reserved'])el('smart-tax-'+k).value=smartDollars(p?.tax[k]||0);
+  for(const id of ['st-net','st-ss-wages','st-med-wages','st-spouse'])el(id).value='0.00';el('st-filing').value='single';el('smart-federal-estimator').open=false;el('st-goal-message').textContent='';
   el('smart-result').replaceChildren();el('smart-message').textContent='';smartTaxPreview();smartStarterPreview();if(!el('smart-modal').open)el('smart-modal').showModal();
 }
 function smartStarterPreview(){
@@ -3819,11 +3835,51 @@ el('smart-create-starter').addEventListener('click',()=>{
   }catch(e){el('smart-message').textContent=e.message;}
 });
 function smartTaxPreview(){
+  renderFederalEstimate();renderTaxGoalOptions();
   try{const vals=['income','social','medicare','paid','reserved'].map(k=>units(el('smart-tax-'+k).value));if(vals.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('Completa los importes contributivos.');
     const r=SmartFinance.reserveEstimate({annual:vals[0]+vals[1]+vals[2],paid:vals[3],reserved:vals[4],periods:Number(el('smart-tax-periods').value)});
     el('smart-tax-result').textContent='Pendiente de reservar: '+money(r.needed)+' · Por periodo: '+money(r.perPeriod);
   }catch(e){el('smart-tax-result').textContent=e.message;}
 }
+let federalEstimate=null;
+function renderFederalEstimate(){
+  federalEstimate=null;el('st-copy').disabled=true;
+  const filing=el('st-filing').value;el('st-spouse-label').hidden=filing!=='joint';
+  try{
+    const r=SmartFinance.estimateFederalTax({year:Number(el('smart-year').value),netProfit:units(el('st-net').value),ssWages:units(el('st-ss-wages').value),medicareWages:units(el('st-med-wages').value),filing,spouseMedicare:filing==='joint'?units(el('st-spouse').value):0});
+    el('st-estimate-result').textContent='Cuenta propia: Seguro Social '+money(r.social)+' · Medicare '+money(r.medicare)+' · Total '+money(r.total)+'. Salarios propios (referencia): Seguro Social '+money(r.employeeSocial)+' · Medicare '+money(r.employeeMedicare)+'.'+(r.additionalReview?' Podría aplicar Medicare adicional. Introduce una estimación profesional manual; no se copiará este cálculo incompleto.':'');
+    if(!r.additionalReview){federalEstimate=r;el('st-copy').disabled=false;}
+  }catch(e){el('st-estimate-result').textContent=e.message+' Usa importes manuales si tu situación no está cubierta.';}
+}
+function renderTaxGoalOptions(){
+  const select=el('st-goal-account'),old=select.value;
+  const eligible=activeIndices().filter(i=>el('smart-role-'+i)?.value==='tax');
+  select.innerHTML='<option value="">Selecciona una cuenta de contribuciones</option>'+options(eligible);
+  if(eligible.some(i=>String(i)===old))select.value=old;else select.value='';
+  el('st-apply-goal').disabled=!eligible.length;
+}
+el('st-copy').addEventListener('click',()=>{
+  if(!ready||smartEpoch!==cloudEpoch||!federalEstimate)return;
+  if(!confirm('Sustituir los importes de Seguro Social y Medicare por la estimación de cuenta propia. ¿Continuar?'))return;
+  el('smart-tax-social').value=smartDollars(federalEstimate.social);el('smart-tax-medicare').value=smartDollars(federalEstimate.medicare);
+  smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Estimación incorporada al formulario. Revisa pagos y guarda los cambios.';
+});
+el('st-apply-goal').addEventListener('click',()=>{
+  if(!ready||smartEpoch!==cloudEpoch)return;
+  try{
+    const selected=el('st-goal-account').value,i=Number(selected);
+    if(!selected||el('smart-role-'+i)?.value!=='tax')throw Error('Selecciona una cuenta dedicada exclusivamente a contribuciones.');
+    const vals=['income','social','medicare','paid','reserved'].map(k=>units(el('smart-tax-'+k).value));
+    if(vals.some(v=>!boundedInt(v,0,maxIncome)))throw Error('Revisa los importes contributivos.');
+    const outstanding=Math.max(0,vals[0]+vals[1]+vals[2]-vals[3]);
+    if(!boundedInt(outstanding,0,maxIncome))throw Error('El objetivo excede el límite admitido.');
+    if(!confirm('Establecer una meta de '+money(outstanding)+' en '+state.accounts[i]+'. Debe ser una cuenta dedicada al año fiscal seleccionado. No cambia tu saldo ni porcentajes. ¿Continuar?'))return;
+    el('smart-target-'+i).value=smartDollars(outstanding);
+    el('st-goal-message').textContent='Meta propuesta: '+money(outstanding)+'. El saldo registrado de la cuenta se considera al repartir; el importe manual ya reservado no se descuenta otra vez de la meta. Guarda los cambios y revisa el porcentaje asignado.';
+    el('smart-result').replaceChildren();el('smart-message').textContent='Meta modificada en el formulario; falta guardar.';
+  }catch(e){el('st-goal-message').textContent=e.message;}
+});
+
 el('smart-open').addEventListener('click',smartOpen);
 for(const id of ['smart-close','smart-cancel'])el(id).addEventListener('click',()=>el('smart-modal').close());
 el('smart-form').addEventListener('input',()=>{smartStarterPreview();smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Hay cambios sin guardar.';});
