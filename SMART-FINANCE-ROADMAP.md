@@ -34,3 +34,12 @@ Anticipar, organizar y proteger el flujo de efectivo de personas, familias y neg
 
 ## Invariantes
 No asignar fondos de terceros a metas propias. No contar ingresos, reservas, transferencias ni gastos dos veces. No cambiar balances por una simulación. No usar estimaciones como saldos confirmados. No prometer transferencias instantáneas ni disponibilidad bancaria. Conservar datos históricos y acceso de terceros. Las reservas no pueden exceder fondos disponibles sin mostrar un déficit explícito.
+
+## Segunda fase: configuración por usuario (rama experimental)
+- `index.html` incorpora Smart Setup como diálogo de la aplicación autenticada. Una sesión nueva sin fila guardada recibe la opción de configuración inicial; se puede cerrar. Los perfiles se combinan. No se impone un modelo a usuarios existentes.
+- Opcionalmente se crean buckets virtuales sugeridos con saldo cero, tras confirmación explícita. El 100% queda en Ingresos hasta configurar el reparto. No se abren cuentas bancarias reales.
+- El campo opcional `smartFinance` se valida y se incluye en el JSON de usuario mediante `save()` y el mecanismo existente de revisión, borrador y sincronización. Se conservan los registros anteriores. Respaldos antiguos conservan la configuración cuando las cuentas coinciden; se descartan vínculos a cuentas que no coinciden. El reinicio completo la elimina.
+- La propuesta usa los saldos registrados menos transferencias salientes pendientes, las recurrencias del calendario hasta el horizonte configurado y reservas protegidas adicionales. Aún no registra la propuesta como movimiento ni clasifica automáticamente ingresos externos. Los porcentajes habituales y los reportes antiguos todavía no aplican las reglas de fondos administrados globalmente.
+- Las estimaciones de contribuciones son manuales, separadas de Seguro Social y Medicare; no hay motor fiscal por jurisdicción todavía. El cálculo de reservas contributivas no crea cuotas automáticamente.
+- BLOQUEO DE PUBLICACIÓN: un cliente antiguo puede eliminar `smartFinance` al guardar. Se necesita una protección de compatibilidad del JSON en PostgreSQL (conservar el campo o rechazar actualizaciones que lo omitan cuando ya existe; permitir reinicio explícito con null), validar RLS y respaldos, revisar la integración Plaid que no está en la rama remota, probar navegador, sesión, Supabase local y sincronización. No se ha aplicado ninguna migración ni se ha probado guardado real. Los tests de lógica no sustituyen esas pruebas.
+- Pruebas: `node smart-finance-tests.cjs` y `node smart-setup-tests.cjs`.
