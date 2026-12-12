@@ -136,6 +136,19 @@ function payrollEstimate({kind,fixed,minutes,rate,premiumMinutes,premiumRate,com
  if(gross<1||gross>100000000||withheld>gross||gross+employer>100000000)throw Error("Revisa el salario bruto, las retenciones y el costo total.");
  return {gross,net:gross-withheld,withheld,employer,total:gross+employer};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate};
+function debtAmortization({principal,apr,payment,extra=0,maxMonths=600}){
+ const valid=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+ if(!valid(principal,100000000)||!valid(apr,100000)||!valid(payment,100000000)||!valid(extra,100000000)||payment+extra>100000000||!Number.isInteger(maxMonths)||maxMonths<1||maxMonths>600)throw Error("Revisa saldo, tasa anual y pago mensual.");
+ let balance=principal,totalInterest=0,totalPaid=0;const rows=[];
+ for(let month=1;balance&&month<=maxMonths;month++){
+  const interest=Number((BigInt(balance)*BigInt(apr)+60000n)/120000n);
+  const paid=Math.min(balance+interest,payment+extra);
+  if(paid<=interest)return {status:"insufficient",months:null,totalInterest:null,totalPaid:null,remaining:balance,rows,firstInterest:interest};
+  const principalPaid=paid-interest;balance-=principalPaid;totalInterest+=interest;totalPaid+=paid;
+  rows.push({month,interest,paid,principalPaid,balance});
+ }
+ return {status:balance?"horizon":"paid",months:balance?null:rows.length,totalInterest,totalPaid,remaining:balance,rows,firstInterest:rows[0]?.interest||0};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate,debtAmortization};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
