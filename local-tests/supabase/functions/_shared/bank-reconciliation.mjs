@@ -3,7 +3,7 @@
 export function bankDraft(item, transactionId, money) {
   if (item?.status !== 'connected') throw Error('Connection unavailable');
   const t = item.transactions?.find(row => row.transaction_id === transactionId);
-  if (!t || t.pending || t.removed || t.recorded || ['existing','ignore','changed','recorded'].includes(t.decision)) throw Error('Transaction unavailable');
+  if (!t || t.pending || t.removed || t.recorded || t.reconciliation || ['existing','ignore','changed','recorded','linked'].includes(t.decision)) throw Error('Transaction unavailable');
   if (t.iso_currency_code !== 'USD' || typeof t.amount !== 'number' || !Number.isFinite(t.amount)) throw Error('Unsupported currency or amount');
   const amount = Math.round(Math.abs(t.amount) * 100);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000000 || Math.abs(Math.abs(t.amount)*100-amount)>0.000001) throw Error('Invalid amount');
@@ -64,10 +64,10 @@ export function linkBankExisting(doc,item,body,money,makeId) {
  if(body.match?.kind!==m.kind||body.match?.index!==m.index||body.match?.destination!==m.destination)throw Error('Financial match changed');
  const rows=m.kind==='expense'?money.expenses:m.kind==='transfer'?money.manualTransfers:money.entries;
  const record=rows[m.index];
- const id=record.bankMovementId||makeId();
+ const id=(record.bankMovementId||makeId()).toLowerCase();
  if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))throw Error('Invalid movement identifier');
  const all=[...(money.entries||[]),...(money.expenses||[]),...(money.manualTransfers||[])];
- if(all.some(r=>r!==record&&r.bankMovementId===id))throw Error('Duplicate movement identifier');
+ if(all.some(r=>r!==record&&typeof r.bankMovementId==='string'&&r.bankMovementId.toLowerCase()===id))throw Error('Duplicate movement identifier');
  const receipt={movementId:id,kind:m.kind,account:draft.account,bucketName:money.accounts[draft.account],day:draft.day,amount:draft.amount,direction:draft.direction,...(m.destination===undefined?{}:{destination:m.destination})};
  const leg=r=>r.kind==='income'||r.kind==='expense'?r.kind:r.kind+':'+(r.destination??'manual')+':'+r.direction;
  if(doc.items.some(i=>i.transactions?.some(t=>t.reconciliation?.movementId===id&&leg(t.reconciliation)===leg(receipt))))throw Error('Financial movement leg already linked');
