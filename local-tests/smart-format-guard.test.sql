@@ -7,7 +7,7 @@ for each row execute function public.protect_money_smart_format();
 do $$
 declare
   legacy jsonb := '{"version":1,"entries":[],"expenses":[],"manualTransfers":[]}'::jsonb;
-  current_data jsonb := '{"version":1,"smartSchema":2,"business":{"items":[],"usage":[]},"debts":[],"subBuckets":[],"smartFinance":null,"entries":[],"expenses":[],"manualTransfers":[]}'::jsonb;
+  current_data jsonb := '{"version":1,"smartSchema":2,"business":{"items":[],"usage":[],"invoices":[]},"debts":[],"subBuckets":[],"smartFinance":null,"entries":[],"expenses":[],"manualTransfers":[]}'::jsonb;
   bad jsonb;
 begin
   insert into smart_format_fixture values (1,legacy),(2,legacy),(3,current_data);
