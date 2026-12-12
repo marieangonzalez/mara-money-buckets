@@ -1052,7 +1052,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},debts:[],smartSchema:1});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,business:{items:[],usage:[]},debts:[],subBuckets:[],smartSchema:1});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1535,7 +1535,7 @@ function smartProposalInput(data,amount,day,config) {
     const r=plan.rules.find(r=>r.account===i);
     const managed=['managed','ivu'].includes(r?.role);
     const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==i? n : n+e.parts.reduce((s,p,j)=>s+(j!==i&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
-    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0),priority:r?.priority??0,managed};
+    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,bills.rows,true),priority:r?.priority??0,managed};
   })};
 }
 
@@ -1548,7 +1548,8 @@ function smartForecastInput(data,day,days,planIncome,newBill,stress=0){
   const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
   const outgoing=Array(data.accounts.length).fill(0);
   for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))outgoing[e.source]+=e.parts[i];
-  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:rule?.protected||0,managed:['managed','ivu'].includes(rule?.role)};});
+  const subRows=billForecast(data.bills,posted,removed,day,days).rows;
+  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:(rule?.protected||0)+subBucketExtra(data,i,subRows),managed:['managed','ivu'].includes(rule?.role)};});
   if(!accounts.some(a=>!a.managed))throw Error('Necesitas al menos una cuenta propia.');
   const events=[];
   function addBill(b){
@@ -1674,7 +1675,7 @@ function smartDashboard(data,day){
   const groups=new Map(bills.accounts.map(g=>[g.account,g]));
   const accounts=own.map(i=>{
     const r=cfg?.rules.find(r=>r.account===i),role=r?.role||'other',balance=posted[i],adjusted=balance-out[i];
-    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0);
+    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0)+subBucketExtra(data,i,bills.rows);
     const target=r?.target??null;
     return {account:i,role,balance,adjusted,required,covered:Math.min(required,Math.max(0,adjusted)),shortfall:Math.max(0,required-adjusted),target,targetGap:target===null?null:Math.max(0,target-adjusted),pendingIn:incoming[i],pendingOut:out[i],remaining:Math.max(0,adjusted-required)};
   });
@@ -1832,10 +1833,68 @@ function recoverySnapshot(data,day,days,essentialIds=[]){
  const ivu=ivuLedger(data),accounts=data.accounts.map((name,i)=>{
   if(data.removedAccounts?.includes(i)||isManaged(data,i))return null;
   const rule=data.smartFinance?.rules.find(r=>r.account===i),adjusted=posted[i]-outgoing[i];
-  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0);
+  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0)+subBucketExtra(data,i,calendar.rows.map(r=>({bill:{id:r.id,account:r.account},required:r.amount})));
   return {account:i,name,adjusted,obligations,missing:Math.max(0,obligations-adjusted)};
  }).filter(Boolean);
  return {...calendar,accounts,currentGap:calendar.unassigned+sum(accounts.map(a=>a.missing)),ivuOutstanding:sum(ivu.map(r=>r.outstanding)),debt:debtSummary(data)};
+}
+
+// Virtual reservations are labels on existing cash, not bank movements.
+function validateSubBuckets(value,count){
+ const rows=value??[];
+ if(!Array.isArray(rows)||rows.length>500)throw Error('Lista de sub-buckets inválida.');
+ const ids=new Set(),names=new Set(),links=new Set();
+ return rows.map(s=>{
+  const key=s&&s.account+':'+String(s.name).trim().toLowerCase();
+  if(!s||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(s.id)||ids.has(s.id)||!boundedInt(s.account,0,count-1)||typeof s.name!=='string'||!s.name.trim()||s.name.length>65||names.has(key)||!boundedInt(s.target,0,maxIncome)||!boundedInt(s.reserved,0,maxIncome)||!boundedInt(s.priority,0,100)||!(s.bill===null||typeof s.bill==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(s.bill)&&!links.has(s.bill)))throw Error('Revisa nombre, cuenta, meta y vínculo del sub-bucket.');
+  ids.add(s.id);names.add(key);if(s.bill!==null)links.add(s.bill);
+  return {id:s.id,account:s.account,name:s.name.trim(),target:s.target,reserved:s.reserved,priority:s.priority,bill:s.bill};
+ });
+}
+function subBucketExtra(data,account,forecastRows,goals=false){
+ return sum((data.subBuckets||[]).filter(s=>s.account===account).map(s=>{
+  const linked=forecastRows.find(r=>r.bill.id===s.bill&&r.bill.account===account)?.required||0;
+  return Math.max(0,Math.max(s.reserved,goals?s.target:0)-linked);
+ }));
+}
+function subBucketPosition(data,account,day,days=data.smartFinance?.horizon||30){
+ if(!billDay(day)||!boundedInt(days,1,90)||!billDay(shiftBillDay(day,days)))throw Error('Horizonte inválido.');
+ if(!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||isManaged(data,account)||isIvu(data,account))throw Error('Escoge una cuenta propia activa, distinta de IVU.');
+ const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+ const outgoing=data.entries.reduce((n,e)=>e.archived||e.source!==account?n:n+e.parts.reduce((s,p,i)=>s+(i!==account&&!e.done[i]&&!e.cancelled?.includes(i)?p:0),0),0);
+ const adjusted=posted[account]-outgoing;
+ const rows=billForecast(data.bills,posted,data.removedAccounts||[],day,days).rows;
+ const bills=sum(rows.filter(r=>r.bill.account===account).map(r=>r.required));
+ const protectedCash=data.smartFinance?.rules.find(r=>r.account===account)?.protected||0;
+ const couple=coupleLedger(data.coupleFinances).locations.get(account)?.balance||0;
+ const items=(data.subBuckets||[]).filter(s=>s.account===account);
+ const reserved=sum(items.map(s=>s.reserved));
+ const required=bills+protectedCash+couple+subBucketExtra(data,account,rows);
+ return {posted:posted[account],outgoing,adjusted,bills,protectedCash,couple,reserved,required,free:Math.max(0,adjusted-required),gap:Math.max(0,required-adjusted),items,rows};
+}
+function changeSubBucket(data,id,delta,day){
+ const s=data.subBuckets.find(s=>s.id===id);
+ if(!s||!boundedInt(Math.abs(delta),1,maxIncome)||!boundedInt(s.reserved+delta,0,maxIncome))throw Error('Importe de reserva inválido.');
+ const next={...data,subBuckets:data.subBuckets.map(x=>x.id===id?{...x,reserved:x.reserved+delta}:x)};
+ if(delta>0){
+  if(s.reserved+delta>s.target)throw Error('La aportación supera la meta. Ajusta la meta primero.');
+  const p=subBucketPosition(next,s.account,day);
+  if(p.gap)throw Error('El saldo confirmado no cubre esta reserva y los compromisos existentes.');
+ }
+ return validate(next);
+}
+function replenishSubBuckets(data,account,day){
+ let next=data;
+ const p=subBucketPosition(data,account,day);
+ if(p.gap)return {next,changes:[]};
+ const changes=[];
+ for(const s of [...p.items].sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
+  const now=subBucketPosition(next,account,day);
+  const overlap=Math.max(0,(now.rows.find(r=>r.bill.id===s.bill&&r.bill.account===account)?.required||0)-s.reserved);
+  const amount=Math.max(0,Math.min(s.target-s.reserved,now.free+overlap));
+  if(amount){next=changeSubBucket(next,s.id,amount,day);changes.push({id:s.id,amount});}
+ }
+ return {next,changes};
 }
 
 function validate(data) {
@@ -1931,7 +1990,7 @@ function validate(data) {
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
-    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,debts:validateDebts(data.debts,accounts.length),smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
+    goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,debts:validateDebts(data.debts,accounts.length),subBuckets:validateSubBuckets(data.subBuckets,accounts.length),smartFinance:validateSmartConfig(data.smartFinance,accounts,removedAccounts)};
 }
 
 const el = id => document.getElementById(id);
@@ -2241,6 +2300,7 @@ function save(next) {
   }
   try {
     const checked = validate(next);
+    for(const s of checked.subBuckets){if(checked.removedAccounts?.includes(s.account)||isManaged(checked,s.account)||isIvu(checked,s.account))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!checked.bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
     if(checked.smartFinance?.rules.some(r=>r.role==='ivu'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas dedicadas al IVU deben tener 0% en ambos repartos habituales.');
     for(const r of ivuLedger(checked))if(r.outstanding&&(!isIvu(checked,r.account)||checked.removedAccounts?.includes(r.account)))throw Error('Conserva la cuenta de IVU mientras tenga obligaciones pendientes.');
     if(checked.bills.some(b=>b.account!==null&&isIvu(checked,b.account)))throw Error('No asignes cuotas del calendario a una cuenta dedicada al IVU. Registra el pago de IVU una sola vez en su formulario y conserva el vencimiento sin asignar si necesitas recordarlo.');
@@ -2268,6 +2328,7 @@ function addBucket(data,name) {
 }
 function removeBucket(data,index,target,day,options={}) {
   const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
+  if(data.subBuckets?.some(s=>s.account===index))throw Error('Libera y elimina los sub-buckets de esta cuenta antes de eliminarla.');
   if(ivuLedger(data).some(r=>r.account===index&&r.outstanding)||data.entries.some(e=>!e.archived&&e.ivu&&e.source===index&&!e.done[e.ivu.account]))throw Error('Concilia el IVU pendiente antes de eliminar esta cuenta.');
   if(sharedLedger(data).some(r=>!r.expense.archived&&r.pending&&(r.expense.account===index||r.expense.shared.account===index)))throw Error('Resuelve primero los reembolsos pendientes asociados a esta cuenta.');
   if(isManaged(data,index)&&balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers).posted[index]!==0)throw Error('Concilia el saldo de terceros antes de eliminar esta cuenta.');
@@ -2302,6 +2363,7 @@ function removeBucket(data,index,target,day,options={}) {
 function resetState(data,mode) {
   if(ivuLedger(data).some(r=>r.outstanding))throw Error('Concilia el IVU pendiente antes de restablecer balances o borrar movimientos.');
   if(mode==='all') return {...initial(),version:data.version};
+  data={...data,subBuckets:(data.subBuckets||[]).map(s=>({...s,reserved:0}))};
   if(mode==='movements') return validate({...data,business:{items:data.business.items,usage:[]},entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
   if(mode!=='balances') throw Error('Opción inválida.');
   const archive=records=>records.map(record=>({...record,archived:true}));
@@ -3888,6 +3950,7 @@ function restoreBackup(raw,current) {
     });
   }
   if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
+  if(!Object.hasOwn(raw,'subBuckets')&&current.subBuckets?.length)throw Error('El respaldo omite tus sub-buckets. Usa un respaldo compatible.');
   if(!Object.hasOwn(raw,'debts')&&current.debts?.length)throw Error('El respaldo no contiene tus préstamos. Usa un respaldo compatible.');
   const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared||e.ivuPayment)||current.manualTransfers.some(m=>m.sharedId);
   if(ivuLedger(current).some(r=>r.outstanding)&&(JSON.stringify(current.entries.filter(e=>e.ivu))!==JSON.stringify(restored.entries.filter(e=>e.ivu))||JSON.stringify(current.expenses.filter(e=>e.ivuPayment))!==JSON.stringify(restored.expenses.filter(e=>e.ivuPayment))))throw Error('El respaldo modifica registros de IVU pendiente. Concilia antes de restaurar.');
