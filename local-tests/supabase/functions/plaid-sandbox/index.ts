@@ -65,7 +65,9 @@ Deno.serve(async req=>{
     if(body.action==='map'){
      const a=item.accounts.find((a:any)=>a.account_id===body.account_id),i=body.bucket;
      if(!a || (i!==null && (!Number.isInteger(i) || i<0 || i>=moneyRow.data.accounts.length || moneyRow.data.removedAccounts?.includes(i))))throw Error('Invalid bucket');
-     a.bucket=i;a.bucketName=i===null?null:moneyRow.data.accounts[i];
+     const newName=i===null?null:moneyRow.data.accounts[i];
+     if(a.bucket!==i||a.bucketName!==newName)for(const t of item.transactions)if(t.account_id===a.account_id&&t.reconciliation)t.decision='changed';
+     a.bucket=i;a.bucketName=newName;
     }else {
      if(body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
      if(body.kind==='link_existing'){
