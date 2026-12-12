@@ -149,6 +149,17 @@ function debtAmortization({principal,apr,payment,extra=0,maxMonths=600}){
  }
  return {status:balance?"horizon":"paid",months:balance?null:rows.length,totalInterest,totalPaid,remaining:balance,rows,firstInterest:rows[0]?.interest||0};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate,debtAmortization};
+function recoveryBudget({income,essential,required,buffer,discretionary,stress=20,restricted=false}){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000000;
+ if(![income,essential,required,buffer,discretionary].every(valid)||!Number.isInteger(stress)||stress<0||stress>100||typeof restricted!=="boolean")throw Error("Revisa los importes del plan de recuperación.");
+ function scenario(available){
+  let left=available;
+  const fund=amount=>{const funded=Math.min(left,amount);left-=funded;return {amount,funded,missing:amount-funded};};
+  const essentials=fund(essential),obligations=fund(required),reserve=fund(buffer),optional=fund(discretionary);
+  return {income:available,essentials,obligations,reserve,optional,requiredGap:essentials.missing+obligations.missing,margin:available-essential-required-buffer-discretionary,remaining:left,extraReview:restricted?null:left};
+ }
+ return {normal:scenario(income),stressed:scenario(Number(BigInt(income)*BigInt(100-stress)/100n)),restricted,stress};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate,debtAmortization,recoveryBudget};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
