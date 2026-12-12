@@ -16,13 +16,13 @@ begin
     was_marked := old.data ? 'smartSchema'
       or old.data ?| array['business','debts','subBuckets']
       or (old.data ? 'smartFinance' and old.data -> 'smartFinance' <> 'null'::jsonb)
-      or jsonb_path_exists(old.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external) || exists(@.ivu) || exists(@.businessSale))')
+      or jsonb_path_exists(old.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external) || exists(@.ivu) || exists(@.businessSale) || exists(@.invoiceId))')
       or jsonb_path_exists(old.data, '$.expenses[*] ? (exists(@.shared) || exists(@.ivuPayment) || exists(@.stock) || exists(@.businessExpense))')
       or jsonb_path_exists(old.data, '$.manualTransfers[*] ? (exists(@.sharedId))');
   end if;
   feature_data := new.data ?| array['business','debts','subBuckets']
       or (new.data ? 'smartFinance' and new.data -> 'smartFinance' <> 'null'::jsonb)
-      or jsonb_path_exists(new.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external) || exists(@.ivu) || exists(@.businessSale))')
+      or jsonb_path_exists(new.data, '$.entries[*] ? (exists(@.adaptive) || exists(@.external) || exists(@.ivu) || exists(@.businessSale) || exists(@.invoiceId))')
       or jsonb_path_exists(new.data, '$.expenses[*] ? (exists(@.shared) || exists(@.ivuPayment) || exists(@.stock) || exists(@.businessExpense))')
       or jsonb_path_exists(new.data, '$.manualTransfers[*] ? (exists(@.sharedId))');
   if (was_marked or new.data ? 'smartSchema' or feature_data) and not marked then
@@ -38,6 +38,7 @@ begin
       or jsonb_typeof(new.data -> 'business') is distinct from 'object'
       or jsonb_typeof(new.data -> 'business' -> 'items') is distinct from 'array'
       or jsonb_typeof(new.data -> 'business' -> 'usage') is distinct from 'array'
+      or jsonb_typeof(new.data -> 'business' -> 'invoices') is distinct from 'array'
       or jsonb_typeof(new.data -> 'debts') is distinct from 'array'
       or jsonb_typeof(new.data -> 'subBuckets') is distinct from 'array'
   ) then
