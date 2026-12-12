@@ -128,6 +128,14 @@ function ivuPosition({collected,paid,confirmed,pending}){
  const outstanding=collected-paid;
  return {outstanding,pending,confirmed,shortfall:Math.max(0,outstanding-Math.max(0,confirmed)),available:Math.max(0,confirmed-outstanding)};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition};
+function payrollEstimate({kind,fixed,minutes,rate,premiumMinutes,premiumRate,commission,withheld,employer}){
+ const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
+ if(!["employee","contractor"].includes(kind)||![fixed,minutes,rate,premiumMinutes,premiumRate,commission,withheld,employer].every(valid)||minutes>60000||premiumMinutes>60000||kind==="contractor"&&employer!==0)throw Error("Revisa los importes y las horas del periodo.");
+ const hourly=(m,r)=>Number((BigInt(m)*BigInt(r)+30n)/60n);
+ const gross=fixed+hourly(minutes,rate)+hourly(premiumMinutes,premiumRate)+commission;
+ if(gross<1||gross>100000000||withheld>gross||gross+employer>100000000)throw Error("Revisa el salario bruto, las retenciones y el costo total.");
+ return {gross,net:gross-withheld,withheld,employer,total:gross+employer};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview,taxPaymentPlan,allocateTaxedSale,ivuPosition,payrollEstimate};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
