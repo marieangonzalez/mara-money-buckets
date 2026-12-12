@@ -55,3 +55,17 @@ body.cloud-locked .smart-home .smart-public-hero{display:grid}
 @media(max-width:620px){.smart-home .smart-panels{grid-template-columns:minmax(0,1fr)}.smart-home .smart-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-home .smart-heading{align-items:flex-start}.smart-home .smart-balance{padding:18px}.smart-home .smart-panel{padding:14px}.assessment-dashboard .primary-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}.assessment-dashboard .primary-nav a{font-size:.8rem;min-height:42px;padding:10px 8px;display:inline-flex;align-items:center;justify-content:center}.smart-home .smart-secondary{font-size:.75rem;padding:9px}}
 @media(max-width:350px){.smart-home .smart-heading{flex-direction:column}.smart-home .smart-balance-sub{grid-template-columns:minmax(0,1fr)}.smart-home .smart-tile{padding:10px}}
 @media(forced-colors:active){.smart-home .smart-balance,.smart-home .smart-tile,.smart-home .smart-panel{border:1px solid CanvasText}.smart-home progress{forced-color-adjust:auto}}
+
+/* Shared controls for the expanded modules; keep existing theme and native dialogs. */
+:where(#smart-subbuckets,#smart-recovery,#smart-debt,#smart-payroll,#smart-business,#smart-ivu-section,#smart-shared,#smart-setup-section){min-width:0;overflow-wrap:anywhere}
+:where(#smart-subbuckets,#smart-recovery,#smart-debt,#smart-payroll,#smart-business,#smart-ivu-section) > h3:first-child{margin-bottom:12px}
+:where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal){box-sizing:border-box;max-width:calc(100vw - 24px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #d8c1e3;border-radius:16px;padding:clamp(14px,3vw,24px);color:#4b285a}
+:where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) form{min-width:0}
+:where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) :is(input:not([type=checkbox]),select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+:where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) :is(button,input,select,summary):focus-visible{outline:3px solid #9258ae;outline-offset:2px}
+:where(#business-modal,#sub-modal) form{padding:14px;margin:12px 0;border:1px solid #e7d8eb;border-radius:12px;background:#fff}
+:where(#business-modal,#sub-modal,#recovery-modal,#debt-modal,#payroll-modal) h3{font-size:1.1rem;margin:14px 0 10px}
+@media(max-width:620px){
+ :where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) :is(button,input:not([type=checkbox]),select){min-height:44px;font-size:1rem}
+ :where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) .goal-plan-income{grid-template-columns:minmax(0,1fr)}
+}
