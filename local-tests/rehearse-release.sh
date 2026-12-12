@@ -34,8 +34,8 @@ docker exec -i "$FIXTURE_CONTAINER" pg_restore -U postgres --exit-on-error -d re
 restored="$(docker exec "$FIXTURE_CONTAINER" psql -XAt -U postgres -d restored_fixture -c "select md5(string_agg(row_to_json(m)::text,',' order by user_id)) from public.mara_money_data m")"
 test "$restored" = "$before"
 # Rehearse only additive production migrations, in the restored disposable database.
-sql restored_fixture < local-tests/supabase/migrations/20261211033950_plaid_production.sql
-{ printf 'begin;\n'; cat local-tests/smart-format-guard.candidate.sql; printf '\ncommit;\n'; } | sql restored_fixture
+sql restored_fixture < release/migrations/20261211033950_plaid_production.sql
+{ printf 'begin;\n'; cat release/migrations/20261212063923_protect_money_smart_format.sql; printf '\ncommit;\n'; } | sql restored_fixture
 after="$(docker exec "$FIXTURE_CONTAINER" psql -XAt -U postgres -d restored_fixture -c "select md5(string_agg(row_to_json(m)::text,',' order by user_id)) from public.mara_money_data m")"
 test "$after" = "$before"
 sql restored_fixture < local-tests/smart-format-guard.test.sql

@@ -3,6 +3,9 @@ on:
   push:
     branches: [feature/release-readiness]
   workflow_dispatch:
+  pull_request:
+    branches: [feature/smart-finance-redesign]
+    paths: ['release/**', 'local-tests/rehearse-release.sh', 'local-tests/package-release.cjs', '.github/workflows/release-rehearsal.yml']
 permissions:
   contents: read
 jobs:
@@ -32,18 +35,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: npm ci --prefix local-tests
-      - name: Generate migration name with pinned CLI
+      - name: Verify CLI-generated migration against tested candidate
         run: |
-          node local-tests/node_modules/supabase/dist/supabase.js --version
-          node local-tests/node_modules/supabase/dist/supabase.js migration new --help
-          node local-tests/node_modules/supabase/dist/supabase.js migration new protect_money_smart_format --workdir local-tests
-          mapfile -t new_files < <(find local-tests/supabase/migrations -maxdepth 1 -name '*_protect_money_smart_format.sql')
-          test "${#new_files[@]}" -eq 1
-          cp local-tests/smart-format-guard.candidate.sql "${new_files[0]}"
-          cmp local-tests/smart-format-guard.candidate.sql "${new_files[0]}"
-          echo "GENERATED_MIGRATION=$(basename "${new_files[0]}")"
-          sha256sum "${new_files[0]}"
+          cmp release/migrations/20261212063923_protect_money_smart_format.sql local-tests/smart-format-guard.candidate.sql
+          cmp release/migrations/20261211033950_plaid_production.sql local-tests/supabase/migrations/20261211033950_plaid_production.sql
+          sha256sum release/migrations/*.sql
       - name: Validate static release package (not deployed)
         run: |
           node local-tests/package-release.cjs "$RUNNER_TEMP/smart-preview"

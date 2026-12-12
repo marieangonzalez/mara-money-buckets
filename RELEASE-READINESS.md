@@ -15,3 +15,12 @@ La rama feature/release-readiness incorpora un ensayo de respaldo completo y res
 - Plan de reversión: apagar las banderas bancarias, conservar claves/recibos e historial, detener nuevas conciliaciones; restaurar versión frontend compatible. No regresar a un cliente que descarte smartSchema 3. No revertir datos del usuario mediante DROP, TRUNCATE, reset ni restauración indiscriminada.
 
 Referencias: https://supabase.com/docs/guides/platform/backups y https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore .
+
+## Resultados de ensayo confirmados
+- GitHub Actions 48942700851: ambos jobs aprobados (restauración y migración; preparación de migración y paquete).
+- La CLI 3.5.0 generó 20261212063923_protect_money_smart_format.sql; se conserva en release/migrations junto con la migración aditiva de estado bancario de producción. El workflow verifica que sean idénticas al código ensayado. No se copian las migraciones locales de base, calendario ni Sandbox.
+- Los 15 archivos estáticos permitidos pasaron su comprobación SHA-256. No hay despliegue. El respaldo de ensayo contiene únicamente dos identidades sintéticas y se elimina al finalizar.
+- La ejecución 48942541573 posterior al merge del PR #13 también aprobó el workflow principal.
+- Las políticas alojadas SELECT, INSERT y UPDATE están limitadas al propietario auth.uid(); no existen todavía la tabla bancaria ni el trigger Smart. service_role tiene los permisos requeridos de lectura/actualización sobre la tabla financiera. Estos datos se verificaron con consultas de catálogo, no leyendo movimientos o saldos.
+
+Orden de migración de producción (solo tras respaldo privado verificado): primero guard de formato, luego estado bancario, ambos sin modificar filas financieras existentes. Revisar versión del historial y aplicar explícitamente cada archivo; no ejecutar db push sobre la carpeta local-tests.
