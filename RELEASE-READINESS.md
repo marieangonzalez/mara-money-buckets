@@ -23,4 +23,4 @@ Referencias: https://supabase.com/docs/guides/platform/backups y https://supabas
 - La ejecución 48942541573 posterior al merge del PR #13 también aprobó el workflow principal.
 - Las políticas alojadas SELECT, INSERT y UPDATE están limitadas al propietario auth.uid(); no existen todavía la tabla bancaria ni el trigger Smart. service_role tiene los permisos requeridos de lectura/actualización sobre la tabla financiera. Estos datos se verificaron con consultas de catálogo, no leyendo movimientos o saldos.
 
-Orden de migración de producción (solo tras respaldo privado verificado): primero guard de formato, luego estado bancario, ambos sin modificar filas financieras existentes. Revisar versión del historial y aplicar explícitamente cada archivo; no ejecutar db push sobre la carpeta local-tests.
+Orden de migración de producción (solo tras respaldo privado verificado): primero estado bancario, luego guard de formato (orden ensayado), ambos sin modificar filas financieras existentes. Revisar versión del historial y aplicar explícitamente cada archivo; no ejecutar db push sobre la carpeta local-tests.
