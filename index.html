@@ -3756,9 +3756,9 @@ function describeReset() {
   el('reset-backup').disabled=simple;
   el('confirm-reset').textContent=simple?'Respaldar y poner balances en $0':mode==='movements'?'Eliminar mis movimientos':'Reiniciar toda mi información';
   el('reset-description').textContent = {
-    balances:'Pone los balances bancarios en $0. Conserva cuentas, porcentajes e historial. El reinicio no cambia tarjetas, finanzas de pareja ni el calendario de pagos.',
-    movements:'Borra tus movimientos bancarios, de tarjetas y de pareja y pone sus balances en $0. Conserva cuentas, tarjetas, porcentajes y el calendario con su historial.',
-    all:'Elimina tus cuentas, buckets, tarjetas, movimientos, configuraciones, responsabilidades e historial del calendario. Conserva tu acceso y contraseña.'
+    balances:'Pone los balances bancarios y reservas virtuales en $0. Conserva cuentas, metas de sub-buckets, porcentajes e historial. El reinicio no cambia tarjetas, finanzas de pareja ni el calendario de pagos.',
+    movements:'Borra tus movimientos bancarios, de tarjetas y de pareja y pone sus balances y reservas virtuales en $0. Conserva cuentas, tarjetas, metas de sub-buckets, porcentajes y el calendario con su historial.',
+    all:'Elimina tus cuentas, buckets y sub-buckets, tarjetas, movimientos, configuraciones, responsabilidades e historial del calendario. Conserva tu acceso y contraseña.'
   }[mode];
 }
 el('reset-mode').addEventListener('change',()=>{
