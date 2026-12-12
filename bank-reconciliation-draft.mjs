@@ -17,3 +17,28 @@ export function bankDraft(item, transactionId, money) {
   const possibleDuplicate = Boolean(money.expenses?.some(r=>same(r)&&r.account===i) || money.entries?.some(r=>same(r)&&(r.source===i||r.parts?.[i]===amount)) || money.manualTransfers?.some(r=>same(r)&&(r.source===i||r.destination===i)));
   return Object.freeze({itemId:item.id,transactionId:t.transaction_id,account:i,day:t.date,amount,direction:t.amount<0?'inflow':'outflow',possibleDuplicate,requiresClassification:true});
 }
+
+// Exact candidates are evidence for human review, not durable movement identifiers.
+// Include both transfer legs and only completed split transfers.
+export function bankMatches(draft,money) {
+ const {account,day,amount,direction}=draft;
+ const matches=[];
+ const exact=r=>!r.archived&&r.day===day&&r.amount===amount;
+ if(direction==='inflow') (money.entries||[]).forEach((r,index)=>{
+   if(exact(r)&&r.source===account)matches.push({kind:'income',index});
+ });
+ if(direction==='outflow') (money.expenses||[]).forEach((r,index)=>{
+   if(exact(r)&&r.account===account)matches.push({kind:'expense',index});
+ });
+ (money.manualTransfers||[]).forEach((r,index)=>{
+   if(exact(r)&&(direction==='inflow'?r.destination:r.source)===account)matches.push({kind:'transfer',index});
+ });
+ (money.entries||[]).forEach((r,index)=>{
+   if(r.archived)return;
+   (r.parts||[]).forEach((part,destination)=>{
+     if(destination===r.source||!r.done?.[destination]||r.cancelled?.includes(destination)||part!==amount||r.completedOn?.[destination]!==day)return;
+     if((direction==='inflow'?destination:r.source)===account)matches.push({kind:'allocation-transfer',index,destination});
+   });
+ });
+ return matches;
+}
