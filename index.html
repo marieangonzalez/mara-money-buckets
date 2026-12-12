@@ -975,7 +975,7 @@ const travelPlanRates = [1400,3730,0,4445,425,0];
 const legacyBucketCount = 8; // Preserve compatibility with previous backups.
 const maxIncome = 100000000;
 const maxEntries = 100000;
-const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null});
+const initial = () => ({version:1, accounts:[], provisional:false, nextRates:null, rates:[], purposes:[], buckets:Array(legacyBucketCount).fill(-1), entries:[], expenses:[], opening:[], manualTransfers:[], creditCards:[], coupleFinances:[], coupleSavings:null,goalPlan:null,bills:[],billHistory:[],smartFinance:null,smartSchema:1});
 const sum = values => values.reduce((total,value) => total + value,0);
 const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
 const vector = (values,length,check) => Array.isArray(values) && values.length === length && values.every(check);
@@ -1584,6 +1584,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
 
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
+  if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
     throw Error('El respaldo debe incluir las responsabilidades y el historial del calendario.');
   }
@@ -1663,7 +1664,7 @@ function validate(data) {
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
-  return {version,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
+  return {version,smartSchema:1,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
@@ -1899,6 +1900,7 @@ async function writeCloudState(payload,userId,attempt) {
   }
   const result = await write.select('updated_at').maybeSingle();
   if (result.data) return result.data.updated_at;
+  if(result.error?.code==='23514'&&result.error.message?.includes('SMART_SCHEMA'))throw Error('La versión de la aplicación o de los datos no es compatible. Actualiza la página antes de reintentar; tu borrador local se conserva.');
   if (result.error && result.error.code !== '23505') throw result.error;
 
   // A retry can follow a successful write whose response never arrived.
@@ -3543,7 +3545,8 @@ function restoreBackup(raw,current) {
       return matches ? item : {...item,account:null};
     });
   }
-  if(!Object.hasOwn(raw,'smartFinance')&&current.expenses.some(e=>e.shared&&!e.archived))throw Error('Este respaldo antiguo no incluye las referencias de gastos compartidos. Exporta un respaldo actualizado antes de reemplazar los datos.');
+  const hasSmartHistory=current.entries.some(e=>e.external||e.adaptive)||current.expenses.some(e=>e.shared)||current.manualTransfers.some(m=>m.sharedId);
+  if(raw.smartSchema!==1&&hasSmartHistory)throw Error('Este respaldo anterior al rediseño no garantiza conservar tus repartos y reembolsos. Usa un respaldo del formato actual.');
   if (!Object.hasOwn(raw,'smartFinance') && current.smartFinance) {
     const same=i=>current.accounts[i]===restored.accounts[i] && Boolean(current.removedAccounts?.includes(i))===Boolean(restored.removedAccounts?.includes(i));
     restored.smartFinance={...current.smartFinance,rules:current.smartFinance.rules.filter(r=>same(r.account)),overflow:current.smartFinance.overflow!==null&&same(current.smartFinance.overflow)?current.smartFinance.overflow:null};
