@@ -1,0 +1,115 @@
+Money Smart Buckets — preparación de Plaid Production
+Verificación final: 11 de diciembre de 2026
+Rama local: feature/plaid-production-preparation
+
+ALCANCE Y RESULTADO
+Preparación implementada localmente; NO es una validación de bancos reales ni
+un despliegue. La bandera del frontend sigue false. El handler requiere la
+bandera del servidor true, entorno production, proyecto HTTPS, origen/retorno
+válidos, sesión Auth verificada y coincidencia con el único UUID autorizado.
+El UUID y los secretos reales no se configuraron ni se consultaron.
+Los cambios anteriores de Sandbox se conservaron al crear la rama.
+
+EJECUCIONES REALES — RESULTADOS FINALES
+
+plaid-core-tests.mjs: PASS, 20 comprobaciones.
+  Lógica pura: paginación/reinicio de cursor, deduplicación, gastos, ingresos,
+  transferencias, USD, cambios, eliminaciones y revisión manual.
+plaid-rest-tests.mjs: PASS, 11 comprobaciones.
+  Mismo handler Sandbox en Node, Auth y PostgreSQL LOCALES, HTTP Plaid simulado;
+  validación de entornos, cifrado AES-GCM, balances, sync y desconexión.
+plaid-integration.cjs: PASS, 34 comprobaciones.
+  Auth/PostgreSQL/Edge Function/Chrome LOCALES y fixtures ficticios. Aislamiento
+  de usuarios y permisos SQL/RPC, revisión atómica, rollback, no duplicación,
+  tarjetas, colores, filtros por cuenta/fecha/estado, cierre de sesión y callback
+  obsoleto. Sin desbordamiento a 390 y 1440 px. Capturas privadas inspeccionadas.
+plaid-production-tests.mjs: PASS, 33 comprobaciones.
+  Handler Production real en Node. Auth/PostgreSQL LOCALES. Todas las llamadas
+  Plaid interceptadas, con credenciales ficticias y prohibición de endpoints
+  imprevistos. Configuración apagada, origen, sesión, UUID, retorno configurado,
+  productos, tokens por entorno, intercambio concurrente/repetido, reserva previa,
+  cifrado, secreto/cursor ausentes del cliente, permisos SQL/RPC, sync sin cambios
+  de balances manuales, conciliación concurrente, duplicados, cancelación de Link,
+  discrepancia de institución y fallo de limpieza con recuperación cifrada.
+plaid-oauth-browser.cjs: PASS, 13 comprobaciones.
+  Chrome con aplicación HTTPS interceptada y mocks Supabase/Plaid. Espera de
+  autenticación, mismo token/receivedRedirectUri, intercambio con session_id,
+  limpieza de URL/sesión, rechazo de otro usuario/entorno/ruta, expiración,
+  parámetros extra/fragmentos, producción apagada, callback obsoleto y cancelación.
+
+REGRESIÓN DE LA APLICACIÓN
+test.cjs: PASS — tests:22, uiChecks:7, cloudChecks:3; red bloqueada.
+session-tests.cjs: PASS — 15 comprobaciones; backend simulado en memoria.
+goal-tests.cjs: PASS — 21 comprobaciones; producción bloqueada.
+bill-tests.cjs: PASS — lógica de calendario e historial de pagos; sin red.
+visual-tests.cjs: PASS — 484 comprobaciones; 320, 390, 768 y 1440 px.
+local-tests/integration.cjs: PASS — 63 comprobaciones contra Supabase LOCAL;
+  no se contactó producción.
+git diff --check: PASS; solo avisos de conversión LF/CRLF de Git, sin errores.
+
+SEGURIDAD LOCAL
+supabase issues --type security --workdir local-tests: completado, exit 0.
+0 hallazgos warning/critical. Un hallazgo informativo rls_enabled_no_policy con
+dos recursos: bank_sandbox_state y bank_production_state. Es intencional: RLS
+activado sin políticas de cliente, permisos revocados a PUBLIC/anon/authenticated,
+y acceso de servidor service_role. No se habilitaron políticas para ocultarlo.
+Las pruebas reales de permisos confirman la denegación a ambos usuarios y anon.
+La migración nueva se aplicó únicamente al stack local 127.0.0.1:54322.
+
+Durante la iteración se corrigió el orden de inicialización del selector de
+entorno y se acotó un selector de prueba que pasó a coincidir con dos etiquetas.
+Las ejecuciones finales indicadas arriba pasaron. Node informa una advertencia
+de inferencia ESM para los archivos .ts; no afectó los resultados. No se ejecutó
+deno check ni se verificó el runtime/gateway alojado mediante un despliegue.
+
+DOCUMENTACIÓN Y DECISIONES
+Se revisaron el changelog y las guías oficiales actuales de Supabase y Plaid.
+Balance usa /accounts/balance/get; no se agrega balance al products de Link.
+Solo products:['transactions']; no se habilitan otros productos.
+OAuth conserva el link_token y usa receivedRedirectUri; la app valida su sesión
+local y Plaid valida oauth_state_id. No existe un retorno abierto configurable.
+La deduplicación por institución/usuario sucede antes de solicitar access_token;
+la institución se confirma después con /item/get. Es deliberadamente conservadora.
+La migración usa grants explícitos, RLS y SECURITY INVOKER con search_path vacío.
+
+https://plaid.com/docs/balance/
+https://plaid.com/docs/link/oauth/
+https://plaid.com/docs/link/duplicate-items/
+https://plaid.com/docs/api/products/transactions/
+https://supabase.com/changelog.md
+https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically
+https://supabase.com/docs/guides/functions/auth
+https://supabase.com/docs/guides/database/postgres/row-level-security
+
+RIESGOS PENDIENTES Y PUBLICACIÓN SEGURA
+1. Confirmar UUID, proyecto, secretos, respaldo de clave y ruta HTTPS privadamente;
+   todos siguen pendientes. La guía privada ignorada por Git está en
+   local-tests/private/PRODUCCION-CONFIGURACION.txt.
+2. Confirmar elegibilidad Production/Free Trial, soporte de Balance/Transactions
+   y OAuth de FirstBank Puerto Rico/Banco Popular para esta aplicación. El directorio
+   por sí solo no garantiza conexión ni datos. VegaCoop sigue siendo manual.
+3. Verificar esquema remoto y gateway JWT, aplicar solo migración revisada y
+   desplegar únicamente con autorización futura. Mantener apagado durante pruebas
+   previas; autorizar expresamente el primer consumo antes de activar el piloto.
+4. OAuth real bancario, navegadores móviles, retorno entre apps/pestañas y condiciones
+   de facturación no fueron probados. El retorno en otra pestaña requiere reinicio
+   seguro; no se comparte el link_token por localStorage.
+5. Reservas fallidas o instituciones desconectadas requieren revisión del operador
+   antes de reconectar. No hay update mode ni recuperación automática. Un fallo
+   de red/caída entre intercambio y persistencia puede dejar un Item huérfano:
+   debe existir un procedimiento de revisión/revocación privada en Plaid Dashboard.
+6. Sync es manual. Consultar Balance repetidamente puede consumir cuota o generar
+   costo según condiciones de Plaid. No se implementó un webhook ni refresh.
+7. La deduplicación de movimientos manuales por importe/cuenta/ventana de tres días
+   puede bloquear operaciones legítimas que requieren conciliación humana; los
+   movimientos registrados jamás se corrigen automáticamente por datos bancarios.
+8. El almacenamiento por documento y la revisión de reservas son adecuados para
+   el piloto restringido; paginar/normalizar y reforzar operación antes de ampliarlo.
+
+NO SE REALIZÓ
+No se leyeron archivos de credenciales privadas de Plaid/producción ni se imprimieron
+secretos. Las claves efímeras del stack local se usaron en memoria para pruebas.
+No hubo solicitudes HTTP reales a Plaid en las suites nuevas: fixtures interceptan
+los endpoints. No hubo conexión bancaria real, solicitud de plan pago, cambios de
+producción, despliegue, push, merge ni publicación de GitHub Pages. Los archivos
+privados y capturas están ignorados por Git. Los cambios se dejaron sin commit.
