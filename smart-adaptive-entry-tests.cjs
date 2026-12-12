@@ -1,0 +1,30 @@
+'use strict';
+const fs=require('node:fs');
+const api=require('./smart-finance.js');
+const script=fs.readFileSync(__dirname+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const model=new Function(script.slice(0,script.indexOf('const el = id =>'))+'\nreturn {initial,validate,extendAccounts,adaptiveIncomeProposal,exactPartRates,balancesFor};')();
+const tests=()=>{
+let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error("Check "+n+": "+JSON.stringify({actual:a,expected:b}));n++;};const throws=f=>{let ok=false;try{f()}catch{ok=true}eq(ok,true)};
+const day="2026-12-11";
+let d=model.extendAccounts(model.initial(),["Ingresos","Responsabilidades","Personal","Ahorros","Terceros"]);d.rates=[0,6000,2500,1500,0];d.opening=[0,320000,0,0,50000];
+d.smartFinance={version:1,profiles:["independent"],jurisdiction:"PR",horizon:30,rules:[{account:1,role:"responsibilities",target:325000,protected:0,priority:10},{account:4,role:"managed",target:null,protected:0,priority:0}],overflow:3,tax:{year:2027,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+d=model.validate(d);const snapshot=JSON.stringify(d);
+const p=(data,amount,overflow=undefined,source=0)=>model.adaptiveIncomeProposal(data,{amount,source,day,overflow,engine:api.proposeAllocation});
+let r=p(d,33500);eq(r.entry.parts,[0,5000,8375,20125,0]);eq(r.retained,0);eq(r.entry.adaptive,true);eq(JSON.stringify(d),snapshot);
+let saved=model.validate({...d,entries:[r.entry]});eq(saved.entries[0],r.entry);
+eq(model.balancesFor(saved.entries,saved.expenses,saved.opening,saved.manualTransfers).posted,[33500,320000,0,0,50000]);
+eq(model.balancesFor(saved.entries,saved.expenses,saved.opening,saved.manualTransfers).expected,[0,325000,8375,20125,50000]);
+let next=p(saved,33500);eq(next.entry.parts,[0,0,8375,25125,0]);eq(next.gaps.find(g=>g.account===1).pending,5000);
+let retained=p(d,33500,null);eq(retained.entry.parts,[15100,5000,8375,5025,0]);eq(retained.retained,15100);
+const afterPayment={...d,opening:[0,286000,0,0,50000]};eq(p(afterPayment,33500).entry.parts,[0,20100,8375,5025,0]);
+throws(()=>p(d,33500,4));throws(()=>p(d,33500,undefined,4));
+throws(()=>model.validate({...d,entries:[{...r.entry,parts:[0,5001,8375,20125,0]}]}));
+throws(()=>model.validate({...d,entries:[{...r.entry,external:true}]}));
+eq(model.validate(model.extendAccounts(saved,["Nueva"])).entries[0].parts,[0,5000,8375,20125,0,0]);
+const completed={...r.entry,done:[false,true,true,true,false],completedOn:[null,day,day,day,null]};
+eq(model.balancesFor([completed],[],d.opening,[]).posted,[0,325000,8375,20125,50000]);
+const urgent={...d,opening:[0,0,0,0,50000],bills:[{id:"urgent",name:"Urgente",amount:40000,account:1,frequency:"once",due:day,anchor:11,lastPaid:null}]};const u=p(urgent,33500);eq(u.entry.parts,[0,33500,0,0,0]);eq(u.gaps.find(g=>g.account===1).afterNewTransfer,6500);
+for(let i=1;i<=100;i++){const amount=i*12347+1;const a=p(d,amount);const v=model.validate({...d,entries:[a.entry]});eq(v.entries[0].parts.reduce((s,p)=>s+p,0),amount);eq(v.entries[0].parts[4],0);eq(v.entries[0].rates.reduce((s,p)=>s+p,0),10000);}
+return n;
+};
+console.log(tests()+' comprobaciones de distribución registrada superadas');
