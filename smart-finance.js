@@ -103,6 +103,14 @@ function estimateFederalTax({year,netProfit,ssWages,medicareWages,filing,spouseM
   const additionalReview=seBase+medicareWages+spouseMedicare>thresholds[filing];
   return {year,cap:caps[year],seBase,social,medicare,total:social+medicare,employeeSocial:round(Math.min(ssWages,caps[year]),62,1000),employeeMedicare:round(medicareWages,145,10000),additionalReview};
 }
-const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax};
+function prTaxPreview({year,age,resident,eligibleIncome,standardSales,specialSales,exemptSales,marketplaceSales,certificate}){
+  const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000;
+  if(![2026,2027].includes(year)||!(age===null||Number.isInteger(age)&&age>=0&&age<=120)||typeof resident!=="boolean"||!["retainer","nonretainer","unknown","none"].includes(certificate)||![eligibleIncome,standardSales,specialSales,exemptSales,marketplaceSales].every(valid))throw Error("Revisa los datos de Puerto Rico.");
+  const round=(n,p)=>Number((BigInt(n)*BigInt(p)+500n)/1000n);
+  const standardTax=round(standardSales,115),specialTax=round(specialSales,40);
+  const youthPotential=year===2026&&resident&&age!==null&&age>=16&&age<=26?Math.min(4000000,eligibleIncome):null;
+  return {standardTax,specialTax,ivuEstimate:standardTax+specialTax,salesTotal:standardSales+specialSales+exemptSales+marketplaceSales,youthPotential,reviewCertificate:certificate==="unknown"||certificate==="none"||certificate==="nonretainer"&&(standardSales+specialSales>0)};
+}
+const api={proposeAllocation,reserveEstimate,forecastCash,estimateFederalTax,prTaxPreview};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);
 })(typeof globalThis==='object'?globalThis:this);
