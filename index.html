@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
 <p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
@@ -979,6 +979,28 @@ body.cloud-locked #home-overview { display:none; }
 <div class="bucket-modal-header"><h2 id="business-title">Inventario y proveedores</h2><button id="business-close" type="button" class="secondary" aria-label="Cerrar inventario">×</button></div>
 <form id="business-item-form"><h3>Crear artículo</h3><label>Nombre del artículo<input id="business-item-name" maxlength="100" required></label><label>Stock mínimo de alerta (unidades)<input id="business-minimum" type="number" min="0" max="1000000" step="1" value="0" required></label><button type="submit">Crear artículo</button></form>
 <form id="business-stock-form"><h3>Registrar compra pagada o salida de inventario</h3><label>Tipo<select id="business-kind"><option value="buy">Compra ya pagada</option><option value="use">Material utilizado o mercancía vendida</option></select></label><label>Artículo<select id="business-item-select" required></select></label><label>Fecha real<input id="business-day" type="date" required></label><label>Unidades enteras<input id="business-quantity" type="number" min="1" max="1000000" step="1" required></label><div id="business-buy-fields"><label>Costo total pagado ($)<input id="business-amount" inputmode="decimal" value="0.00"></label><label>Cuenta de pago<select id="business-account"></select></label><label>Proveedor (opcional)<input id="business-supplier" maxlength="100"></label></div><p class="muted">La compra registra el desembolso y el inventario en un solo movimiento. Las salidas calculan el costo por lotes (FIFO) sin duplicar el desembolso. No registres compras futuras aquí; usa el calendario. Para ventas registra aparte el ingreso recibido.</p><button id="business-stock-save" type="submit">Registrar movimiento de inventario</button></form><p id="business-message" role="status" aria-live="polite"></p><div id="business-detail"></div><button id="business-cancel" type="button" class="secondary">Cerrar</button></dialog>
+<dialog id="payroll-modal" class="goal-plan-modal" aria-labelledby="payroll-title">
+<div class="bucket-modal-header"><h2 id="payroll-title">Planificar nómina u honorarios</h2><button id="payroll-close" type="button" class="secondary" aria-label="Cerrar nómina">×</button></div>
+<p class="muted">Introduce los importes de un solo periodo, no los anuales. Puedes usar un código interno o alias sin incluir números de Seguro Social ni otros datos sensibles. Los empleados y contratistas se clasifican según las reglas aplicables, no por conveniencia.</p>
+<form id="payroll-form"><div class="goal-plan-income">
+<label>Tipo<select id="pay-kind"><option value="employee">Empleado</option><option value="contractor">Contratista independiente confirmado</option></select></label>
+<label>Alias de persona o grupo<input id="pay-label" maxlength="65" required></label>
+<label>Código único del periodo/persona<input id="pay-code" maxlength="35" pattern="[A-Za-z0-9_-]+" required placeholder="equipo-01"></label>
+<label>Fecha de pago neto<input id="pay-day" type="date" required></label>
+<label>Salario fijo u honorario ($)<input id="pay-fixed" inputmode="decimal" value="0.00" required></label>
+<label>Minutos ordinarios<input id="pay-minutes" type="number" min="0" max="60000" step="1" value="0" required></label>
+<label>Tarifa ordinaria por hora ($)<input id="pay-rate" inputmode="decimal" value="0.00" required></label>
+<label>Minutos adicionales a tarifa especial<input id="pay-premium-minutes" type="number" min="0" max="60000" step="1" value="0" required></label>
+<label>Tarifa especial completa por hora ($)<input id="pay-premium-rate" inputmode="decimal" value="0.00" required></label>
+<label>Comisiones u otros pagos brutos ($)<input id="pay-commission" inputmode="decimal" value="0.00" required></label>
+<label>Retenciones a remitir confirmadas ($)<input id="pay-withheld" inputmode="decimal" value="0.00" required></label>
+<label>Costos patronales adicionales confirmados ($)<input id="pay-employer" inputmode="decimal" value="0.00" required></label>
+<label>Cuenta para pagos netos<select id="pay-account" required></select></label>
+<label>Cuenta para remesas y costos patronales<select id="pay-tax-account"></select></label>
+<label>Vencimiento de retenciones<input id="pay-remit-day" type="date"></label>
+<label>Vencimiento de costos patronales<input id="pay-employer-day" type="date"></label></div>
+<p class="muted">No dupliques horas incluidas en el sueldo fijo. Introduce cada retención y costo solo una vez. Si existen distintos vencimientos o autoridades, programa cada obligación por separado en el calendario; no combines remesas con vencimientos diferentes.</p>
+<div id="payroll-result" role="status" aria-live="polite"></div><button id="payroll-save" type="submit">Programar compromisos en el calendario</button><button id="payroll-cancel" type="button" class="secondary">Cancelar</button></form><p id="payroll-message" role="status"></p></dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
 <footer class="assessment-footer">
@@ -1727,6 +1749,17 @@ function businessSummary(data,start,end){
  return {sales,purchases,operating,cost,margin:sales-cost-operating,inventoryValue:sum(inventory.items.map(i=>i.value)),inventory};
 }
 
+function payrollCalendarPlan(data,{code,label,kind,day,remitDay,employerDay,account,taxAccount,estimate}){
+ if(typeof code!=='string'||!/^[a-zA-Z0-9_-]{1,35}$/.test(code)||typeof label!=='string'||!label.trim()||label.length>65||!['employee','contractor'].includes(kind)||!billDay(day)||!estimate||!['gross','net','withheld','employer','total'].every(k=>boundedInt(estimate[k],0,maxIncome))||!estimate.gross||estimate.net+estimate.withheld!==estimate.gross||estimate.gross+estimate.employer!==estimate.total||kind==='contractor'&&estimate.employer)throw Error('Revisa el periodo de nómina.');
+ const own=i=>boundedInt(i,0,data.accounts.length-1)&&!data.removedAccounts?.includes(i)&&!isManaged(data,i)&&!isIvu(data,i);
+ if(!own(account)||(estimate.withheld||estimate.employer)&&!own(taxAccount)||estimate.withheld&&!billDay(remitDay)||estimate.employer&&!billDay(employerDay))throw Error('Selecciona cuentas propias y fechas de vencimiento confirmadas.');
+ const prefix='payroll-'+day+'-'+code.toLowerCase()+'-';
+ if([...data.bills,...data.billHistory].some(b=>b.id.startsWith(prefix)))throw Error('Este código y fecha ya tienen un periodo programado. Revisa el calendario antes de duplicarlo.');
+ const rows=[['net',kind==='employee'?'Nómina neta':'Honorarios netos',day,account,estimate.net],['withheld','Retenciones de nómina/servicios',remitDay,taxAccount,estimate.withheld],['employer','Costos patronales',employerDay,taxAccount,estimate.employer]].filter(r=>r[4]);
+ const bills=rows.map(([suffix,category,due,account,amount])=>({id:prefix+suffix,name:category+': '+label.trim(),category,amount,account,frequency:'once',due,anchor:Number(due.slice(8)),lastPaid:null}));
+ return validate({...data,bills:[...data.bills,...bills]});
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
@@ -1920,6 +1953,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
+  el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
   el('business-modal').close();el('business-item-form').reset();el('business-stock-form').reset();for(const id of ['business-summary','business-detail','business-message','business-item-select','business-account'])el(id).replaceChildren();el('business-sale').checked=false;el('business-expense').checked=false;
   ivuTicket=null;el('ivu-sale-account').replaceChildren();el('ivu-sale-approve').checked=false;el('ivu-sale-options').hidden=true;el('smart-ivu-summary').replaceChildren();
   goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
@@ -2715,7 +2749,7 @@ function renderSmartDashboard(){
 }
 
 function render(openEntryIndex) {
-  renderSmartShared();renderIvuSummary();renderBusiness();
+  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
@@ -2979,7 +3013,7 @@ el('bill-form').addEventListener('submit',event=>{
     },previous);
     checkBillSchedule(bill,history);
     const next=previous?bills.map(b=>b.id===bill.id?bill:b):[...bills,bill];
-    if(save({...state,bills:next})){closeBillEditor();renderBills();el('bill-status').textContent='Responsabilidad actualizada. Consulta el estado de sincronización.';}
+    if(save({...state,bills:next})){closeBillEditor();render();el('bill-status').textContent='Responsabilidad actualizada. Consulta el estado de sincronización.';}
     else el('bill-status').textContent=el('status').textContent;
   }catch(error){el('bill-status').textContent=error.message;}
 });
@@ -3027,7 +3061,7 @@ el('bill-rows').addEventListener('click',event=>{
     }
     const editing=billEditing===id;
     if (editing) closeBillEditor();
-    renderBills();
+    render();
     if (!editing) {
       const cell=el('bill-rows').querySelector('[data-bill-pay="'+CSS.escape(id)+'"]:enabled')
         ?? el('bill-rows').querySelector('[data-bill-edit="'+CSS.escape(id)+'"]');
@@ -4217,6 +4251,43 @@ el('business-stock-form').addEventListener('submit',event=>{
  }else next=validate({...state,business:{...state.business,usage:[...state.business.usage,{id,item,day,quantity}]}});
  if(save(next)){el('business-quantity').value='';el('business-amount').value='0.00';render();businessRefresh();el('business-message').textContent='Movimiento registrado. Verifica sincronización.';}else el('business-message').textContent=el('status').textContent;
  }catch(e){el('business-message').textContent=e.message;}
+});
+
+let payrollEpoch=-1;
+function payrollEnabled(){return state.smartFinance?.profiles.includes('company')||state.bills.some(b=>b.id.startsWith('payroll-'))||state.billHistory.some(b=>b.id.startsWith('payroll-'));}
+function renderPayroll(){
+ const enabled=ready&&payrollEnabled();el('smart-payroll').hidden=!enabled;
+ if(!enabled){el('payroll-summary').replaceChildren();return;}
+ const due=state.bills.filter(b=>b.due&&b.id.startsWith('payroll-')).sort((a,b)=>a.due.localeCompare(b.due));
+ el('payroll-summary').innerHTML=due.length?'<p>Total de compromisos de nómina pendientes: <strong>'+money(sum(due.map(b=>b.amount)))+'</strong></p>'+table(['Concepto','Vencimiento','Cuenta','Importe'],due.map(b=>row([safe(b.name),safe(b.due),safe(b.account===null?'Sin asignar':state.accounts[b.account]),money(b.amount)]))):'<p class="muted">No hay periodos de nómina pendientes.</p>';
+}
+function readPayroll(){
+ const kind=el('pay-kind').value;
+ return SmartFinance.payrollEstimate({kind,fixed:units(el('pay-fixed').value),minutes:Number(el('pay-minutes').value),rate:units(el('pay-rate').value),premiumMinutes:Number(el('pay-premium-minutes').value),premiumRate:units(el('pay-premium-rate').value),commission:units(el('pay-commission').value),withheld:units(el('pay-withheld').value),employer:kind==='contractor'?0:units(el('pay-employer').value)});
+}
+function payrollPreview(){
+ const contractor=el('pay-kind').value==='contractor';el('pay-employer').disabled=contractor;el('pay-employer-day').disabled=contractor;
+ try{const p=readPayroll();el('payroll-result').innerHTML=table(['Estimación por periodo','Importe'],[['Bruto',p.gross],['Neto a pagar',p.net],['Retenciones a remitir',p.withheld],['Costos patronales adicionales',p.employer],['Costo total a reservar',p.total]].map(([k,v])=>row([k,money(v)])));el('payroll-save').disabled=false;}
+ catch(e){el('payroll-result').textContent=e.message;el('payroll-save').disabled=true;}
+}
+el('payroll-open').addEventListener('click',()=>{
+ if(!ready||!payrollEnabled())return;payrollEpoch=cloudEpoch;el('payroll-form').reset();
+ const accounts=options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
+ for(const id of ['pay-account','pay-tax-account'])el(id).innerHTML='<option value="">Selecciona cuenta</option>'+accounts;
+ el('pay-day').value=localDay();el('payroll-message').textContent='';payrollPreview();el('payroll-modal').showModal();
+});
+for(const id of ['payroll-close','payroll-cancel'])el(id).addEventListener('click',()=>el('payroll-modal').close());
+el('payroll-form').addEventListener('input',payrollPreview);
+el('payroll-form').addEventListener('submit',event=>{
+ event.preventDefault();if(!ready||payrollEpoch!==cloudEpoch)return;
+ try{
+ const estimate=readPayroll(),day=el('pay-day').value,kind=el('pay-kind').value;
+ if(day<localDay()||!el('pay-account').value||(estimate.withheld||estimate.employer)&&!el('pay-tax-account').value)throw Error('Selecciona fecha futura o de hoy y las cuentas de pago.');
+ const next=payrollCalendarPlan(state,{code:el('pay-code').value,label:el('pay-label').value,kind,day,remitDay:el('pay-remit-day').value,employerDay:el('pay-employer-day').value,account:Number(el('pay-account').value),taxAccount:Number(el('pay-tax-account').value),estimate});
+ if(!confirm('Programar '+money(estimate.total)+' en compromisos de calendario. No vuelvas a registrar estos mismos compromisos. No se mueve dinero. ¿Continuar?'))return;
+ if(save(next)){el('payroll-modal').close();render();say('Compromisos de nómina programados. Registra los desembolsos reales por separado y marca cada compromiso pagado.');}
+ else el('payroll-message').textContent=el('status').textContent;
+ }catch(e){el('payroll-message').textContent=e.message;}
 });
 
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
