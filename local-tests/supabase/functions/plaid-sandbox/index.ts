@@ -1,4 +1,5 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
+import {linkBankExisting} from '../_shared/bank-reconciliation.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 const allowed=(origin:string)=>/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
@@ -67,7 +68,12 @@ Deno.serve(async req=>{
      a.bucket=i;a.bucketName=i===null?null:moneyRow.data.accounts[i];
     }else {
      if(body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
+     if(body.kind==='link_existing'){
+      linkBankExisting(doc,item,body,moneyRow.data,()=>crypto.randomUUID());
+      financial=moneyRow.data;financialRevision=moneyRow.updated_at;
+     }else{
      if(review(item,body,moneyRow.data)){financial=moneyRow.data;financialRevision=moneyRow.updated_at;}
+     }
     }
    } else if(body.action==='disconnect') {
     try {await plaid('/item/remove',{access_token:await crypt(item.token,true)});}
