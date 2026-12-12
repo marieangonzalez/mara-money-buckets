@@ -531,8 +531,8 @@ body.cloud-locked #home-overview { display:none; }
 <label>Fecha <input id="day" type="date" required></label>
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
-<label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
-<div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
+<label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="ivu-sale">Venta cobrada con IVU: separar impuesto y repartir venta</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
+<div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
 </section>
@@ -544,7 +544,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Cuenta de donde salió <select id="expense-account" required></select></label>
 <label>Concepto <input id="expense-note" type="text" maxlength="120" placeholder="Almuerzo" required></label>
 <label>Categoría del gasto <select id="expense-category"></select></label>
-<button id="save-expense">Registrar gasto</button>
+<label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label><button id="save-expense">Registrar gasto</button>
 </form>
 </section>
 </div>
@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
 <p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
@@ -1860,6 +1860,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
+  ivuTicket=null;el('ivu-sale-account').replaceChildren();el('ivu-sale-approve').checked=false;el('ivu-sale-options').hidden=true;el('smart-ivu-summary').replaceChildren();
   goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
@@ -2138,15 +2139,17 @@ function selectedIncomeRates(day,source) {
     ? state.accounts.map((_,index)=>index===source?10000:0) : [...incomeRates(day)];
 }
 
-let adaptiveTicket=null;
+let adaptiveTicket=null,ivuTicket=null;
 function adaptiveSelected(){return el('income-allocation').value==='adaptive'&&el('source').value!==''&&!isManaged(state,Number(el('source').value));}
 function renderPreview() {
-  adaptiveTicket=null;el('adaptive-approve').checked=false;
+  adaptiveTicket=null;ivuTicket=null;el('adaptive-approve').checked=false;el('ivu-sale-approve').checked=false;
   el('save-entry').disabled=!ready||!activeIndices().length;
   el('save-entry').textContent=el('income-allocation').value==='direct'?'Registrar aporte en esta cuenta':'Registrar y repartir';
   el('income-allocation').querySelector('option[value="adaptive"]').disabled=!state.smartFinance;
   if(!state.smartFinance&&el('income-allocation').value==='adaptive')el('income-allocation').value='split';
+  const ivu=el('income-allocation').value==='ivu-sale';el('ivu-sale-options').hidden=!ivu;
   const adaptive=adaptiveSelected();el('adaptive-options').hidden=!adaptive;
+  if(ivu){renderIvuPreview();return;}
   if(adaptive){renderAdaptivePreview();return;}
   const day = el('day').value;
   const rates = selectedIncomeRates(day,el('source').value===''?-1:Number(el('source').value));
@@ -2223,7 +2226,7 @@ function renderHistory(openEntryIndex) {
       const action = move && !entry.archived && !entry.cancelled?.includes(index) ? transferButton(entry,entryIndex,index) : '';
       return row([bucketLabel(index),pct(entry.rates[index]),cash(part),stateChip(status,move ? (entry.done[index] ? 'done' : 'pending') : 'neutral'),action]);
     });
-    return heading+'<details '+(entryIndex === openEntryIndex ? 'open' : '')+'><summary>'+(entry.external?'Aportación externa ':entry.adaptive?'Ingreso adaptativo ':'Ingreso ')+(entryIndex+1)+' · '+money(entry.amount)+' · '+pending+' pendientes</summary><p>Ingreso recibido en <strong>'+safe(state.accounts[entry.source])+'</strong>.'+(entry.archived ? ' Anterior al restablecimiento.' : '')+'</p>'+removeButton('entries',entryIndex,'Eliminar ingreso')+table(['Bucket','Porcentaje','Importe','Estado','Acción'],rows)+'</details>';
+    return heading+'<details '+(entryIndex === openEntryIndex ? 'open' : '')+'><summary>'+(entry.external?'Aportación externa ':entry.ivu?'Venta con IVU ':entry.adaptive?'Ingreso adaptativo ':'Ingreso ')+(entryIndex+1)+' · '+money(entry.amount)+' · '+pending+' pendientes</summary><p>Ingreso recibido en <strong>'+safe(state.accounts[entry.source])+'</strong>.'+(entry.archived ? ' Anterior al restablecimiento.' : '')+'</p>'+removeButton('entries',entryIndex,'Eliminar ingreso')+table(['Bucket','Porcentaje','Importe','Estado','Acción'],rows)+'</details>';
   }).join('') : '<p class="muted">Todavía no hay ingresos registrados.</p>';
 }
 function renderExpenses() {
@@ -2649,7 +2652,7 @@ function renderSmartDashboard(){
 }
 
 function render(openEntryIndex) {
-  renderSmartShared();
+  renderSmartShared();renderIvuSummary();
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
@@ -3363,7 +3366,10 @@ el('expense').addEventListener('submit',event => {
     say('Se alcanzó el límite de gastos de esta copia.',true);
     return;
   }
-  if (save({...state,expenses:[...state.expenses,{day,amount,account,note,category}]})) {
+  let expense={day,amount,account,note,category};
+  try{if(el('ivu-payment').checked){if(day>localDay())throw Error('Registra el pago después de realizarlo.');expense=ivuPaymentRecord(state,expense);}else if(isIvu(state,account))throw Error('Usa esta cuenta solo para remitir IVU o conciliar transferencias.');}catch(e){say(e.message,true);return;}
+  if (save({...state,expenses:[...state.expenses,expense]})) {
+    el('ivu-payment').checked=false;
     el('expense-amount').value = '';
     el('expense-note').value = '';
     el('expense-category').value = '';
@@ -3395,6 +3401,36 @@ for (const link of document.querySelectorAll('a[href="#settings"]')) {
 }
 el('source').addEventListener('change',renderPreview);
 el('income-allocation').addEventListener('change',()=>{el('save-entry').textContent=el('income-allocation').value==='direct'?'Registrar aporte en esta cuenta':'Registrar y repartir';renderPreview();});
+function renderIvuPreview(){
+ const selector=el('ivu-sale-account'),old=selector.value;
+ selector.innerHTML='<option value="">Selecciona una cuenta de IVU</option>'+options(activeIndices().filter(i=>isIvu(state,i)));
+ selector.value=[...selector.options].some(o=>o.value===old)?old:'';
+ el('save-entry').disabled=true;el('save-entry').textContent='Registrar venta con IVU';
+ el('plan').textContent='Solo la venta antes del IVU se distribuye por porcentajes habituales.';
+ try{
+  if(!ready||!cloudUser||cloudConflict)throw Error('Revisa tu sesión y sincronización.');
+  const day=el('day').value,amount=units(el('amount').value),tax=units(el('ivu-sale-tax').value),source=Number(el('source').value),account=Number(selector.value);
+  if(!selector.value||!el('source').value||day>localDay())throw Error('Selecciona las cuentas y una fecha de cobro real.');
+  const entry=ivuSaleProposal(state,{day,amount,source,tax,account,rates:incomeRates(day),engine:SmartFinance.allocateTaxedSale});
+  el('preview').innerHTML='<h4>Venta antes de IVU: '+money(amount-tax)+'</h4><p>IVU recaudado: '+money(tax)+' · Depósito total: '+money(amount)+'</p>'+table(['Cuenta','Asignación','Acción'],activeIndices().map(i=>row([bucketLabel(i),money(entry.parts[i]),i===source?'Dejar en origen':entry.parts[i]?'Transferencia pendiente':'Sin movimiento'])));
+  ivuTicket={entry,epoch:cloudEpoch,user:cloudUser.id,state:JSON.stringify(state)};
+ }catch(e){el('preview').textContent=e.message;}
+}
+function checkIvuTicket(){
+ const t=ivuTicket,e=t?.entry;
+ if(!t||!ready||!cloudUser||cloudConflict||!el('ivu-sale-approve').checked||t.epoch!==cloudEpoch||t.user!==cloudUser.id||t.state!==JSON.stringify(state)||e.day!==el('day').value||e.amount!==units(el('amount').value)||e.ivu.amount!==units(el('ivu-sale-tax').value)||String(e.source)!==el('source').value||String(e.ivu.account)!==el('ivu-sale-account').value)throw Error('Revisa y aprueba nuevamente la venta.');
+ return e;
+}
+function renderIvuSummary(){
+ if(!ready){el('smart-ivu-summary').replaceChildren();return;}
+ const {posted}=balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers);
+ const rows=ivuLedger(state);
+ el('smart-ivu-summary').innerHTML=rows.length?table(['Cuenta','Recaudado','Remitido','Pendiente de remitir','Transferencia pendiente','Saldo registrado'],rows.map(r=>row([safe(state.accounts[r.account]),money(r.collected),money(r.paid),money(r.outstanding),money(r.pendingTransfer),money(posted[r.account])]))):'<p class="muted">Todavía no hay movimientos de IVU registrados.</p>';
+}
+el('ivu-sale-tax').addEventListener('input',renderPreview);
+el('ivu-sale-account').addEventListener('change',renderPreview);
+el('ivu-sale-approve').addEventListener('change',()=>{el('save-entry').disabled=!ivuTicket||!el('ivu-sale-approve').checked;});
+
 function renderAdaptivePreview(){
   const day=el('day').value,amount=units(el('amount').value),source=Number(el('source').value);
   const select=el('adaptive-overflow'),previous=select.value;
@@ -3441,15 +3477,18 @@ el('entry').addEventListener('submit',event => {
     return;
   }
   const rates = selectedIncomeRates(day,source);
+  if(isIvu(state,source)){say('No registres ingresos ordinarios en la cuenta dedicada al IVU. Usa transferencias para fondearla.',true);return;}
   if(isManaged(state,source)&&day>localDay()){say('Registra la aportación externa después de recibirla.',true);return;}
-  if(!adaptiveSelected()&&!isManaged(state,source)&&rates.some((r,i)=>r&&isManaged(state,i))){say('Las cuentas de terceros deben tener 0% en el reparto propio.',true);return;}
+  if(!adaptiveSelected()&&!isManaged(state,source)&&rates.some((r,i)=>r&&(isManaged(state,i)||isIvu(state,i)))){say('Las cuentas de terceros deben tener 0% en el reparto propio.',true);return;}
   let entry;
-  if(adaptiveSelected()){
+  if(el('income-allocation').value==='ivu-sale'){
+    try{entry=checkIvuTicket();}catch(e){renderPreview();say(e.message,true);return;}
+  }else if(adaptiveSelected()){
     try{entry=checkAdaptiveTicket();}catch(e){renderPreview();say(e.message,true);return;}
   }else entry={day,amount,source,rates,parts:allocate(amount,rates),done:state.accounts.map(()=>false),...(isManaged(state,source)?{external:true}:{})};
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('amount').value = '';el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
+    el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say(entry.adaptive?'Ingreso registrado con el reparto exacto aprobado. Realiza y concilia las transferencias pendientes.':'Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
