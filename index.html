@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group" aria-labelledby="special-accounts-title">
 <h2 id="special-accounts-title">Finanzas de pareja</h2>
 <div class="workspace-grid">
-<section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-recovery" aria-labelledby="smart-recovery-title"><h3 id="smart-recovery-title">Smart Recovery · Recuperación financiera</h3><p class="muted">Evalúa si tus ingresos previstos cubren tus necesidades y compromisos, incluso si disminuyen. No modifica el reparto, las deudas ni las obligaciones. No sustituye asesoramiento financiero o legal.</p><button id="recovery-open" type="button">Preparar mi plan de recuperación</button></section><section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
 <p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
@@ -1016,6 +1016,19 @@ body.cloud-locked #home-overview { display:none; }
 <p class="muted">Simula un préstamo de tasa fija con interés mensual sobre saldo y pagos al final de cada mes. No incluye interés diario, comisiones, seguros, mora, tasa variable ni penalidades por prepago. Verifica con el acreedor cómo se aplican los pagos adicionales. No modifica la cuota contractual.</p>
 <div id="debt-result" role="status" aria-live="polite"></div><div class="actions"><button id="debt-save" type="submit">Guardar préstamo / actualizar saldo confirmado</button><button id="debt-schedule" type="button" class="secondary">Programar próxima cuota guardada</button><button id="debt-cancel" type="button" class="secondary">Cerrar</button></div></form>
 <p class="muted">Programa una cuota solo si no existe ya en tu calendario. El importe contractual no incluye el extra simulado. Al pagar, registra el desembolso real una vez, marca la obligación pagada y actualiza el saldo según el acreedor. Guardar saldo no registra un gasto ni liquida el calendario.</p><p id="debt-message" role="status"></p></dialog>
+<dialog id="recovery-modal" class="goal-plan-modal" aria-labelledby="recovery-title"><div class="bucket-modal-header"><h2 id="recovery-title">Smart Recovery · Presupuesto preventivo</h2><button id="recovery-close" type="button" class="secondary" aria-label="Cerrar recuperación">×</button></div>
+<p class="muted">Simulación temporal. Todos los compromisos propios registrados dentro del horizonte (incluidos vencidos) se consideran; marca los esenciales para ver su cobertura por separado. No implica que debas omitir otros pagos obligatorios.</p>
+<form id="recovery-form"><div class="goal-plan-income"><label>Horizonte<select id="recovery-days"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
+<label>Ingresos futuros utilizables del periodo ($)<input id="recovery-income" inputmode="decimal" required value="0.00"></label>
+<label>Necesidades esenciales aún no registradas ($)<input id="recovery-essential" inputmode="decimal" required value="0.00"></label>
+<label>Otras obligaciones aún no registradas ($)<input id="recovery-required" inputmode="decimal" required value="0.00"></label>
+<label>Aportación adicional al fondo de emergencia ($)<input id="recovery-buffer" inputmode="decimal" required value="0.00"></label>
+<label>Gastos opcionales adicionales ($)<input id="recovery-optional" inputmode="decimal" required value="0.00"></label>
+<label>Reducción de ingresos en escenario difícil (%)<input id="recovery-stress" type="number" min="0" max="100" step="1" required value="20"></label></div>
+<p class="muted">Usa ingresos propios futuros, sin préstamos nuevos, IVU recaudado ni aportaciones de terceros. Descuenta costos del negocio y contribuciones que no vuelvas a incluir como obligaciones. No sumes gastos ya registrados en el calendario. No se añade saldo bancario al ingreso ni se presupone que los ahorros estén disponibles.</p>
+<label class="backup-check"><input id="recovery-restricted" type="checkbox"> Existen restricciones legales o contractuales sobre el uso de mis fondos o pagos adicionales</label>
+<h3>Necesidades esenciales del calendario</h3><div id="recovery-bills"></div><p class="muted">Los demás compromisos permanecen en el presupuesto. Esta clasificación es solo para la simulación y no altera su orden legal o contractual.</p><button type="submit">Evaluar mi recuperación</button><button id="recovery-cancel" type="button" class="secondary">Cerrar</button></form>
+<div id="recovery-result" role="status" aria-live="polite"></div><p id="recovery-message" role="status"></p></dialog>
 <p id="status" class="note" role="status" aria-live="polite"></p>
 </main>
 <footer class="assessment-footer">
@@ -1800,6 +1813,31 @@ function debtSummary(data){
  return {loans:sum(loans.map(d=>d.balance)),cards:sum(cards.map(c=>c.balance)),monthly:sum(loans.filter(d=>d.balance>0).map(d=>d.payment)),cardsMinimum:sum(cards.filter(c=>c.balance>0).map(c=>c.minimum||0)),missingMinimum:cards.filter(c=>c.balance>0&&c.minimum===null).length};
 }
 
+function recoveryCalendar(data,day,days,essentialIds=[]){
+ if(!billDay(day)||!boundedInt(days,1,90)||!billDay(shiftBillDay(day,days))||!Array.isArray(essentialIds)||essentialIds.some(id=>typeof id!=='string'))throw Error('Revisa el horizonte y los compromisos.');
+ const removed=data.removedAccounts||[];
+ const forecast=billForecast(data.bills,[],removed,day,days);
+ const own=forecast.rows.filter(r=>r.required>0&&(r.bill.account===null||removed.includes(r.bill.account)||!isManaged(data,r.bill.account)));
+ const rows=own.map(r=>({id:r.bill.id,name:r.bill.name,account:r.bill.account,due:r.bill.due,amount:r.required,overdue:r.overdue,essential:essentialIds.includes(r.bill.id),unassigned:r.bill.account===null||removed.includes(r.bill.account)}));
+ const essential=sum(rows.filter(r=>r.essential).map(r=>r.amount)),required=sum(rows.filter(r=>!r.essential).map(r=>r.amount));
+ return {rows,essential,required,until:forecast.until,unassigned:sum(rows.filter(r=>r.unassigned).map(r=>r.amount)),excluded:sum(forecast.rows.filter(r=>r.required>0&&r.bill.account!==null&&!removed.includes(r.bill.account)&&isManaged(data,r.bill.account)).map(r=>r.required))};
+}
+function recoverySnapshot(data,day,days,essentialIds=[]){
+ const calendar=recoveryCalendar(data,day,days,essentialIds);
+ const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+ const outgoing=data.accounts.map(()=>0);
+ for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))outgoing[e.source]+=e.parts[i];
+ const groups=new Map();
+ for(const r of calendar.rows)if(!r.unassigned)groups.set(r.account,(groups.get(r.account)||0)+r.amount);
+ const ivu=ivuLedger(data),accounts=data.accounts.map((name,i)=>{
+  if(data.removedAccounts?.includes(i)||isManaged(data,i))return null;
+  const rule=data.smartFinance?.rules.find(r=>r.account===i),adjusted=posted[i]-outgoing[i];
+  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0);
+  return {account:i,name,adjusted,obligations,missing:Math.max(0,obligations-adjusted)};
+ }).filter(Boolean);
+ return {...calendar,accounts,currentGap:calendar.unassigned+sum(accounts.map(a=>a.missing)),ivuOutstanding:sum(ivu.map(r=>r.outstanding)),debt:debtSummary(data)};
+}
+
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&data.smartSchema!==1)throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
@@ -1993,6 +2031,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
+  el('recovery-modal').close();el('recovery-form').reset();for(const id of ['recovery-bills','recovery-result','recovery-message'])el(id).replaceChildren();
   el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
   el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
   el('business-modal').close();el('business-item-form').reset();el('business-stock-form').reset();for(const id of ['business-summary','business-detail','business-message','business-item-select','business-account'])el(id).replaceChildren();el('business-sale').checked=false;el('business-expense').checked=false;
@@ -2790,7 +2829,7 @@ function renderSmartDashboard(){
 }
 
 function render(openEntryIndex) {
-  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();renderDebt();
+  renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();renderDebt();el('recovery-open').disabled=!ready;
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
@@ -4382,6 +4421,33 @@ el('debt-schedule').addEventListener('click',()=>{
  if(!confirm('¿Programar la próxima cuota contractual de '+money(d.payment)+'? Confirma que no existe otra obligación por este mismo pago.'))return;
  if(save(debtCalendarPlan(state,d.id))){render();el('debt-message').textContent='Cuota programada; no se ha registrado ningún desembolso.';}else el('debt-message').textContent=el('status').textContent;
  }catch(e){el('debt-message').textContent=e.message;}
+});
+
+let recoveryEpoch=-1;
+function recoverySelected(){return [...el('recovery-bills').querySelectorAll('input:checked')].map(i=>i.value);}
+function recoveryRefresh(){
+ const selected=recoverySelected(),calendar=recoveryCalendar(state,localDay(),Number(el('recovery-days').value),selected);
+ el('recovery-bills').innerHTML=calendar.rows.length?calendar.rows.map(r=>'<label class="backup-check"><input type="checkbox" value="'+safe(r.id)+'"'+(r.essential?' checked':'')+'> '+safe(r.name)+' · '+money(r.amount)+(r.overdue?' · incluye vencidos':'')+(r.unassigned?' · sin cuenta activa':'')+'</label>').join(''):'<p class="muted">No hay compromisos propios registrados en este horizonte.</p>';
+}
+el('recovery-open').addEventListener('click',()=>{
+ if(!ready)return;recoveryEpoch=cloudEpoch;el('recovery-form').reset();el('recovery-bills').replaceChildren();el('recovery-result').replaceChildren();el('recovery-message').textContent='';recoveryRefresh();el('recovery-modal').showModal();
+});
+for(const id of ['recovery-close','recovery-cancel'])el(id).addEventListener('click',()=>el('recovery-modal').close());
+el('recovery-days').addEventListener('change',recoveryRefresh);
+el('recovery-form').addEventListener('input',()=>{el('recovery-result').replaceChildren();el('recovery-message').textContent='Vuelve a evaluar con los datos actualizados.';});
+el('recovery-form').addEventListener('submit',event=>{
+ event.preventDefault();el('recovery-result').replaceChildren();if(!ready||recoveryEpoch!==cloudEpoch)return;
+ try{
+ const days=Number(el('recovery-days').value),d=recoverySnapshot(state,localDay(),days,recoverySelected());
+ const amount=id=>{const n=units(el(id).value);if(!boundedInt(n,0,maxIncome))throw Error('Revisa los importes de la simulación.');return n;};
+ const r=SmartFinance.recoveryBudget({income:amount('recovery-income'),essential:d.essential+amount('recovery-essential'),required:d.required+amount('recovery-required'),buffer:amount('recovery-buffer'),discretionary:amount('recovery-optional'),stress:Number(el('recovery-stress').value),restricted:el('recovery-restricted').checked});
+ const a=r.normal,b=r.stressed,compare=(label,x,y)=>row([label,money(x),money(y)]);
+ const results=table(['Presupuesto hasta '+safe(d.until),'Normal','Ingresos reducidos'],[compare('Ingreso previsto',a.income,b.income),compare('Necesidades esenciales',a.essentials.amount,b.essentials.amount),compare('Otros compromisos',a.obligations.amount,b.obligations.amount),compare('Faltante de necesidades y compromisos',a.requiredGap,b.requiredGap),compare('Aportación al fondo de emergencia cubierta',a.reserve.funded,b.reserve.funded),compare('Gastos opcionales cubiertos',a.optional.funded,b.optional.funded),compare('Margen después de todo lo previsto',a.margin,b.margin),compare('Excedente presupuestario por revisar',a.remaining,b.remaining)]);
+ const guidance=a.requiredGap?'Los ingresos previstos no cubren tus necesidades y compromisos. Revisa importes, gastos opcionales y opciones de asistencia o acuerdos con tus acreedores; no suspendas pagos por esta simulación.':b.requiredGap?'El escenario difícil deja compromisos sin cubrir. Revisa gastos adicionales y prepara un colchón antes de asumir nuevas deudas.':a.margin<0||b.margin<0?'Las metas adicionales o gastos opcionales superan el margen de algún escenario. Revisa su importe sin afectar compromisos.':'Ambos escenarios cubren los importes introducidos; revisa los vencimientos, otras obligaciones y reservas antes de decidir.';
+ const gaps=d.accounts.filter(x=>x.missing);
+ el('recovery-result').innerHTML='<h3>Plan de recuperación</h3>'+results+'<p>'+safe(guidance)+'</p><h3>Cobertura registrada hoy (separada del presupuesto futuro)</h3><p>Faltante por cuenta, incluyendo reservas protegidas e IVU: '+money(d.currentGap)+'. No se cuentan entradas pendientes.</p>'+(gaps.length?table(['Cuenta','Saldo ajustado','Compromisos/reservas','Faltante'],gaps.map(x=>row([safe(x.name),money(x.adjusted),money(x.obligations),money(x.missing)]))):'')+(d.unassigned?'<p class="note">Compromisos sin cuenta activa: '+money(d.unassigned)+'.</p>':'')+(d.excluded?'<p class="muted">Compromisos asignados a fondos de terceros excluidos: '+money(d.excluded)+'.</p>':'')+(d.ivuOutstanding?'<p class="note">IVU pendiente registrado: '+money(d.ivuOutstanding)+'. No es ingreso utilizable; revisa su cobertura y cualquier diferencia no presupuestada.</p>':'')+'<h3>Revisión de deudas y contribuciones</h3><p>Cuotas mensuales de préstamos informadas: '+money(d.debt.monthly)+' · mínimos de tarjetas informados: '+money(d.debt.cardsMinimum)+'. Comprueba que cada vencimiento esté en el calendario o en otras obligaciones no registradas; estas cifras no se suman automáticamente. '+(d.debt.missingMinimum?'Existen tarjetas sin mínimo registrado. ':'')+'Incluye pagos fiscales, nómina y demás obligaciones que correspondan.</p>'+(r.restricted?'<p class="note">No se proponen aportaciones adicionales a deudas ni cambios de reparto. Revisa las restricciones con tu abogado o profesional antes de actuar.</p>':'<p class="muted">Antes de destinar un excedente a ahorros o deudas, verifica cobertura por fecha, obligaciones no registradas y condiciones contractuales. No se aprueba ni ejecuta ningún pago.</p>')+'<p class="muted">La cobertura agregada no garantiza liquidez por fecha. Usa Smart Protection para revisar el flujo de efectivo. Esta simulación no guarda datos ni modifica balances.</p>';
+ el('recovery-message').textContent='Evaluación calculada con los datos actuales; no se guardó ningún movimiento.';
+ }catch(e){el('recovery-message').textContent=e.message;}
 });
 
 el('report-scope').addEventListener('change',()=>renderReportOptions(true));
