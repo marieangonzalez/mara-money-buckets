@@ -21,7 +21,7 @@ begin
     current_data - 'expenses',
     current_data - 'manualTransfers',
     current_data || '{"smartSchema":1}'::jsonb,
-    current_data || '{"smartSchema":3}'::jsonb,
+    current_data || '{"smartSchema":4}'::jsonb,
     current_data - 'business',
     current_data - 'debts',
     current_data - 'subBuckets',
@@ -42,6 +42,13 @@ begin
   begin
     update smart_format_fixture set data=legacy where id=1;
     raise exception 'Downgrade after reset accepted';
+  exception when check_violation then
+    if sqlerrm not like 'SMART_SCHEMA:%' then raise; end if;
+  end;
+  update smart_format_fixture set data=current_data || '{"smartSchema":3}'::jsonb where id=3;
+  begin
+    update smart_format_fixture set data=current_data where id=3;
+    raise exception 'Reconciliation format downgrade accepted';
   exception when check_violation then
     if sqlerrm not like 'SMART_SCHEMA:%' then raise; end if;
   end;
