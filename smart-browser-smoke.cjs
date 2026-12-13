@@ -41,6 +41,26 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.deepEqual(guidance.result,['overdue','unassigned','tax','ownAccount','setup','recordBills','personalRole','review']);
     assert.equal(guidance.unchanged,true);
+    assert.equal(await page.locator('#home-diagnosis').getAttribute('data-status'),'incomplete');
+    assert.match(await page.locator('#home-summary').innerText(),/Por revisar/);
+    const diagnoses=await page.evaluate(()=>{
+      const original=JSON.stringify(state),d=smartDashboard(state,localDay());
+      const billData={...state,bills:[{due:localDay(),account:1}]};
+      const full={...d,configured:true,required:100000,covered:100000,shortfall:0,unassigned:0,personalMargin:5000,notices:[]};
+      const diagnose=(overrides={},data=billData)=>smartPreventiveDiagnosis(data,{...full,...overrides});
+      return {incomplete:diagnose({},state),covered:diagnose(),risk:diagnose({shortfall:100}),overdue:diagnose({notices:[{kind:'overdue'}]}),unassigned:diagnose({unassigned:100}),review:diagnose({notices:[{kind:'pending'}]}),tax:diagnose({notices:[{kind:'tax'}]}),ivu:diagnose({notices:[{kind:'ivu'}]}),shared:diagnose({notices:[{kind:'shared'}]}),noCommitments:diagnose({required:0,covered:0}),rounding:diagnose({required:10000,covered:9999,shortfall:1}),missingProfile:diagnose({configured:false}),missingRole:diagnose({personalMargin:null}),unchanged:original===JSON.stringify(state)};
+    });
+    assert.equal(diagnoses.covered.status,'covered');
+    assert.equal(diagnoses.covered.personalMargin,5000);
+    assert.equal(diagnoses.covered.coverage,100);
+    for(const key of ['risk','overdue','unassigned'])assert.equal(diagnoses[key].status,'risk');
+    for(const key of ['review','tax','ivu','shared'])assert.equal(diagnoses[key].status,'review');
+    for(const key of ['incomplete','missingProfile','missingRole'])assert.equal(diagnoses[key].status,'incomplete');
+    assert.equal(diagnoses.noCommitments.status,'noCommitments');
+    assert.equal(diagnoses.noCommitments.coverage,null);
+    assert.equal(diagnoses.rounding.coverage,99);
+    for(const key of ['risk','overdue','unassigned','review','tax','ivu','shared','incomplete','missingProfile','missingRole','noCommitments'])assert.equal(diagnoses[key].personalMargin,null);
+    assert.equal(diagnoses.unchanged,true);
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
@@ -546,6 +566,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
     assert.equal(await page.locator('#home-summary').innerText(),'');
+    assert.equal(await page.locator('#home-diagnosis').count(),0);
     assert.equal(await page.locator('#home-next-action').isHidden(),true);
     assert.equal(await page.locator('#home-next-action-content').innerText(),'');
     assert.equal(await page.locator('#sub-summary').innerText(),'');
