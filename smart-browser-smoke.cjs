@@ -55,6 +55,30 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{state=window.startFixture;delete window.startFixture;renderGettingStarted();});
     assert.equal(Number(await page.locator('#getting-started progress').getAttribute('value')),stepsBefore);
     await page.locator('#getting-started > summary').click();
+    await page.locator('#practice-learning > summary').click();
+    const beforePractice=await page.evaluate(()=>JSON.stringify(state));
+    const storageBeforePractice=await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+    await page.locator('#practice-open').click();
+    assert.equal(await page.locator('#practice-modal').evaluate(e=>e.open),true);
+    assert.match(await page.locator('#practice-bills-money').innerText(),/150[.,]00/);
+    assert.match(await page.locator('#practice-savings-money').innerText(),/37[.,]50/);
+    assert.match(await page.locator('#practice-personal-money').innerText(),/62[.,]50/);
+    await page.locator('#practice-amount').fill('0.01');
+    assert.equal(await page.evaluate(()=>practiceAmounts(1,60,15).reduce((a,b)=>a+b,0)),1);
+    assert.equal(await page.evaluate(()=>practiceAmounts(101,33,33).reduce((a,b)=>a+b,0)),101);
+    await page.locator('#practice-bills').focus();
+    await page.keyboard.press('End');
+    assert.equal(await page.locator('#practice-personal-percent').innerText(),'0%');
+    await page.locator('#practice-amount').fill('-1');
+    assert.equal(await page.locator('#practice-error').isVisible(),true);
+    assert.equal(await page.locator('#practice-values').isHidden(),true);
+    await page.locator('#practice-reset').click();
+    assert.equal(await page.locator('#practice-amount').inputValue(),'250');
+    await page.locator('#practice-done').click();
+    assert.equal(await page.locator('#practice-modal').evaluate(e=>e.open),false);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
+    assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
+    await page.locator('#practice-learning > summary').click();
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
       header:document.querySelector('.assessment-header').getBoundingClientRect().height,
