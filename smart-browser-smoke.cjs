@@ -124,6 +124,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
 
     await page.evaluate(()=>{location.hash='preferences-title';showView();});
     assert.equal(await page.locator('#smart-setup-section').isVisible(),true);
+    await page.locator('#settings-subnav a[href="#install-app"]').click();
+    await page.locator('#install-app').waitFor({state:'visible'});
+    await page.evaluate(()=>{el('install-app').open=true;});
+    assert.equal(await page.locator('#install-instructions').isVisible(),true);
+    assert.equal(await page.locator('#install-browser-prompt').isHidden(),true);
+    await page.evaluate(()=>{Object.defineProperty(navigator,'standalone',{configurable:true,value:true});refreshInstallMode();});
+    assert.equal(await page.locator('#install-instructions').isHidden(),true);
+    assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('app-standalone')),true);
+    assert.match(await page.locator('#install-mode-status').innerText(),/modo independiente/);
+    await page.evaluate(()=>{delete navigator.standalone;refreshInstallMode();});
+    assert.equal(await page.locator('#install-instructions').isVisible(),true);
+    assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('app-standalone')),false);
     assert.equal(await page.locator('#goal-plan-section').isHidden(),true);
     await page.locator('#settings-subnav a[href="#goal-plan-section"]').click();
     await page.locator('#goal-plan-section').waitFor({state:'visible'});
