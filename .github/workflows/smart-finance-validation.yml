@@ -1,7 +1,7 @@
 name: Smart finance validation
 on:
   push:
-    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review, feature/mobile-setup-polish, feature/smart-setup-sections, feature/banking-pilot-interface, feature/smart-banking-workspace, feature/organized-app-navigation, feature/focused-workspaces, feature/profile-aware-forms, feature/compact-financial-history, feature/ux-navigation-audit, feature/iphone-visual-polish, feature/compact-bucket-overview]
+    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review, feature/mobile-setup-polish, feature/smart-setup-sections, feature/banking-pilot-interface, feature/smart-banking-workspace, feature/organized-app-navigation, feature/focused-workspaces, feature/profile-aware-forms, feature/compact-financial-history, feature/ux-navigation-audit, feature/iphone-visual-polish, feature/compact-bucket-overview, feature/compact-home-priorities]
   workflow_dispatch:
 permissions:
   contents: read
