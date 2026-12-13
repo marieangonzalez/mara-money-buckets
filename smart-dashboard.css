@@ -287,3 +287,10 @@ body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby
 .form-options label{margin:6px 0}
 .form-options:has(input:checked)>summary::after{content:" · Clasificación activa";color:#713b83;font-size:.78rem}
 #mobile-more-links [hidden],.form-options[hidden]{display:none!important}
+
+/* Financial history pagination uses original record indexes and never limits totals or exports. */
+.financial-list-toolbar,.financial-list-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0;font-size:.85rem}
+.financial-list-toolbar label{display:flex;align-items:center;gap:8px}
+.financial-list-toolbar select{width:auto;min-width:62px}
+.financial-list-pagination span{font-variant-numeric:tabular-nums}
+.financial-list-toolbar[hidden],.financial-list-pagination[hidden]{display:none!important}
