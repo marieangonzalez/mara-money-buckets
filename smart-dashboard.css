@@ -119,3 +119,26 @@ body.cloud-locked .smart-home .smart-public-hero{display:grid}
 #smart-modal .smart-setup-footer p:empty{display:none}
 #smart-modal .smart-setup-footer .actions{gap:8px;align-items:center}
 @media(max-width:480px){#smart-modal #smart-sections{grid-template-columns:repeat(2,minmax(0,1fr))}#smart-modal .smart-setup-footer .actions button{flex:1 1 auto;min-width:0;min-height:44px;font-size:.9rem}}
+
+/* Compact banking workspace: one panel at a time, short transaction pages. */
+.banking-workspace{min-width:0}.banking-workspace [hidden]{display:none!important}
+.bank-tabs,.bank-actions,.bank-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.bank-tabs button{flex:1 1 0;min-width:0;padding:10px 6px}
+.bank-tabs button[aria-pressed=true]{background:#713b83;color:white;border-color:#713b83}
+.bank-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+.bank-metric{border:1px solid #e8d5f5;border-radius:14px;padding:14px;background:#fff;min-width:0;overflow-wrap:anywhere}
+.bank-metric span,.bank-metric strong{display:block}.bank-metric strong{font-size:1.15rem;margin-top:5px}
+.bank-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,155px);gap:10px}
+.bank-search input,.bank-search select{width:100%;min-width:0;box-sizing:border-box}
+#bank-filter-details{margin:10px 0;padding:10px;border:1px solid #e8d5f5;border-radius:12px}
+.bank-transaction{background:#fff;padding:10px 12px;margin:6px 0;border-radius:12px}
+.bank-transaction summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px;align-items:center;cursor:pointer;list-style:none}
+.bank-transaction summary::-webkit-details-marker{display:none}
+.bank-txn-name{min-width:0;overflow-wrap:anywhere;font-weight:700}
+.bank-txn-name:before{content:"› ";color:#713b83}.bank-transaction[open] .bank-txn-name:before{content:"⌄ "}
+.bank-transaction small{display:block;font-weight:400;font-size:.78rem;color:#63556a}
+.bank-txn-amount{text-align:right;white-space:normal;overflow-wrap:anywhere}
+.bank-txn-detail{border-top:1px solid #e8d5f5;margin-top:10px;padding-top:8px}
+.bank-pagination{justify-content:space-between}.bank-pagination span{font-size:.9rem}
+#bank-message:empty{display:none}
+@media(max-width:480px){.bank-search{grid-template-columns:minmax(0,1fr)}.bank-tabs button{font-size:.85rem}.bank-pagination button{padding:8px}.bank-metric{padding:10px}}
