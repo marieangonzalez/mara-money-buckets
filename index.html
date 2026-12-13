@@ -3140,11 +3140,8 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day)){
    donor.available-=amount;need-=amount;
    allocated.set(event.account,(allocated.get(event.account)||0)+amount);
    const key=donor.account+':'+event.account,prior=moves.get(key);
-   if(prior){prior.amount+=amount;prior.sourceAfter=donor.adjusted-(donor.initialAvailable-donor.available);}
-   else{
-    if(donor.initialAvailable===undefined)donor.initialAvailable=donor.available+amount;
-    moves.set(key,{source:donor.account,destination:event.account,amount,day:event.day,sourceFloor:donor.floor,sourceAfter:donor.adjusted-(donor.initialAvailable-donor.available)});
-   }
+   if(prior)prior.amount+=amount;
+   else moves.set(key,{source:donor.account,destination:event.account,amount,day:event.day,sourceFloor:donor.floor});
   }
  }
  // All rows from a donor display its balance after the complete proposal.
