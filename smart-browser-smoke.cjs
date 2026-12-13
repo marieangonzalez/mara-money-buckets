@@ -20,6 +20,27 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       state=validate(d);cloudUser={id:'smoke-test',email:'fixture@example.invalid'};cloudUnlock();
     });
     await page.locator('#home-summary').waitFor({state:'visible'});
+    assert.equal(await page.locator('#home-next-action').isVisible(),true);
+    assert.match(await page.locator('#home-next-action-content').innerText(),/Anota tus próximas responsabilidades/);
+    assert.equal(await page.locator('#home-next-action-content a').getAttribute('href'),'#calendar-title');
+    const guidance=await page.evaluate(()=>{
+      const d=smartDashboard(state,localDay()),original=JSON.stringify(state);
+      const pick=(notices,overrides={},data=state)=>smartPreventiveNextAction(data,{...d,...overrides,notices}).kind;
+      const billData={...state,bills:[{due:localDay(),account:1}]};
+      const result=[
+        pick([{kind:'setup'},{kind:'shortfall'},{kind:'overdue'}]),
+        pick([{kind:'shortfall'},{kind:'unassigned'}]),
+        pick([{kind:'pending'},{kind:'tax'}]),
+        pick([],{accounts:[],configured:true}),
+        pick([],{configured:false}),
+        pick([]),
+        pick([],{personalMargin:null},billData),
+        pick([],{personalMargin:100},billData)
+      ];
+      return {result,unchanged:original===JSON.stringify(state)};
+    });
+    assert.deepEqual(guidance.result,['overdue','unassigned','tax','ownAccount','setup','recordBills','personalRole','review']);
+    assert.equal(guidance.unchanged,true);
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
@@ -525,6 +546,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
     assert.equal(await page.locator('#home-summary').innerText(),'');
+    assert.equal(await page.locator('#home-next-action').isHidden(),true);
+    assert.equal(await page.locator('#home-next-action-content').innerText(),'');
     assert.equal(await page.locator('#sub-summary').innerText(),'');
     assert.equal(await page.locator('#bank-items').innerText(),'');
     assert.equal(await page.locator('#bank-connected-summary').textContent(),'');
