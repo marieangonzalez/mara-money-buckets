@@ -209,6 +209,33 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#credit-practice-modal').evaluate(e=>e.open),false);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
+    await page.locator('#variable-practice-open').click();
+    assert.equal(await page.locator('#variable-practice-modal').evaluate(e=>e.open),true);
+    assert.match(await page.locator('#variable-practice-income').innerText(),/2,050[.,]00/);
+    assert.match(await page.locator('#variable-practice-total-expenses').innerText(),/2,000[.,]00/);
+    assert.match(await page.locator('#variable-practice-end').innerText(),/150[.,]00/);
+    assert.equal(await page.locator('.variable-practice-week').count(),4);
+    await page.locator('#variable-practice-week1').fill('100');
+    await page.locator('#variable-practice-week4').fill('1200');
+    assert.match(await page.locator('#variable-practice-minimum').innerText(),/600[.,]00/);
+    assert.match(await page.locator('#variable-practice-gap').innerText(),/500[.,]00/);
+    assert.match(await page.locator('#variable-practice-end').innerText(),/400[.,]00/);
+    assert.match(await page.locator('#variable-practice-feedback').innerText(),/En alguna semana faltaría dinero/);
+    await page.locator('#variable-practice-reserve').fill('600');
+    assert.match(await page.locator('#variable-practice-gap').innerText(),/0[.,]00/);
+    await page.locator('#variable-practice-week1').fill('0');
+    assert.equal(await page.locator('#variable-practice-result').isVisible(),true);
+    await page.locator('#variable-practice-expenses').fill('0');
+    assert.equal(await page.locator('#variable-practice-error').isVisible(),true);
+    await page.locator('#variable-practice-reset').click();
+    await page.locator('#variable-practice-reserve').fill('-1');
+    assert.equal(await page.locator('#variable-practice-result').isHidden(),true);
+    await page.locator('#variable-practice-reset').click();
+    assert.equal(await page.locator('#variable-practice-week1').inputValue(),'800');
+    await page.locator('#variable-practice-done').click();
+    assert.equal(await page.locator('#variable-practice-modal').evaluate(e=>e.open),false);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
+    assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
     await page.locator('#practice-learning > summary').click();
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
