@@ -190,3 +190,43 @@ body.assessment-dashboard:not(.cloud-locked){font-size:15px;line-height:1.5}
  .assessment-dashboard:not(.cloud-locked) :is(main,dialog) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px;min-height:44px}
  .assessment-dashboard:not(.cloud-locked) .bank-transaction summary{min-height:44px}
 }
+
+/* Mobile application shell: keep the desktop layout untouched. */
+#mobile-nav,.mobile-sheet:not([open]){display:none}
+.mobile-sheet::backdrop{background:#32174180}
+@media(max-width:700px){
+ body.assessment-dashboard:not(.cloud-locked){padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+ body.assessment-dashboard:not(.cloud-locked) .assessment-header{padding:calc(10px + env(safe-area-inset-top,0px)) 14px 8px}
+ body.assessment-dashboard:not(.cloud-locked) .assessment-header h1{font-size:1.35rem}
+ body.assessment-dashboard:not(.cloud-locked) #header-tagline{font-size:.78rem}
+ body.assessment-dashboard:not(.cloud-locked) .nav-bar .primary-nav{display:none}
+ body.assessment-dashboard:not(.cloud-locked) #cloud-status-bar{font-size:.76rem;padding:4px 12px}
+ body.assessment-dashboard:not(.cloud-locked) #mobile-nav{position:fixed;z-index:20;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:5px max(5px,env(safe-area-inset-right,0px)) calc(5px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left,0px));background:#fff;border-top:1px solid #e7d8eb;box-shadow:0 -3px 14px #32174112}
+ #mobile-nav :is(a,button){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;text-decoration:none;font:700 .68rem/1.2 var(--body-font);color:#665171;min-height:52px;padding:4px 2px;background:none;border:0;border-radius:10px;min-width:0}
+ #mobile-nav [aria-current=page]{background:#f3e7f7;color:#713b83}
+ #mobile-nav #mobile-record svg{color:#86105f;width:29px;height:29px}
+ #mobile-nav :focus-visible{outline-offset:-3px}
+ .mobile-sheet[open]{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:80dvh;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));border:0;border-radius:20px 20px 0 0;background:#fff;color:#402c48;overflow:auto}
+ .mobile-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#fff;padding-bottom:10px}
+ .mobile-sheet-head h2{font-size:1.2rem;margin:0}
+ .mobile-sheet-head button{min-width:44px;min-height:44px;font-size:1.3rem}
+ .mobile-sheet-links{display:grid;gap:6px}
+ .mobile-sheet-links a{display:flex;align-items:center;min-height:46px;padding:10px 12px;border-radius:10px;background:#faf5fc;color:#542762;text-decoration:none;font-weight:700}
+ body:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title] #account-balances:not(.mobile-pane-active),
+ body:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title] .entry-grid>section:not(.mobile-pane-active),
+ body:not(.cloud-locked) main .workspace-group[aria-labelledby=special-accounts-title] .workspace-grid>section:not(.mobile-pane-active){display:none!important}
+ body[data-mobile-group=operations] main .workspace-group[aria-labelledby=special-accounts-title],
+ body[data-mobile-group=special] main .workspace-group[aria-labelledby=operations-title],
+ body[data-mobile-group=reports] main .workspace-group[aria-labelledby=credit-title],
+ body[data-mobile-group=credit] main .workspace-group[aria-labelledby=tracking-title]{display:none!important}
+ body[data-mobile-pane=account-balances] main .workspace-group[aria-labelledby=operations-title] .entry-grid{display:none}
+ body[data-mobile-pane=moves] main .workspace-group[aria-labelledby=operations-title] .entry-grid{display:none}
+ body[data-mobile-group=special] main .workspace-group[aria-labelledby=special-accounts-title]>h2{display:none}
+ body.assessment-dashboard:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title]>h2{font-size:1.1rem}
+ body.assessment-dashboard:not(.cloud-locked) .smart-home .smart-actions{margin:10px 0}
+ body.assessment-dashboard:not(.cloud-locked) main :is(#income,#spending,#moves) form{display:grid;grid-template-columns:minmax(0,1fr)}
+ body.assessment-dashboard:not(.cloud-locked) main :is(#income,#spending,#moves) form :is(input:not([type=checkbox]):not([type=radio]),select){width:100%}
+ body.assessment-dashboard:not(.cloud-locked) main dialog[open]:not(#welcome-modal){position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:88dvh;border-radius:18px 18px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+ body.assessment-dashboard:not(.cloud-locked) #status{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+ body.assessment-dashboard:not(.cloud-locked) .assessment-footer{display:none}
+}

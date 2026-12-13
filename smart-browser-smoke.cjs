@@ -27,7 +27,26 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }));
     assert.ok(density.body<=16&&density.body>=14,'Compact readable body font');
     assert.ok(density.header<150,'Compact signed-in header');
-    if(width===390)assert.ok(density.nav.every(h=>h>=44),'Mobile menu retains touch targets');
+    if(width===390){
+      assert.equal(await page.locator('.primary-nav').isHidden(),true);
+      assert.equal(await page.locator('#mobile-nav').isVisible(),true);
+      assert.ok(await page.locator('#mobile-nav').evaluate(e=>getComputedStyle(e).position==='fixed'));
+      assert.ok(await page.locator('#mobile-nav :is(a,button)').evaluateAll(es=>es.every(e=>e.getBoundingClientRect().height>=44)));
+      await page.locator('#mobile-record').click();
+      assert.equal(await page.locator('#mobile-menu-sheet').evaluate(e=>e.open),true);
+      await page.locator('#mobile-record-links a[href="#income"]').click();
+      await page.waitForFunction(()=>location.hash==='#income');
+      assert.equal(await page.locator('#income').isVisible(),true);
+      assert.equal(await page.locator('#spending').isHidden(),true);
+      assert.equal(await page.locator('#account-balances').isHidden(),true);
+      await page.locator('#mobile-more').click();
+      await page.locator('#mobile-more-links a[href="#smart-debt"]').click();
+      await page.waitForFunction(()=>location.hash==='#smart-debt');
+      assert.equal(await page.locator('#smart-debt').isVisible(),true);
+      assert.equal(await page.locator('#smart-business').isHidden(),true);
+      await page.locator('#mobile-nav a[href="#inicio"]').click();
+      await page.waitForFunction(()=>location.hash==='#inicio');
+    }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
