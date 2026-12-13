@@ -50,9 +50,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#getting-started progress').getAttribute('max'),'4');
     const stepsBefore=Number(await page.locator('#getting-started progress').getAttribute('value'));
     assert.ok(stepsBefore>=2&&stepsBefore<=3);
-    await page.evaluate(()=>{window.startFixture=state;state=initial();render();});
+    await page.evaluate(()=>{window.startFixture=state;state=initial();renderGettingStarted();});
     assert.equal(await page.locator('#getting-started progress').getAttribute('value'),'0');
-    await page.evaluate(()=>{state=window.startFixture;delete window.startFixture;render();});
+    await page.evaluate(()=>{state=window.startFixture;delete window.startFixture;renderGettingStarted();});
     assert.equal(Number(await page.locator('#getting-started progress').getAttribute('value')),stepsBefore);
     await page.locator('#getting-started > summary').click();
     const density=await page.evaluate(()=>({
@@ -86,7 +86,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       await page.locator('#home-summary').waitFor({state:'visible'});
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
-    assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
+    assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
+    assert.match(await page.locator('#home-summary').innerText(),/Dinero que falta reservar/);
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     await page.locator('.home-details > summary').click();
