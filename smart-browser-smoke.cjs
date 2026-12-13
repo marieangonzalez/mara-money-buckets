@@ -51,9 +51,20 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
      await page.evaluate(id=>{location.hash=id;showView();},anchor);
      await page.locator('#'+button).click();
      assert.equal(await page.locator('#'+modal).evaluate(e=>e.open),true,modal);
+     if(modal==='smart-modal'){
+      const layout=await page.locator('#smart-profiles label').first().evaluate(label=>{
+       const input=label.querySelector('input').getBoundingClientRect(),text=label.querySelector('span').getBoundingClientRect();
+       return input.right<=text.left+1&&input.top<text.bottom&&text.top<input.bottom;
+      });
+      assert.ok(layout,'Profile checkbox and label share a row');
+      assert.ok(await page.locator('#smart-modal').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'Smart Setup horizontal overflow');
+      assert.equal(await page.locator('#smart-modal > .bucket-modal-header').evaluate(e=>getComputedStyle(e).position),'sticky');
+     }
      await page.locator('#'+close).click();
      assert.equal(await page.locator('#'+modal).evaluate(e=>e.open),false,modal);
     }
+    await page.evaluate(()=>{location.hash='settings';showView();el('bank-connections').open=true;});
+    assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
     assert.equal(await page.locator('#home-summary').innerText(),'');
     assert.equal(await page.locator('#sub-summary').innerText(),'');

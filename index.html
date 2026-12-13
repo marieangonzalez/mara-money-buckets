@@ -4440,7 +4440,7 @@ function smartRead(){
 function smartOpen(){
   if(!ready)return;smartEpoch=cloudEpoch;
   const p=state.smartFinance;
-  el('smart-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="smart-profile-'+k+'"'+(p?.profiles.includes(k)?' checked':'')+'> '+label+'</label>').join('');
+  el('smart-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="smart-profile-'+k+'"'+(p?.profiles.includes(k)?' checked':'')+'><span>'+safe(label)+'</span></label>').join('');
   el('smart-jurisdiction').value=p?.jurisdiction||'';el('smart-horizon').value=p?.horizon||30;el('smart-default-allocation').value=p?.allocationMode||'split';
   el('smart-rules').innerHTML=activeIndices().map(i=>{
     const r=p?.rules.find(r=>r.account===i);
