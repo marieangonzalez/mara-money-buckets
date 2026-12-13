@@ -52,6 +52,15 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    assert.equal(await page.locator('.smart-month').isHidden(),true);
+    assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
+    await page.locator('.home-details > summary').click();
+    assert.equal(await page.locator('.smart-month').isVisible(),true);
+    assert.match(await page.locator('.smart-month').innerText(),/Ingresos propios del mes/);
+    await page.locator('.home-details > summary').click();
+    assert.equal(await page.locator('.smart-month').isHidden(),true);
+    assert.ok(await page.locator('.smart-next-list li').count()<=3);
+    assert.equal(await page.locator('#home-next-title ~ a[href="#calendar-title"]').isVisible(),true);
     await page.evaluate(()=>cloudMessage('Guardado en la nube ✓'));
     assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);
     assert.equal(await page.locator('#cloud-status-bar').evaluate(e=>getComputedStyle(e).position),'fixed');
