@@ -4589,7 +4589,7 @@ function renderPractice(){
  el('practice-bills').max=String(100-savings);el('practice-savings').max=String(100-bills);
  el('practice-bills-percent').textContent=bills+'%';el('practice-savings-percent').textContent=savings+'%';el('practice-personal-percent').textContent=personal+'%';
  const raw=el('practice-amount').value,cents=Math.round(Number(raw)*100);
- const valid=/^\\d+(?:\\.\\d{1,2})?$/.test(raw)&&Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000;
+ const valid=/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000;
  el('practice-error').hidden=valid;el('practice-values').hidden=!valid;
  el('practice-amount').setAttribute('aria-invalid',String(!valid));
  if(!valid)return;
