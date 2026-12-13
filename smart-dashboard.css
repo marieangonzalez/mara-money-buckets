@@ -106,3 +106,16 @@ body.cloud-locked .smart-home .smart-public-hero{display:grid}
 #welcome-modal .bucket-modal-header button{flex:none}
 #welcome-progress{font-weight:700;color:#713b83}
 #welcome-message{overflow-wrap:anywhere}
+
+/* Smart Setup sections preserve a single form and one explicit save action. */
+#smart-modal #smart-sections{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+#smart-modal #smart-sections button{min-width:0;padding:10px 4px;font-size:.9rem;overflow-wrap:anywhere;background:#f3e7f6;color:#59346a;border:1px solid #dcc8e4}
+#smart-modal #smart-sections button[aria-pressed=true]{background:#713b83;color:#fff;border-color:#713b83}
+#smart-modal [data-smart-panel]{min-width:0;max-width:100%}
+#smart-modal [data-smart-panel][hidden]{display:none!important}
+#smart-modal [data-smart-panel]>label{margin-block:12px}
+#smart-modal .smart-setup-footer{position:sticky;bottom:0;z-index:2;background:#fffaff;border-top:1px solid #e7d8eb;padding:10px 0 4px;margin-top:16px}
+#smart-modal .smart-setup-footer p{margin:0 0 8px;overflow-wrap:anywhere;font-size:.9rem}
+#smart-modal .smart-setup-footer p:empty{display:none}
+#smart-modal .smart-setup-footer .actions{gap:8px;align-items:center}
+@media(max-width:480px){#smart-modal #smart-sections{grid-template-columns:repeat(2,minmax(0,1fr))}#smart-modal .smart-setup-footer .actions button{flex:1 1 auto;min-width:0;min-height:44px;font-size:.9rem}}
