@@ -419,6 +419,7 @@ body.cloud-locked #home-overview { display:none; }
 </dialog>
 <dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
 <dialog id="practice-modal" aria-labelledby="practice-title" aria-describedby="practice-description"><div class="practice-heading"><h2 id="practice-title">Practica el reparto</h2><button type="button" id="practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="practice-description">Este es un ejemplo ficticio. No guarda movimientos, cambia saldos ni mueve dinero.</p><div class="practice-fields"><label>Dinero del ejemplo ($)<input id="practice-amount" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="250"></label><label>Para pagos y responsabilidades: <output id="practice-bills-percent">60%</output><input id="practice-bills" type="range" min="0" max="85" step="1" value="60"></label><label>Para ahorros: <output id="practice-savings-percent">15%</output><input id="practice-savings" type="range" min="0" max="40" step="1" value="15"></label></div><div id="practice-result" aria-live="polite"><p id="practice-error" role="status" hidden>Escribe una cantidad válida entre $0 y $1,000,000, con hasta dos decimales.</p><div id="practice-values"><div class="practice-bar" aria-hidden="true"><span id="practice-bar-bills"></span><span id="practice-bar-savings"></span><span id="practice-bar-personal"></span></div><dl class="practice-breakdown"><div><dt>Pagos y responsabilidades</dt><dd id="practice-bills-money"></dd></div><div><dt>Ahorros</dt><dd id="practice-savings-money"></dd></div><div><dt>Gastos personales (<span id="practice-personal-percent"></span>)</dt><dd id="practice-personal-money"></dd></div><div><dt>Total del ejemplo</dt><dd id="practice-total"></dd></div></dl><p class="muted">Los porcentajes del ejemplo suman 100%. No son una recomendación universal: primero considera tus pagos reales y lo que necesitas.</p></div></div><div class="practice-actions"><button type="button" id="practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="practice-done">Terminar práctica</button></div></dialog>
+<dialog id="budget-practice-modal" aria-labelledby="budget-practice-title" aria-describedby="budget-practice-description"><div class="practice-heading"><h2 id="budget-practice-title">Practica un presupuesto mensual</h2><button type="button" id="budget-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="budget-practice-description">Imagina un mes de ingresos y gastos. Este ejemplo no guarda movimientos ni cambia tus cuentas.</p><div class="practice-fields budget-practice-fields"><label>Dinero que recibes al mes ($)<input id="budget-practice-income" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="2000"></label><label>Gastos necesarios (renta, comida, transporte) ($)<input id="budget-practice-needs" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="1300"></label><label>Otros gastos personales ($)<input id="budget-practice-wants" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="350"></label><label>Dinero que quieres ahorrar ($)<input id="budget-practice-savings" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label></div><p id="budget-practice-error" role="status" hidden>Escribe cantidades entre $0 y $1,000,000, con hasta dos decimales.</p><div id="budget-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Total de gastos</dt><dd id="budget-practice-spent"></dd></div><div><dt>Gastos y ahorro planeado</dt><dd id="budget-practice-planned"></dd></div><div><dt id="budget-practice-balance-label">Dinero restante</dt><dd id="budget-practice-balance"></dd></div></dl><p id="budget-practice-feedback"></p></div><div class="practice-actions"><button type="button" id="budget-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="budget-practice-done">Terminar práctica</button></div></dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
@@ -426,7 +427,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"></div>
 <details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details>
-<details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button></details>
+<details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><div class="practice-menu"><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button><button type="button" id="budget-practice-open" class="secondary">Practicar un presupuesto mensual</button></div></details>
 <div class="smart-actions" aria-label="Accesos rápidos">
 <a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
 <a class="smart-action" href="#spending" data-finance-link>Registrar gasto</a>
@@ -4524,7 +4525,7 @@ function hideLearningTip(){
  el('learning-help').setAttribute('aria-expanded','false');
 }
 function resetLearningGuide(){
- el('practice-modal').close();resetPractice();el('practice-learning').open=false;
+ el('practice-modal').close();resetPractice();el('budget-practice-modal').close();resetBudgetPractice();el('practice-learning').open=false;
  hideLearningTip();el('learning-help').hidden=true;
  el('learning-title').textContent='';el('learning-text').textContent='';el('learning-step').textContent='';el('learning-action').textContent='';el('learning-action').href='#inicio';
  learningOwner=null;learningTopic=null;learningRoute=null;learningPrefs={enabled:true,seen:[]};
@@ -4613,6 +4614,39 @@ for(const id of ['practice-open','learning-practice-open'])el(id).addEventListen
 el('practice-reset').addEventListener('click',resetPractice);
 for(const id of ['practice-close','practice-done'])el(id).addEventListener('click',()=>el('practice-modal').close());
 el('practice-modal').addEventListener('close',resetPractice);
+function budgetPracticeCents(input){
+ const raw=input.value,cents=Math.round(Number(raw)*100);
+ return /^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000?cents:null;
+}
+function renderBudgetPractice(){
+ const fields=['income','needs','wants','savings'].map(key=>el('budget-practice-'+key));
+ const amounts=fields.map(budgetPracticeCents);
+ fields.forEach((field,i)=>field.setAttribute('aria-invalid',String(amounts[i]===null)));
+ const valid=amounts.every(n=>n!==null);
+ el('budget-practice-error').hidden=valid;el('budget-practice-result').hidden=!valid;
+ if(!valid)return;
+ const [income,needs,wants,savings]=amounts,spent=needs+wants,planned=spent+savings,balance=income-planned;
+ el('budget-practice-spent').textContent=money(spent);
+ el('budget-practice-planned').textContent=money(planned);
+ el('budget-practice-balance-label').textContent=balance<0?'Dinero que falta':'Dinero restante';
+ el('budget-practice-balance').textContent=money(Math.abs(balance));
+ el('budget-practice-balance').dataset.tone=balance<0?'warning':balance>0?'positive':'neutral';
+ el('budget-practice-feedback').textContent=needs>income?'Tus gastos necesarios superan el ingreso. Revisa las facturas y busca opciones para reducir costos o conseguir ingresos adicionales. No cuentes con dinero que aún no has recibido.':spent>income?'Tus gastos superan el ingreso, incluso sin ahorrar. Revisa primero los gastos que puedes ajustar.':balance<0?'Tus gastos caben en tu ingreso, pero no queda suficiente para el ahorro que planeaste. Prueba ajustando otros gastos o la cantidad que quieres ahorrar.':balance===0?'Has asignado todo el ingreso. Considera si necesitas dejar un margen para imprevistos.':'Después de los gastos y el ahorro planeado queda dinero sin asignar. Puedes considerar reservarlo para imprevistos u otras necesidades.';
+}
+function resetBudgetPractice(){
+ for(const [key,value] of Object.entries({income:2000,needs:1300,wants:350,savings:200}))el('budget-practice-'+key).value=String(value);
+ renderBudgetPractice();
+}
+function openBudgetPractice(){
+ if(!ready||!cloudUser)return;
+ hideLearningTip();resetBudgetPractice();
+ if(!el('budget-practice-modal').open)el('budget-practice-modal').showModal();
+}
+for(const key of ['income','needs','wants','savings'])el('budget-practice-'+key).addEventListener('input',renderBudgetPractice);
+el('budget-practice-open').addEventListener('click',openBudgetPractice);
+el('budget-practice-reset').addEventListener('click',resetBudgetPractice);
+for(const id of ['budget-practice-close','budget-practice-done'])el(id).addEventListener('click',()=>el('budget-practice-modal').close());
+el('budget-practice-modal').addEventListener('close',resetBudgetPractice);
 function renderGettingStarted(){
  const panel=el('getting-started'),content=el('getting-started-content');
  if(!ready||!cloudUser){panel.hidden=true;panel.open=false;el('getting-started-count').textContent='';content.replaceChildren();return;}
