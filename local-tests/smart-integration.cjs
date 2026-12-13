@@ -13,7 +13,7 @@ const sdkUrl=source.match(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@sup
 assert.ok(sdkUrl&&/@2\.\d+\.\d+\//.test(sdkUrl),'SDK must be pinned');
 assert.ok(process.env.TEST_SUPABASE_SDK,'Provide local pinned SDK bundle');
 const sdk=fs.readFileSync(process.env.TEST_SUPABASE_SDK);
-const html=source.replace(/const cloudUrl = '[^']+';/,"const cloudUrl = '"+api+"';").replace(/const cloudPublicKey = '[^']+';/,"const cloudPublicKey = '"+key+"';");
+const html=source.replace(/const cloudUrl = '[^']+';/,"const cloudUrl = '"+api+"';").replace(/const cloudPublicKey = '[^']+';/,"const cloudPublicKey = '"+key+"';").replace("const bankCanonical=()=>location.origin==='https://mara-money-test.pages.dev'&&cloudUrl==='https://qkasvabnygwlfqagafqd.supabase.co';","const bankCanonical=()=>false;");
 assert.ok(!/https:\/\/[a-z0-9]+\.supabase\.co/.test(html),'No hosted endpoint allowed in fixture');
 const code=source.match(/<script>([\s\S]*?)<\/script>/)[1];
 const m=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\nreturn {initial,validate,extendAccounts};')();
