@@ -557,7 +557,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
 <label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="ivu-sale">Venta cobrada con IVU: separar impuesto y repartir venta</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
-<label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><label id="business-invoice-label" hidden>Cuenta por cobrar asociada (opcional)<select id="business-invoice-link"></select></label><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
+<details id="income-business-options" class="form-options" hidden><summary>Venta de negocio</summary><label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><label id="business-invoice-label" hidden>Cuenta por cobrar asociada (opcional)<select id="business-invoice-link"></select></label></details><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
 </section>
@@ -569,7 +569,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Cuenta de donde salió <select id="expense-account" required></select></label>
 <label>Concepto <input id="expense-note" type="text" maxlength="120" placeholder="Almuerzo" required></label>
 <label>Categoría del gasto <select id="expense-category"></select></label>
-<label class="backup-check"><input type="checkbox" id="business-expense"> Gasto operacional del negocio (no inventario ni retiro personal)</label><label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label><button id="save-expense">Registrar gasto</button>
+<details id="expense-business-options" class="form-options"><summary>Negocio e IVU</summary><label class="backup-check"><input type="checkbox" id="business-expense"> Gasto operacional del negocio (no inventario ni retiro personal)</label><label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label></details><button id="save-expense">Registrar gasto</button>
 </form>
 </section>
 </div>
@@ -2243,6 +2243,7 @@ function cloudLock() {
   el('bill-filter').value='all';
   billSort={field:'due',direction:'asc'};
   for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
+  el('income-business-options').open=false;el('expense-business-options').open=false;
   const today = localDay();
   for (const id of ['day','expense-day','manual-day','report-end']) el(id).value = today;
   el('manual-day').max = today;
@@ -2517,6 +2518,7 @@ function renderPreview() {
   el('income-allocation').querySelector('option[value="adaptive"]').disabled=!state.smartFinance;
   if(!state.smartFinance&&el('income-allocation').value==='adaptive')el('income-allocation').value='split';
   const ivu=el('income-allocation').value==='ivu-sale';el('ivu-sale-options').hidden=!ivu;
+  if(el('business-sale').checked||el('business-invoice-link').value)el('income-business-options').open=true;
   const adaptive=adaptiveSelected();el('adaptive-options').hidden=!adaptive;
   if(ivu){renderIvuPreview();return;}
   if(adaptive){renderAdaptivePreview();return;}
@@ -3024,6 +3026,7 @@ function renderSmartDashboard(){
 
 function render(openEntryIndex) {
   renderSmartShared();renderIvuSummary();renderBusiness();renderPayroll();renderDebt();renderSubBuckets();el('recovery-open').disabled=!ready;
+  refreshOptionalTools();
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
@@ -3741,7 +3744,7 @@ el('expense').addEventListener('submit',event => {
   try{if(el('ivu-payment').checked){if(day>localDay())throw Error('Registra el pago después de realizarlo.');expense=ivuPaymentRecord(state,expense);}else if(isIvu(state,account))throw Error('Usa esta cuenta solo para remitir IVU o conciliar transferencias.');}catch(e){say(e.message,true);return;}
   if(el('business-expense').checked){if(expense.ivuPayment||isManaged(state,account)||isIvu(state,account)||day>localDay()){say('Clasifica únicamente gastos operacionales propios ya pagados.',true);return;}expense.businessExpense=true;}
   if (save({...state,expenses:[...state.expenses,expense]})) {
-    el('business-expense').checked=false;el('ivu-payment').checked=false;
+    el('business-expense').checked=false;el('ivu-payment').checked=false;el('expense-business-options').open=false;
     el('expense-amount').value = '';
     el('expense-note').value = '';
     el('expense-category').value = '';
@@ -3863,7 +3866,7 @@ el('entry').addEventListener('submit',event => {
   if(invoiceId){if(!entry.businessSale){say('Marca la venta del negocio antes de vincular el cobro.',true);return;}entry={...entry,invoiceId};}
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('business-sale').checked=false;el('business-invoice-link').value='';el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
+    el('business-sale').checked=false;el('business-invoice-link').value='';el('income-business-options').open=false;el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say(entry.adaptive?'Ingreso registrado con el reparto exacto aprobado. Realiza y concilia las transferencias pendientes.':'Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
@@ -4342,12 +4345,12 @@ el('bank-review').addEventListener('submit',event=>{
    if(accountField.value!==String(draft.account))throw Error('La cuenta ya no está disponible.');
    if(incoming){
     el('income-allocation').value=kind==='draft-ivu'?'ivu-sale':state.smartFinance&&draft.day===localDay()?'adaptive':'split';
-    el('business-sale').checked=kind==='draft-business'||kind==='draft-ivu';el('business-invoice-link').value='';el('ivu-sale-tax').value='0.00';
+    el('business-sale').checked=kind==='draft-business'||kind==='draft-ivu';if(el('business-sale').checked)el('income-business-options').open=true;el('business-invoice-link').value='';el('ivu-sale-tax').value='0.00';
     renderPreview();
    }else{
     el('expense-note').value=String(item.transactions.find(t=>t.transaction_id===draft.transactionId)?.name||'Movimiento bancario').slice(0,120);
     el('expense-category').value='';
-    el('business-expense').checked=kind==='draft-business';el('ivu-payment').checked=kind==='draft-ivu';
+    el('business-expense').checked=kind==='draft-business';el('ivu-payment').checked=kind==='draft-ivu';if(el('business-expense').checked||el('ivu-payment').checked)el('expense-business-options').open=true;
    }
    retainTicket();location.hash=incoming?'income':'spending';
    say('Borrador bancario preparado. Verifica la clasificación y guarda solo si corresponde. Después usa Conciliar movimiento guardado.');
@@ -4881,6 +4884,25 @@ el('shared-form').addEventListener('submit',event=>{
 
 let businessEpoch=-1;
 function businessEnabled(){return state.smartFinance?.profiles.some(p=>['independent','business','company','mixed'].includes(p))||state.business?.items.length||state.business?.invoices?.length||state.entries.some(e=>e.businessSale)||state.expenses.some(e=>e.businessExpense||e.stock);}
+function refreshOptionalTools(){
+ // Existing business and payroll rules already account for historical activity.
+ // Do not change financial permissions or remove historical records.
+ const business=!!(ready&&businessEnabled()),payroll=!!(ready&&payrollEnabled());
+ const ivu=!!(ready&&(business||activeIndices().some(i=>isIvu(state,i))||state.entries.some(e=>e.ivuSale)||state.expenses.some(e=>e.ivuPayment)));
+ const menu=el('mobile-more-links');
+ for(const [id,visible] of [['smart-business',business],['smart-payroll',payroll],['smart-ivu-section',ivu]]){
+   const link=menu.querySelector('a[href="#'+id+'"]');if(link)link.hidden=!visible;
+ }
+ for(const category of menu.querySelectorAll('.menu-category'))category.hidden=[...category.querySelectorAll('a')].every(a=>a.hidden);
+ el('income-business-options').hidden=!business;
+ el('expense-business-options').hidden=!(business||ivu);
+ if(!business)el('income-business-options').open=false;
+ if(!business&&!ivu)el('expense-business-options').open=false;
+ el('ivu-payment').parentElement.hidden=!ivu;
+ // Preserve the IVU option if there is an existing dedicated account or a selected draft.
+ const option=el('income-allocation').querySelector('option[value="ivu-sale"]');
+ option.hidden=!ivu&&el('income-allocation').value!=='ivu-sale';
+}
 function renderBusiness(){
  const enabled=ready&&businessEnabled();el('smart-business').hidden=!enabled;el('business-sale').parentElement.hidden=!enabled;el('business-expense').parentElement.hidden=!enabled;if(!enabled){el('business-sale').checked=false;el('business-expense').checked=false;}
  if(!enabled){el('business-summary').replaceChildren();el('business-invoice-label').hidden=true;el('business-invoice-link').replaceChildren();return;}
