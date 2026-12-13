@@ -262,3 +262,20 @@ body.focused-tool:not(.cloud-locked) main .workspace-group[aria-labelledby=speci
  .bank-top .bank-actions button{min-width:0;overflow-wrap:anywhere}
  .smart-home .smart-actions{display:none}
 }
+
+/* Focused workspaces: a short navigation row and one active panel. */
+body:not(.cloud-locked) .workspace-pane-hidden{display:none!important}
+.workspace-subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.workspace-subnav a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 11px;border:1px solid #e4d2e9;border-radius:9px;background:#fff;color:#542762;text-decoration:none;font-weight:700;font-size:.88rem}
+.workspace-subnav a[aria-current=page]{background:#713b83;color:#fff;border-color:#713b83}
+.workspace-subnav a:focus-visible{outline:3px solid #9258ae;outline-offset:2px}
+#tracking-title~.workspace-grid,#preferences-title~.workspace-grid{grid-template-columns:minmax(0,1fr)}
+body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby=special-accounts-title]{display:none!important}
+body.focused-operations:not(.cloud-locked) #account-balances:not(.mobile-pane-active),
+body.focused-operations:not(.cloud-locked) #moves:not(.mobile-pane-active),
+body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title] .entry-grid>section:not(.mobile-pane-active){display:none!important}
+body.focused-operations:not(.cloud-locked)[data-mobile-pane=account-balances] main .workspace-group[aria-labelledby=operations-title] .entry-grid,
+body.focused-operations:not(.cloud-locked)[data-mobile-pane=moves] main .workspace-group[aria-labelledby=operations-title] .entry-grid{display:none!important}
+body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title] .entry-grid{grid-template-columns:minmax(0,1fr)}
+.workspace-back{margin:0 0 10px}
+@media(max-width:700px){.workspace-subnav{gap:5px;margin-bottom:8px}.workspace-subnav a{font-size:.82rem;min-height:44px;padding:6px 9px;flex:1 1 auto}}

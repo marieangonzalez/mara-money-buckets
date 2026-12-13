@@ -453,7 +453,7 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 </section>
 <section class="workspace-group" aria-labelledby="operations-title">
-<h2 id="operations-title">Cuentas y movimientos</h2>
+<h2 id="operations-title">Cuentas y movimientos</h2><nav id="accounts-subnav" class="workspace-subnav" aria-label="Secciones de cuentas"><a href="#account-balances">Mis buckets</a><a href="#income">Ingresos</a><a href="#spending">Gastos</a><a href="#moves">Transferencias</a></nav>
 <p id="bank-draft-status" class="note" role="status" hidden></p><div id="bank-draft-actions" class="actions" hidden><button id="bank-draft-link" type="button" disabled>Conciliar movimiento guardado</button><button id="bank-draft-cancel" type="button" class="secondary">Cerrar revisión bancaria</button></div>
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
@@ -742,7 +742,7 @@ body.cloud-locked #home-overview { display:none; }
 </section>
 </div>
 </section>
-<section class="workspace-group" aria-labelledby="credit-title"><h2 id="credit-title">Gestión de crédito</h2><div class="workspace-grid"><section id="credit-cards" aria-labelledby="cards-title">
+<section class="workspace-group" aria-labelledby="credit-title"><h2 id="credit-title">Gestión de crédito</h2><p class="workspace-back"><a href="#tracking-title">Volver a reportes</a></p><div class="workspace-grid"><section id="credit-cards" aria-labelledby="cards-title">
 <h3 id="cards-title">Tarjetas de crédito</h3>
 <p class="muted">Registra el saldo que ya debes y añade solo los movimientos que aún no estén incluidos en ese saldo. Los pagos se registran por separado de los gastos bancarios.</p>
 <p id="card-summary" aria-live="polite"></p>
@@ -779,15 +779,15 @@ body.cloud-locked #home-overview { display:none; }
 </section>
 </div></section>
 <section class="workspace-group" aria-labelledby="tracking-title">
-<h2 id="tracking-title">Historial, análisis y reportes</h2>
-<p><a href="#credit-cards">Ir a tarjetas de crédito</a></p>
+<h2 id="tracking-title">Reportes</h2>
+<nav id="report-subnav" class="workspace-subnav" aria-label="Secciones de reportes"><a href="#history-section">Historial</a><a href="#daily-section">Gastos diarios</a><a href="#financial-analysis">Análisis</a><a href="#report-section">Exportar</a><a href="#credit-cards">Crédito</a></nav>
 <div class="workspace-grid">
 <section id="history-section" aria-labelledby="history-title">
 <h3 id="history-title">Historial de ingresos y transferencias</h3>
 <p class="muted">Abre un día para revisar el reparto. Actualiza el estado aquí después de mover el dinero en tu banco.</p>
 <div class="entries" id="history"></div>
 </section>
-<section aria-labelledby="daily-title">
+<section id="daily-section" aria-labelledby="daily-title">
 <h3 id="daily-title">Resumen diario y gastos</h3>
 <p class="muted">El neto es el ingreso menos los gastos del día. Las transferencias quedan en su propio historial.</p>
 <div id="daily"></div>
@@ -844,7 +844,8 @@ body.cloud-locked #home-overview { display:none; }
 <div class="bank-pagination"><button id="bank-prev" type="button" class="secondary">Anterior</button><span id="bank-page-label" aria-live="polite"></span><button id="bank-next" type="button" class="secondary">Siguiente</button></div></div>
 </section></section>
 <section class="workspace-group" aria-labelledby="preferences-title">
-<h2 id="preferences-title">Configuración y respaldo</h2>
+<h2 id="preferences-title">Configuración</h2>
+<nav id="settings-subnav" class="workspace-subnav" aria-label="Secciones de configuración"><a href="#smart-setup-section">Perfil</a><a href="#goal-plan-section">Metas</a><a href="#settings">Reparto</a><a href="#backup-section">Mi sesión</a><a href="#install-app">Instalación</a><a href="#bank-connections">Bancos</a></nav>
 <div class="workspace-grid">
 <section id="smart-setup-section" aria-labelledby="smart-setup-title">
 <h3 id="smart-setup-title">Mi planificación inteligente</h3>
@@ -4450,13 +4451,31 @@ function showView(event) {
   document.body.classList.toggle('assessment-settings',view==='settings');
   document.body.classList.toggle('assessment-reports',view==='reports');
   document.body.classList.toggle('assessment-calendar',view==='calendar');
-  el('header-tagline').textContent={home:'Organiza tu dinero y alcanza tus metas financieras.',operations:'Administra tus cuentas, ingresos y gastos.',calendar:'Organiza tus responsabilidades, vencimientos y pagos.',reports:'Analiza tus movimientos y tu progreso financiero.',banking:'Consulta tus cuentas bancarias y movimientos.',settings:'Personaliza la distribución de tu dinero.'}[view];
+  el('header-tagline').textContent={home:'Resumen de tus finanzas',operations:'Cuentas y movimientos',calendar:'Planificación',reports:'Reportes',banking:'Banca',settings:'Configuración'}[view];
   for(const section of document.querySelectorAll('main > .workspace-group')) {
     const title=section.getAttribute('aria-labelledby');
     section.hidden=view==='home' || (view==='calendar'?title!=='calendar-title':view==='settings'?title!=='preferences-title':view==='banking'?title!=='banking-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
   }
   mobileRoute(target,view);
   document.body.classList.toggle('focused-tool',group?.getAttribute('aria-labelledby')==='special-accounts-title');
+  // One report or settings panel at a time, on every screen size.
+  for(const key of ['tracking-title','preferences-title']){
+   const workspace=el(key).closest('.workspace-group'),grid=workspace.querySelector('.workspace-grid');
+   const panes=[...grid.children].filter(p=>p.matches('section,details'));
+   const nav=workspace.querySelector('.workspace-subnav');
+   const selected=heading===key?(panes.find(p=>p===target||p.contains(target))||panes[0]):null;
+   for(const p of panes)p.classList.toggle('workspace-pane-hidden',!!selected&&p!==selected);
+   for(const a of nav.querySelectorAll('a')){if(selected&&a.hash==='#'+selected.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+   if(selected?.matches('details'))selected.open=true;
+  }
+  if(view==='reports'){
+   const credit=heading==='credit-title';
+   el('tracking-title').closest('.workspace-group').hidden=credit;
+   el('credit-title').closest('.workspace-group').hidden=!credit;
+  }
+  // Account registration is separated from optional tools on desktop, too.
+  document.body.classList.toggle('focused-operations',view==='operations'&&heading==='operations-title');
+  for(const a of el('accounts-subnav').querySelectorAll('a')){if(a.hash==='#'+document.body.dataset.mobilePane)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   const views={inicio:'home','operations-title':'operations','calendar-title':'calendar','tracking-title':'reports','banking-title':'banking','preferences-title':'settings'};
   document.querySelectorAll('.primary-nav a').forEach(link=>{
     if(views[link.getAttribute('href').slice(1)]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');

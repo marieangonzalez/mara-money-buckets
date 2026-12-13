@@ -52,6 +52,26 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    await page.evaluate(()=>{location.hash='preferences-title';showView();});
+    assert.equal(await page.locator('#smart-setup-section').isVisible(),true);
+    assert.equal(await page.locator('#goal-plan-section').isHidden(),true);
+    await page.locator('#settings-subnav a[href="#goal-plan-section"]').click();
+    await page.locator('#goal-plan-section').waitFor({state:'visible'});
+    assert.equal(await page.locator('#smart-setup-section').isHidden(),true);
+    await page.evaluate(()=>{location.hash='tracking-title';showView();});
+    assert.equal(await page.locator('#history-section').isVisible(),true);
+    assert.equal(await page.locator('#financial-analysis').isHidden(),true);
+    await page.locator('#report-subnav a[href="#report-section"]').click();
+    await page.locator('#report-section').waitFor({state:'visible'});
+    assert.equal(await page.locator('#history-section').isHidden(),true);
+    await page.evaluate(()=>{location.hash='operations-title';showView();});
+    assert.equal(await page.locator('#account-balances').isVisible(),true);
+    assert.equal(await page.locator('#income').isHidden(),true);
+    await page.locator('#accounts-subnav a[href="#income"]').click();
+    await page.locator('#income').waitFor({state:'visible'});
+    assert.equal(await page.locator('#account-balances').isHidden(),true);
+    await page.evaluate(()=>{location.hash='inicio';showView();});
+
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
