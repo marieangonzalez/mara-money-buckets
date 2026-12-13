@@ -582,6 +582,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>bankCanConnect()),false);
     assert.equal(await page.locator('[data-bank-map]').isDisabled(),false);
     assert.equal(await page.locator('#bank-compare-bucket').inputValue(),'0');
+    await page.locator('.bank-review-hint[data-kind]').waitFor({state:'attached'});
+    assert.match(await page.locator('.bank-review-hint').textContent(),/coincidencia|duplicado/);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeCompare);
     await page.evaluate(()=>{
       const item=bankData.items[0],a=item.accounts[0];
       renderBank({items:[{...item,accounts:[a,{...a,account_id:'second',bucket:null,bucketName:null}]}]});
