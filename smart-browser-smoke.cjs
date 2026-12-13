@@ -35,17 +35,17 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       await page.locator('#mobile-record').click();
       assert.equal(await page.locator('#mobile-menu-sheet').evaluate(e=>e.open),true);
       await page.locator('#mobile-record-links a[href="#income"]').click();
-      await page.waitForFunction(()=>location.hash==='#income');
+      await page.locator('#income').waitFor({state:'visible'});
       assert.equal(await page.locator('#income').isVisible(),true);
       assert.equal(await page.locator('#spending').isHidden(),true);
       assert.equal(await page.locator('#account-balances').isHidden(),true);
       await page.locator('#mobile-more').click();
       await page.locator('#mobile-more-links a[href="#smart-debt"]').click();
-      await page.waitForFunction(()=>location.hash==='#smart-debt');
+      await page.locator('#smart-debt').waitFor({state:'visible'});
       assert.equal(await page.locator('#smart-debt').isVisible(),true);
       assert.equal(await page.locator('#smart-business').isHidden(),true);
       await page.locator('#mobile-nav a[href="#inicio"]').click();
-      await page.waitForFunction(()=>location.hash==='#inicio');
+      await page.locator('#home-summary').waitFor({state:'visible'});
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);

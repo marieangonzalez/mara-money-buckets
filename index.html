@@ -5,6 +5,11 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fff5fb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="images/app-icon.svg">
+<link rel="apple-touch-icon" href="images/app-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Money Smart">
 <title>Money Smart Buckets</title>
 <style>
 :root {
@@ -405,7 +410,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="mobile-sheet-head"><h2 id="mobile-sheet-title">Registrar</h2><button type="button" id="mobile-sheet-close" class="secondary" aria-label="Cerrar menú">×</button></div>
 <div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#spending">Registrar gasto</a><a href="#moves">Transferencias registradas</a></div>
 <div id="mobile-more-links" class="mobile-sheet-links" hidden>
-<a href="#calendar-title">Planificar pagos</a><a href="#tracking-title">Historial y reportes</a><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-subbuckets">Apartados virtuales</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-debt">Préstamos y deudas</a><a href="#smart-payroll">Nómina</a><a href="#smart-business">Mi negocio</a><a href="#smart-ivu-section">IVU</a><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a><a href="#preferences-title">Configurar</a><a href="#backup-section">Mi sesión y respaldo</a></div>
+<a href="#calendar-title">Planificar pagos</a><a href="#tracking-title">Historial y reportes</a><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-subbuckets">Apartados virtuales</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-debt">Préstamos y deudas</a><a href="#smart-payroll">Nómina</a><a href="#smart-business">Mi negocio</a><a href="#smart-ivu-section">IVU</a><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a><a href="#preferences-title">Configurar</a><a href="#backup-section">Mi sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div>
 </dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
@@ -842,6 +847,7 @@ body.cloud-locked #home-overview { display:none; }
 <button id="smart-open" type="button">Configurar mi perfil y reservas</button>
 <p class="muted">Puedes comenzar sin conectar tu banco. La distribución inteligente se calcula como propuesta, no mueve dinero.</p><button id="smart-forecast-open" type="button" class="secondary">Proyectar mis finanzas y simular compromisos</button>
 </section>
+<details id="install-app"><summary>Instalar Money Smart Buckets</summary><p>En iPhone, abre esta página en Safari, toca Compartir y selecciona Añadir a pantalla de inicio. En Android, usa el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.</p><p class="muted">La aplicación necesita Internet para consultar y sincronizar los datos. Es posible que debas iniciar sesión nuevamente después de instalarla.</p></details>
 <section id="goal-plan-section" aria-labelledby="goal-plan-title">
 <h3 id="goal-plan-title">Un reparto según tus metas</h3>
 <p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p>

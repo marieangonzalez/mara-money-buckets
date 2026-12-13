@@ -20,6 +20,8 @@ jobs:
       - run: |
           for file in smart-*-tests.cjs; do node "$file" || exit 1; done
           node local-tests/plaid-core-tests.mjs
+          node local-tests/package-release.cjs "$RUNNER_TEMP/release-check"
+          node local-tests/pwa-package-test.cjs "$RUNNER_TEMP/release-check"
           if [ -f bank-reconciliation-draft.test.mjs ]; then cmp bank-reconciliation-draft.mjs local-tests/supabase/functions/_shared/bank-reconciliation.mjs && node bank-reconciliation-draft.test.mjs; fi
   browser:
     runs-on: ubuntu-latest
