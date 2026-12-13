@@ -420,6 +420,7 @@ body.cloud-locked #home-overview { display:none; }
 <dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
 <dialog id="practice-modal" aria-labelledby="practice-title" aria-describedby="practice-description"><div class="practice-heading"><h2 id="practice-title">Practica el reparto</h2><button type="button" id="practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="practice-description">Este es un ejemplo ficticio. No guarda movimientos, cambia saldos ni mueve dinero.</p><div class="practice-fields"><label>Dinero del ejemplo ($)<input id="practice-amount" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="250"></label><label>Para pagos y responsabilidades: <output id="practice-bills-percent">60%</output><input id="practice-bills" type="range" min="0" max="85" step="1" value="60"></label><label>Para ahorros: <output id="practice-savings-percent">15%</output><input id="practice-savings" type="range" min="0" max="40" step="1" value="15"></label></div><div id="practice-result" aria-live="polite"><p id="practice-error" role="status" hidden>Escribe una cantidad válida entre $0 y $1,000,000, con hasta dos decimales.</p><div id="practice-values"><div class="practice-bar" aria-hidden="true"><span id="practice-bar-bills"></span><span id="practice-bar-savings"></span><span id="practice-bar-personal"></span></div><dl class="practice-breakdown"><div><dt>Pagos y responsabilidades</dt><dd id="practice-bills-money"></dd></div><div><dt>Ahorros</dt><dd id="practice-savings-money"></dd></div><div><dt>Gastos personales (<span id="practice-personal-percent"></span>)</dt><dd id="practice-personal-money"></dd></div><div><dt>Total del ejemplo</dt><dd id="practice-total"></dd></div></dl><p class="muted">Los porcentajes del ejemplo suman 100%. No son una recomendación universal: primero considera tus pagos reales y lo que necesitas.</p></div></div><div class="practice-actions"><button type="button" id="practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="practice-done">Terminar práctica</button></div></dialog>
 <dialog id="budget-practice-modal" aria-labelledby="budget-practice-title" aria-describedby="budget-practice-description"><div class="practice-heading"><h2 id="budget-practice-title">Practica un presupuesto mensual</h2><button type="button" id="budget-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="budget-practice-description">Imagina un mes de ingresos y gastos. Este ejemplo no guarda movimientos ni cambia tus cuentas.</p><div class="practice-fields budget-practice-fields"><label>Dinero que recibes al mes ($)<input id="budget-practice-income" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="2000"></label><label>Gastos necesarios (renta, comida, transporte) ($)<input id="budget-practice-needs" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="1300"></label><label>Otros gastos personales ($)<input id="budget-practice-wants" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="350"></label><label>Dinero que quieres ahorrar ($)<input id="budget-practice-savings" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label></div><p id="budget-practice-error" role="status" hidden>Escribe cantidades entre $0 y $1,000,000, con hasta dos decimales.</p><div id="budget-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Total de gastos</dt><dd id="budget-practice-spent"></dd></div><div><dt>Gastos y ahorro planeado</dt><dd id="budget-practice-planned"></dd></div><div><dt id="budget-practice-balance-label">Dinero restante</dt><dd id="budget-practice-balance"></dd></div></dl><p id="budget-practice-feedback"></p></div><div class="practice-actions"><button type="button" id="budget-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="budget-practice-done">Terminar práctica</button></div></dialog>
+<dialog id="savings-practice-modal" aria-labelledby="savings-practice-title" aria-describedby="savings-practice-description"><div class="practice-heading"><h2 id="savings-practice-title">Alcanza una meta de ahorro</h2><button type="button" id="savings-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="savings-practice-description">Imagina una meta. Descubre cuánto separar en cada aportación. Este ejemplo no cambia tus cuentas ni guarda movimientos.</p><div class="practice-fields"><label>¿Cuánto quieres reunir? ($)<input id="savings-practice-goal" type="number" inputmode="decimal" min=".01" max="1000000" step=".01" value="1200"></label><label>¿Cuánto tienes ahorrado? ($)<input id="savings-practice-saved" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label><label>¿Cada cuánto vas a ahorrar?<select id="savings-practice-frequency"><option value="weekly">Cada semana</option><option value="fortnight">Cada 14 días</option><option value="monthly" selected>Cada mes</option></select></label><label><span id="savings-practice-period-label">¿Durante cuántos meses?</span><input id="savings-practice-periods" type="number" inputmode="numeric" min="1" max="520" step="1" value="6"></label></div><p id="savings-practice-error" role="status" hidden>Escribe una meta mayor que $0, cantidades válidas hasta $1,000,000 y entre 1 y 520 aportaciones completas.</p><div id="savings-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Ya tienes ahorrado</dt><dd id="savings-practice-current"></dd></div><div><dt>Te falta reunir</dt><dd id="savings-practice-remaining"></dd></div><div><dt id="savings-practice-payment-label">Ahorra cada mes</dt><dd id="savings-practice-payment"></dd></div></dl><progress id="savings-practice-progress" max="100" value="0" aria-label="Progreso de ahorro del ejemplo"></progress><p id="savings-practice-feedback"></p><p class="muted">El cálculo supone una aportación por periodo, sin intereses ni rendimientos. La última aportación puede ser menor: deja de aportar cuando alcances tu meta.</p></div><div class="practice-actions"><button type="button" id="savings-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="savings-practice-done">Terminar práctica</button></div></dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
@@ -427,7 +428,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"></div>
 <details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details>
-<details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><div class="practice-menu"><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button><button type="button" id="budget-practice-open" class="secondary">Practicar un presupuesto mensual</button></div></details>
+<details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><div class="practice-menu"><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button><button type="button" id="budget-practice-open" class="secondary">Practicar un presupuesto mensual</button><button type="button" id="savings-practice-open" class="secondary">Practicar una meta de ahorro</button></div></details>
 <div class="smart-actions" aria-label="Accesos rápidos">
 <a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
 <a class="smart-action" href="#spending" data-finance-link>Registrar gasto</a>
@@ -4525,7 +4526,7 @@ function hideLearningTip(){
  el('learning-help').setAttribute('aria-expanded','false');
 }
 function resetLearningGuide(){
- el('practice-modal').close();resetPractice();el('budget-practice-modal').close();resetBudgetPractice();el('practice-learning').open=false;
+ el('practice-modal').close();resetPractice();el('budget-practice-modal').close();resetBudgetPractice();el('savings-practice-modal').close();resetSavingsPractice();el('practice-learning').open=false;
  hideLearningTip();el('learning-help').hidden=true;
  el('learning-title').textContent='';el('learning-text').textContent='';el('learning-step').textContent='';el('learning-action').textContent='';el('learning-action').href='#inicio';
  learningOwner=null;learningTopic=null;learningRoute=null;learningPrefs={enabled:true,seen:[]};
@@ -4647,6 +4648,41 @@ el('budget-practice-open').addEventListener('click',openBudgetPractice);
 el('budget-practice-reset').addEventListener('click',resetBudgetPractice);
 for(const id of ['budget-practice-close','budget-practice-done'])el(id).addEventListener('click',()=>el('budget-practice-modal').close());
 el('budget-practice-modal').addEventListener('close',resetBudgetPractice);
+/* Savings practice: no financial state, storage or network writes. */
+function renderSavingsPractice(){
+ const goalField=el('savings-practice-goal'),savedField=el('savings-practice-saved'),periodField=el('savings-practice-periods');
+ const goal=budgetPracticeCents(goalField),saved=budgetPracticeCents(savedField),periods=Number(periodField.value);
+ const frequency=el('savings-practice-frequency').value;
+ const labels={weekly:['¿Durante cuántas semanas?','Ahorra cada semana'],fortnight:['¿Cuántos periodos de 14 días?','Ahorra cada 14 días'],monthly:['¿Durante cuántos meses?','Ahorra cada mes']};
+ const label=labels[frequency]||labels.monthly;
+ el('savings-practice-period-label').textContent=label[0];
+ el('savings-practice-payment-label').textContent=label[1];
+ const goalValid=goal!==null&&goal>0,savedValid=saved!==null,periodValid=/^\d+$/.test(periodField.value)&&Number.isInteger(periods)&&periods>=1&&periods<=520;
+ goalField.setAttribute('aria-invalid',String(!goalValid));savedField.setAttribute('aria-invalid',String(!savedValid));periodField.setAttribute('aria-invalid',String(!periodValid));
+ const valid=goalValid&&savedValid&&periodValid;
+ el('savings-practice-error').hidden=valid;el('savings-practice-result').hidden=!valid;
+ if(!valid)return;
+ const remaining=Math.max(0,goal-saved),payment=Math.ceil(remaining/periods);
+ el('savings-practice-current').textContent=money(saved);
+ el('savings-practice-remaining').textContent=money(remaining);
+ el('savings-practice-payment').textContent=money(payment);
+ el('savings-practice-progress').value=Math.min(100,saved*100/goal);
+ el('savings-practice-feedback').textContent=remaining===0?'¡Ya alcanzaste la meta de este ejemplo! No necesitas aportar más.':'Si separas '+money(payment)+' en cada aportación, puedes alcanzar tu meta en un máximo de '+periods+' aportaciones. Si esa cantidad no cabe en tu presupuesto, prueba con más tiempo o una meta menor.';
+}
+function resetSavingsPractice(){
+ el('savings-practice-goal').value='1200';el('savings-practice-saved').value='200';el('savings-practice-frequency').value='monthly';el('savings-practice-periods').value='6';renderSavingsPractice();
+}
+function openSavingsPractice(){
+ if(!ready||!cloudUser)return;
+ hideLearningTip();resetSavingsPractice();
+ if(!el('savings-practice-modal').open)el('savings-practice-modal').showModal();
+}
+for(const key of ['goal','saved','periods'])el('savings-practice-'+key).addEventListener('input',renderSavingsPractice);
+el('savings-practice-frequency').addEventListener('change',renderSavingsPractice);
+el('savings-practice-open').addEventListener('click',openSavingsPractice);
+el('savings-practice-reset').addEventListener('click',resetSavingsPractice);
+for(const key of ['close','done'])el('savings-practice-'+key).addEventListener('click',()=>el('savings-practice-modal').close());
+el('savings-practice-modal').addEventListener('close',resetSavingsPractice);
 function renderGettingStarted(){
  const panel=el('getting-started'),content=el('getting-started-content');
  if(!ready||!cloudUser){panel.hidden=true;panel.open=false;el('getting-started-count').textContent='';content.replaceChildren();return;}
