@@ -80,6 +80,15 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const bankBefore=JSON.stringify(item);
       const limited=calc(),stale=calc([{...item,synced_at:'2026-12-11T14:00:00Z'}]),missing=calc([{...item,accounts:[{...item.accounts[0],balances:{...item.accounts[0].balances,available:null}}]}]),duplicate=calc([item,item]),renamed=calc([{...item,accounts:[{...item.accounts[0],bucketName:'Old'}]}]),futureBank=calc([{...item,synced_at:'2026-12-14T00:00:00Z'}]),larger=calc([{...item,accounts:[{...item.accounts[0],balances:{current:2000,available:2000,iso_currency_code:'USD'}}]}]),pendingBank=calc([item],{...d,accounts:d.accounts.map(a=>a.account===0?{...a,pendingOut:5000,adjusted:a.adjusted-5000}:a)});
       const bankUnchanged=bankBefore===JSON.stringify(item);
+      const coveredData={...data,opening:[100000,25000,30000,100000,100000,100000,100000,100000]};
+      const destItem={...item,accounts:[{...item.accounts[0],bucket:1,bucketName:names[1],balances:{current:250,available:100,iso_currency_code:'USD'}}]};
+      const destCalc=(items,source=coveredData)=>smartRedistributionPlan(source,day,smartDashboard(source,day),{items,now});
+      const destLow=destCalc([destItem]),destHigh=destCalc([{...destItem,accounts:[{...destItem.accounts[0],balances:{current:1000,available:1000,iso_currency_code:'USD'}}]}],data);
+      const destStale=destCalc([{...destItem,synced_at:'2026-12-11T14:00:00Z'}],data);
+      const destCoveredStale=destCalc([{...destItem,synced_at:'2026-12-11T14:00:00Z'}]);
+      const destLowNoDonor=destCalc([destItem],{...coveredData,opening:[60000,25000,30000,100000,100000,100000,100000,100000]});
+      renderRedistribution(coveredData,day,smartDashboard(coveredData,day),destLowNoDonor);
+      const destWarning=el('home-redistribution-content').textContent;
       const pendingDashboard={...d,accounts:d.accounts.map(a=>a.account===1?{...a,pendingIn:10000}:a)};
       const pending=smartRedistributionPlan(data,day,pendingDashboard);
       const excluded=smartRedistributionPlan({...data,goalPlan:{items:[{account:0,amount:10000,funded:0}]}},day,d);
@@ -94,7 +103,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -106,6 +115,19 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.larger.proposed,40000);
     for(const key of ['stale','missing','duplicate','renamed','futureBank'])assert.equal(redistribution[key].proposed,0,key);
     assert.equal(redistribution.bankUnchanged,true);
+    assert.equal(redistribution.destLow.bankExtra,15000);
+    assert.equal(redistribution.destLow.before,15000);
+    assert.equal(redistribution.destLow.proposed,15000);
+    assert.equal(redistribution.destLow.after,0);
+    assert.equal(redistribution.destHigh.before,55000);
+    assert.equal(redistribution.destHigh.bankExtra,0);
+    assert.equal(redistribution.destStale.proposed,30000);
+    assert.equal(redistribution.destStale.moves.some(m=>m.destination===1),false);
+    assert.equal(redistribution.destCoveredStale.destinationNotes[0].uncertain,true);
+    assert.equal(redistribution.destCoveredStale.before,0);
+    assert.equal(redistribution.destLowNoDonor.after,15000);
+    assert.match(redistribution.destWarning,/faltante adicional estimado/);
+    assert.match(redistribution.destWarning,/Si todavía falta dinero/);
     assert.equal(redistribution.full.after,15000);
     assert.deepEqual(redistribution.full.destinations.map(r=>[r.account,r.before,r.amount,r.after]),[[1,25000,25000,0],[2,30000,15000,15000]]);
     assert.match(redistribution.summary,/400[.,]00/);
