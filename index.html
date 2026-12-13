@@ -3074,7 +3074,7 @@ function smartPreventiveDiagnosis(data,d){
  const overdue=d.notices.some(n=>n.kind==='overdue');
  const risk=d.shortfall>0||overdue||d.unassigned>0;
  const caution=d.notices.some(n=>['ivu','tax','pending','shared'].includes(n.kind));
- const status=risk?'risk':missing.length?'incomplete':caution?'review':'covered';
+ const status=risk?'risk':missing.length?'incomplete':caution?'review':!d.required?'noCommitments':'covered';
  return {status,missing,personalMargin:status==='covered'?d.personalMargin:null,coverage:d.required?Math.min(100,Math.floor(d.covered/d.required*100)):null};
 }
 function renderSmartDashboard(){
@@ -3086,6 +3086,7 @@ function renderSmartDashboard(){
    risk:['Hay compromisos que requieren atención','Revisa los pagos atrasados, faltantes o facturas sin cuenta antes de gastar.'],
    incomplete:['Todavía faltan datos','Completa tus registros: '+diagnosis.missing.join(', ')+'.'],
    review:['Revisa tus reservas y movimientos','Hay obligaciones o movimientos pendientes que podrían cambiar el dinero disponible.'],
+   noCommitments:['Sin compromisos dentro del periodo','Hay responsabilidades registradas, pero no se detectan pagos ni reservas pendientes dentro de este horizonte. Revisa las fechas antes de gastar.'],
    covered:['Pagos y reservas registrados cubiertos','Según tus registros y el horizonte elegido. Asegúrate de incluir todos tus gastos antes de gastar.']
   };
   const [diagnosisTitle,diagnosisDetail]=diagnosisMessages[diagnosis.status];
