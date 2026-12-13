@@ -474,3 +474,14 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 #future-practice-modal .future-practice-check{display:flex;align-items:center;gap:8px;grid-column:1/-1;line-height:1.4;min-height:44px}
 #future-practice-modal .future-practice-check input{width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:0}
 #future-practice-progress{width:100%;height:12px;accent-color:#713b83}
+
+/* Preventive guidance: one compact next step, never an interrupting popup. */
+#home-next-action[hidden]{display:none!important}
+#home-next-action{margin:10px 0;overflow-wrap:anywhere}
+#home-next-action h3{font-size:.82rem;margin:0 0 5px;color:#67596e}
+#home-next-action-content{display:grid;gap:4px}
+#home-next-action-content strong{font-size:1rem;color:#4b285a}
+#home-next-action[data-tone=warning] #home-next-action-content strong{color:#91410e}
+#home-next-action-content p{font-size:.85rem;line-height:1.4;margin:0;color:#67596e}
+#home-next-action-content a{min-height:44px;display:flex;align-items:center;width:fit-content}
+#home-next-action-content small{font-size:.75rem;color:#67596e;line-height:1.4}
