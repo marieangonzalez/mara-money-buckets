@@ -99,6 +99,34 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#budget-practice-modal').evaluate(e=>e.open),false);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
+    await page.locator('#savings-practice-open').click();
+    assert.equal(await page.locator('#savings-practice-modal').evaluate(e=>e.open),true);
+    assert.match(await page.locator('#savings-practice-payment').innerText(),/166[.,]67/);
+    await page.locator('#savings-practice-frequency').selectOption('fortnight');
+    await page.locator('#savings-practice-periods').fill('10');
+    assert.equal(await page.locator('#savings-practice-payment-label').innerText(),'Ahorra cada 14 días');
+    assert.match(await page.locator('#savings-practice-payment').innerText(),/100[.,]00/);
+    await page.locator('#savings-practice-frequency').selectOption('weekly');
+    assert.equal(await page.locator('#savings-practice-payment-label').innerText(),'Ahorra cada semana');
+    await page.locator('#savings-practice-saved').fill('1200');
+    assert.match(await page.locator('#savings-practice-feedback').innerText(),/Ya alcanzaste/);
+    await page.locator('#savings-practice-saved').fill('1300');
+    assert.match(await page.locator('#savings-practice-payment').innerText(),/0[.,]00/);
+    await page.locator('#savings-practice-saved').fill('1199.99');
+    assert.match(await page.locator('#savings-practice-payment').innerText(),/0[.,]01/);
+    await page.locator('#savings-practice-periods').fill('0');
+    assert.equal(await page.locator('#savings-practice-error').isVisible(),true);
+    await page.locator('#savings-practice-periods').fill('2.5');
+    assert.equal(await page.locator('#savings-practice-result').isHidden(),true);
+    await page.locator('#savings-practice-reset').click();
+    await page.locator('#savings-practice-goal').fill('-1');
+    assert.equal(await page.locator('#savings-practice-error').isVisible(),true);
+    await page.locator('#savings-practice-reset').click();
+    assert.equal(await page.locator('#savings-practice-goal').inputValue(),'1200');
+    await page.locator('#savings-practice-done').click();
+    assert.equal(await page.locator('#savings-practice-modal').evaluate(e=>e.open),false);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
+    assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
     await page.locator('#practice-learning > summary').click();
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
