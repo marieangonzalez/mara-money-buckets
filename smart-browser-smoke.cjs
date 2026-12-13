@@ -20,6 +20,15 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       state=validate(d);cloudUser={id:'smoke-test',email:'fixture@example.invalid'};cloudUnlock();
     });
     await page.locator('#home-summary').waitFor({state:'visible'});
+    const density=await page.evaluate(()=>({
+      body:parseFloat(getComputedStyle(document.body).fontSize),
+      header:document.querySelector('.assessment-header').getBoundingClientRect().height,
+      nav:[...document.querySelectorAll('.primary-nav a')].map(a=>a.getBoundingClientRect().height)
+    }));
+    assert.ok(density.body<=16&&density.body>=14,'Compact readable body font');
+    assert.ok(density.header<150,'Compact signed-in header');
+    if(width===390)assert.ok(density.nav.every(h=>h>=44),'Mobile menu retains touch targets');
+
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
