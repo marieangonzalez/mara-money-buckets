@@ -78,6 +78,27 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#practice-modal').evaluate(e=>e.open),false);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
+    await page.locator('#budget-practice-open').click();
+    assert.equal(await page.locator('#budget-practice-modal').evaluate(e=>e.open),true);
+    assert.match(await page.locator('#budget-practice-balance').innerText(),/150[.,]00/);
+    await page.locator('#budget-practice-income').fill('1500');
+    assert.equal(await page.locator('#budget-practice-balance-label').innerText(),'Dinero que falta');
+    assert.match(await page.locator('#budget-practice-feedback').innerText(),/incluso sin ahorrar/);
+    await page.locator('#budget-practice-income').fill('1800');
+    assert.match(await page.locator('#budget-practice-feedback').innerText(),/no queda suficiente/);
+    await page.locator('#budget-practice-income').fill('1850');
+    assert.match(await page.locator('#budget-practice-feedback').innerText(),/todo el ingreso/);
+    await page.locator('#budget-practice-income').fill('1000');
+    assert.match(await page.locator('#budget-practice-feedback').innerText(),/gastos necesarios superan/);
+    await page.locator('#budget-practice-income').fill('-1');
+    assert.equal(await page.locator('#budget-practice-error').isVisible(),true);
+    assert.equal(await page.locator('#budget-practice-result').isHidden(),true);
+    await page.locator('#budget-practice-reset').click();
+    assert.equal(await page.locator('#budget-practice-income').inputValue(),'2000');
+    await page.locator('#budget-practice-done').click();
+    assert.equal(await page.locator('#budget-practice-modal').evaluate(e=>e.open),false);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
+    assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
     await page.locator('#practice-learning > summary').click();
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
