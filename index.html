@@ -571,7 +571,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
 <label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="ivu-sale">Venta cobrada con IVU: separar impuesto y repartir venta</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
-<details id="income-business-options" class="form-options" hidden><summary>Venta de negocio</summary><label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><label id="business-invoice-label" hidden>Cuenta por cobrar asociada (opcional)<select id="business-invoice-link"></select></label></details><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
+<details id="income-business-options" class="form-options" hidden><summary>Venta de negocio</summary><label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><label id="business-invoice-label" hidden>Cuenta por cobrar asociada (opcional)<select id="business-invoice-link"></select></label></details><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-recovery" type="checkbox"> Usar excedente sin asignar para mis próximos pagos</label><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
 </form>
 <div id="preview" class="spaced" aria-live="polite"></div>
 </section>
@@ -1731,7 +1731,54 @@ function exactPartRates(parts,amount){
   for(const i of order.slice(0,10000-sum(rates)))rates[i]++;
   return rates;
 }
-function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
+/* Optional recovery allocation uses only unassigned income retained in an eligible source.
+   Existing allocations (including personal, savings and tax) are never reduced. */
+function incomeRecoveryAllocation(data,{day,source,amount,parts,retained,confirmed,incoming,bank}){
+ const unchanged={parts:[...parts],used:0,rows:[]};
+ if(!retained||data.entries.concat(data.expenses,data.manualTransfers).some(e=>!e.archived&&e.day>day))return unchanged;
+ const cfg=data.smartFinance,rule=cfg.rules.find(r=>r.account===source),d=smartDashboard(data,day);
+ const coupled=coupleLedger(data.coupleFinances||[]).locations;
+ if(!['income','responsibilities'].includes(rule?.role)||d.unassigned||d.taxNeeded>0||d.ivuOutstanding>0||(coupled.get(null)?.balance||0)>0||(data.goalPlan?.items||[]).some(r=>r.account===source&&(r.amount>0||r.funded>0)))return unchanged;
+ const own=confirmed.find(a=>Number(a.id)===source),sourceAccount=d.accounts.find(a=>a.account===source);
+ if(!own||!sourceAccount)return unchanged;
+ const extra=i=>Math.max(0,(coupled.get(i)?.balance||0)-subBucketCoupleReserve(data,i));
+ const floor=Math.max(own.required+extra(source),rule.target||0);
+ const sourceEvidence=bank?redistributionBankLimit(data,source,bank.items,bank.now):{kind:'manual'};
+ if(!['manual','bank'].includes(sourceEvidence.kind))return unchanged;
+ let balance=own.balance+parts[source];
+ // The provider may already include the new deposit: never add it again to bank evidence.
+ if(sourceEvidence.kind==='bank')balance=Math.min(balance,sourceEvidence.limit-sourceAccount.pendingOut-(amount-parts[source]));
+ let available=Math.min(retained,Math.max(0,balance-floor));
+ if(!available)return unchanged;
+ const billRows=billForecast(data.bills,[],data.removedAccounts||[],day,cfg.horizon).rows.filter(r=>r.count&&r.bill.account!==source&&cfg.rules.some(x=>x.account===r.bill.account&&x.role==='responsibilities')&&!isManaged(data,r.bill.account)&&!isIvu(data,r.bill.account));
+ const totals=new Map(),events=[];
+ for(const r of billRows){
+  const b=r.bill,id=b.account;
+  totals.set(id,(totals.get(id)||0)+r.required);
+  if(r.overdue)events.push({account:id,day:b.due,amount:r.overdue*b.amount});
+  let due=b.due;
+  if(r.overdue)due=b.frequency==='once'?null:billDaySteps[b.frequency]?shiftBillDay(due,r.overdue*billDaySteps[b.frequency]):shiftBillMonth(due,r.overdue*billMonthSteps[b.frequency],b.anchor);
+  for(let n=r.overdue;n<r.count&&due;n++,due=nextBillDue(b,due))events.push({account:id,day:due,amount:b.amount});
+ }
+ events.sort((a,b)=>a.day.localeCompare(b.day)||a.account-b.account);
+ const next=[...parts],cumulative=new Map(),rows=[];
+ for(const event of events){
+  if(!available)break;
+  const id=event.account,a=confirmed.find(x=>Number(x.id)===id),account=d.accounts.find(x=>x.account===id);
+  if(!a||!account)continue;
+  const evidence=bank?redistributionBankLimit(data,id,bank.items,bank.now):{kind:'manual'};
+  if(!['manual','bank'].includes(evidence.kind))continue;
+  const adjusted=evidence.kind==='bank'?Math.min(a.balance,evidence.limit-account.pendingOut):a.balance;
+  const cost=(cumulative.get(id)||0)+event.amount;cumulative.set(id,cost);
+  const need=Math.max(0,Math.max(0,a.required-totals.get(id))+extra(id)+cost-adjusted-incoming[id]-next[id]);
+  const used=Math.min(available,need);
+  if(!used)continue;
+  next[source]-=used;next[id]+=used;available-=used;
+  rows.push({account:id,day:event.day,amount:used});
+ }
+ return {parts:next,used:sum(rows.map(r=>r.amount)),rows};
+}
+function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine,recovery=false,bank=null}){
   if(!boundedInt(amount,1,maxIncome)||!validDay(day)||!boundedInt(source,0,data.accounts.length-1)||data.removedAccounts?.includes(source)||isManaged(data,source)||isIvu(data,source))throw Error('Selecciona un ingreso propio y una cuenta activa.');
   if(typeof engine!=='function')throw Error('No se pudo cargar el motor inteligente.');
   const input=smartProposalInput(data,amount,day,data.smartFinance);
@@ -1740,13 +1787,15 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine}){
   for(const e of data.entries)if(!e.archived&&!e.external&&!isManaged(data,e.source))for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))incoming[i]+=e.parts[i];
   const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required}));
   for(const a of input.accounts)if(!a.managed)a.balance+=incoming[Number(a.id)];
-  const proposal=engine(input),parts=data.accounts.map(()=>0);
+  const proposal=engine(input);let parts=data.accounts.map(()=>0);
   for(const r of proposal.rows)parts[Number(r.id)]=r.allocated;
   parts[source]+=proposal.retained;
+  const recoveryResult=recovery?incomeRecoveryAllocation(data,{day,source,amount,parts,retained:proposal.retained,confirmed,incoming,bank}):{parts,used:0,rows:[]};
+  parts=recoveryResult.parts;
   if(parts.some((p,i)=>p&&(isManaged(data,i)||isIvu(data,i)||data.removedAccounts?.includes(i))))throw Error('El reparto incluye una cuenta no elegible.');
   const rates=exactPartRates(parts,amount);
   const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)])}));
-  return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained};
+  return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained-recoveryResult.used,recovery:recoveryResult};
 }
 
 // Dashboard uses registered cash only. Pending receipts and reimbursements are not cash.
@@ -2243,7 +2292,7 @@ function cloudLock() {
   el('payroll-modal').close();el('payroll-form').reset();for(const id of ['payroll-summary','payroll-result','payroll-message','pay-account','pay-tax-account'])el(id).replaceChildren();
   el('business-modal').close();el('business-invoice-form').reset();el('business-invoice-link').replaceChildren();el('business-invoice-label').hidden=true;el('business-item-form').reset();el('business-stock-form').reset();for(const id of ['business-summary','business-detail','business-message','business-item-select','business-account'])el(id).replaceChildren();el('business-sale').checked=false;el('business-expense').checked=false;
   ivuTicket=null;el('ivu-sale-account').replaceChildren();el('ivu-sale-approve').checked=false;el('ivu-sale-options').hidden=true;el('smart-ivu-summary').replaceChildren();
-  goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
+  goalProposalTicket=null;adaptiveTicket=null;el('adaptive-overflow').replaceChildren();el('adaptive-recovery').checked=false;el('adaptive-approve').checked=false;el('adaptive-options').hidden=true;
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
   resetExtraTax();federalEstimate=null;el('st-estimate-result').textContent='';el('st-goal-message').textContent='';el('st-goal-account').replaceChildren();el('st-copy').disabled=true;el('smart-federal-estimator').open=false;
@@ -4102,23 +4151,31 @@ function renderAdaptivePreview(){
     if(day!==localDay())throw Error('La distribución inteligente usa el saldo actual: registra únicamente ingresos recibidos hoy. Usa el reparto fijo para fechas anteriores.');
     if(!boundedInt(amount,1,maxIncome))throw Error('Indica un ingreso válido.');
     const overflow=select.value==='default'?undefined:select.value==='retain'?null:Number(select.value);
-    const r=adaptiveIncomeProposal(state,{amount,source,day,overflow,engine:SmartFinance.proposeAllocation});
+    const recovery=el('adaptive-recovery').checked;
+    const r=adaptiveIncomeProposal(state,{amount,source,day,overflow,engine:SmartFinance.proposeAllocation,recovery,bank:recovery?redistributionBankContext():null});
     const rows=r.proposal.rows.map(x=>{const i=Number(x.id);return row([bucketLabel(i),cash(x.base),cash(r.entry.parts[i]),x.target===null?'Sin meta':money(x.target),i===source?'Dejar en cuenta':r.entry.parts[i]?'Transferencia pendiente':'Sin movimiento']);});
     const pending=r.gaps.filter(g=>g.pending>0),short=r.gaps.filter(g=>g.afterNewTransfer>0);
     const personalReduced=r.proposal.rows.filter(x=>state.smartFinance.rules.some(rule=>rule.account===Number(x.id)&&rule.role==='personal')&&r.entry.parts[Number(x.id)]<x.base);
     el('preview').innerHTML='<h4>Propuesta inteligente</h4>'+table(['Bucket','Habitual','Propuesto exacto','Meta','Acción'],rows)+'<p>Excedente antes de redistribuir: '+money(r.proposal.overflowBefore)+' · Sin reasignar (permanece en origen): '+money(r.retained)+'.</p>'
+      +(recovery?'<p class="note">'+(r.recovery.used?'De tu excedente sin asignar, '+money(r.recovery.used)+' se destinarían a responsabilidades por fecha: '+r.recovery.rows.map(x=>safe(state.accounts[x.account])+' · '+safe(x.day)+' · '+money(x.amount)).join('; ')+'.':'No encontramos excedente elegible adicional para recuperar pagos.')+' Se mantienen las demás asignaciones de la propuesta. Los saldos manuales no están verificados en el banco.</p>':'')
       +(pending.length?'<p class="note">Se consideraron '+money(sum(pending.map(g=>g.pending)))+' de transferencias entrantes pendientes para no reservar dos veces la misma meta. No son saldo bancario confirmado; complétalas o revísalas antes de gastar.</p>':'')
       +(short.length?'<p class="error">Aun completando las nuevas asignaciones, las obligaciones y reservas requieren atención: '+short.map(g=>safe(state.accounts[g.account])+' ('+money(g.afterNewTransfer)+')').join(', ')+'. No se cuentan entradas pendientes como saldo confirmado en este aviso.</p>':'')
       +(personalReduced.length?'<p class="note">Tu aportación personal queda por debajo del reparto habitual en '+money(sum(personalReduced.map(x=>x.base-r.entry.parts[Number(x.id)])))+'. Revisa si se debe a una meta completada o a obligaciones prioritarias antes de aprobar.</p>':'')
       +'<p class="muted">Las contribuciones se priorizan si están registradas en el calendario o en reservas protegidas; el estimador anual no genera aportaciones por sí solo.</p>';
-    adaptiveTicket={entry:r.entry,epoch:cloudEpoch,user:cloudUser.id,state:JSON.stringify(state),day,amount,source,overflow:select.value};
+    adaptiveTicket={entry:r.entry,epoch:cloudEpoch,user:cloudUser.id,state:JSON.stringify(state),day,amount,source,overflow:select.value,recovery};
   }catch(e){el('preview').textContent=e.message;}
 }
 function checkAdaptiveTicket(){
   const t=adaptiveTicket;
-  if(!t||!ready||!cloudUser||cloudConflict||!el('adaptive-approve').checked||t.epoch!==cloudEpoch||t.user!==cloudUser.id||t.state!==JSON.stringify(state)||t.day!==localDay()||t.day!==el('day').value||t.amount!==units(el('amount').value)||t.source!==Number(el('source').value)||t.overflow!==el('adaptive-overflow').value)throw Error('La propuesta cambió. Revisa y aprueba el reparto actualizado.');
+  if(!t||!ready||!cloudUser||cloudConflict||!el('adaptive-approve').checked||t.epoch!==cloudEpoch||t.user!==cloudUser.id||t.state!==JSON.stringify(state)||t.day!==localDay()||t.day!==el('day').value||t.amount!==units(el('amount').value)||t.source!==Number(el('source').value)||t.overflow!==el('adaptive-overflow').value||t.recovery!==el('adaptive-recovery').checked)throw Error('La propuesta cambió. Revisa y aprueba el reparto actualizado.');
+  if(t.recovery){
+    const overflow=t.overflow==='default'?undefined:t.overflow==='retain'?null:Number(t.overflow);
+    const updated=adaptiveIncomeProposal(state,{amount:t.amount,source:t.source,day:t.day,overflow,engine:SmartFinance.proposeAllocation,recovery:true,bank:redistributionBankContext()});
+    if(JSON.stringify(updated.entry)!==JSON.stringify(t.entry))throw Error('Cambió la propuesta de recuperación. Vuelve a revisar y aprobar el reparto.');
+  }
   return t.entry;
 }
+el('adaptive-recovery').addEventListener('change',renderPreview);
 el('adaptive-overflow').addEventListener('change',renderPreview);
 el('adaptive-approve').addEventListener('change',()=>{el('save-entry').disabled=!adaptiveTicket||!el('adaptive-approve').checked;});
 
@@ -4150,7 +4207,7 @@ el('entry').addEventListener('submit',event => {
   if(invoiceId){if(!entry.businessSale){say('Marca la venta del negocio antes de vincular el cobro.',true);return;}entry={...entry,invoiceId};}
   const entryIndex = state.entries.length;
   if (save({...state,entries:[...state.entries,entry]})) {
-    el('business-sale').checked=false;el('business-invoice-link').value='';el('income-business-options').open=false;el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('save-entry').textContent='Registrar y repartir';
+    el('business-sale').checked=false;el('business-invoice-link').value='';el('income-business-options').open=false;el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('adaptive-recovery').checked=false;el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
     say(entry.adaptive?'Ingreso registrado con el reparto exacto aprobado. Realiza y concilia las transferencias pendientes.':'Ingreso registrado. Puedes actualizar las transferencias en el historial.');
   }
