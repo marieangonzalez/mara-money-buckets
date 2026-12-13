@@ -20,6 +20,41 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       state=validate(d);cloudUser={id:'smoke-test',email:'fixture@example.invalid'};cloudUnlock();
     });
     await page.locator('#home-summary').waitFor({state:'visible'});
+    await page.locator('#learning-tip').waitFor({state:'visible'});
+    assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
+    await page.locator('#learning-close').click();
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.evaluate(()=>showView());
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#learning-help').click();
+    await page.locator('#learning-action').click();
+    await page.locator('#account-balances').waitFor({state:'visible'});
+    assert.match(await page.locator('#learning-title').innerText(),/propósito/);
+    await page.locator('#learning-toggle').click();
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(learningKey(cloudUser.id))).enabled),false);
+    await page.evaluate(()=>{loadLearningGuide();location.hash='income';showView();});
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#learning-help').click();
+    assert.match(await page.locator('#learning-title').innerText(),/recibiste/);
+    await page.locator('#learning-toggle').click();
+    await page.evaluate(()=>{location.hash='spending';showView();});
+    assert.match(await page.locator('#learning-title').innerText(),/dinero que salió/);
+    await page.locator('#learning-toggle').click();
+    await page.evaluate(()=>{location.hash='inicio';showView();});
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    assert.equal(await page.locator('#getting-started').isVisible(),true);
+    await page.locator('#getting-started > summary').click();
+    assert.equal(await page.locator('#getting-started ol li').count(),4);
+    assert.equal(await page.locator('#getting-started ul li').count(),2);
+    assert.equal(await page.locator('#getting-started progress').getAttribute('max'),'4');
+    const stepsBefore=Number(await page.locator('#getting-started progress').getAttribute('value'));
+    assert.ok(stepsBefore>=2&&stepsBefore<=3);
+    await page.evaluate(()=>{window.startFixture=state;state=initial();renderGettingStarted();});
+    assert.equal(await page.locator('#getting-started progress').getAttribute('value'),'0');
+    await page.evaluate(()=>{state=window.startFixture;delete window.startFixture;renderGettingStarted();});
+    assert.equal(Number(await page.locator('#getting-started progress').getAttribute('value')),stepsBefore);
+    await page.locator('#getting-started > summary').click();
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
       header:document.querySelector('.assessment-header').getBoundingClientRect().height,
@@ -51,7 +86,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       await page.locator('#home-summary').waitFor({state:'visible'});
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
-    assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
+    assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
+    assert.match(await page.locator('#home-summary').innerText(),/Dinero que falta reservar/);
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     await page.locator('.home-details > summary').click();
