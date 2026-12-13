@@ -152,6 +152,30 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#emergency-practice-modal').evaluate(e=>e.open),false);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
+    await page.locator('#purchase-practice-open').click();
+    assert.equal(await page.locator('#purchase-practice-modal').evaluate(e=>e.open),true);
+    assert.match(await page.locator('#purchase-practice-before').innerText(),/150[.,]00/);
+    assert.equal(await page.locator('#purchase-practice-after-label').innerText(),'Faltante después de comprar');
+    assert.match(await page.locator('#purchase-practice-after').innerText(),/50[.,]00/);
+    await page.locator('#purchase-practice-price').fill('100');
+    assert.equal(await page.locator('#purchase-practice-after-label').innerText(),'Disponible después de comprar');
+    assert.match(await page.locator('#purchase-practice-after').innerText(),/50[.,]00/);
+    await page.locator('#purchase-practice-price').fill('150');
+    assert.match(await page.locator('#purchase-practice-feedback').innerText(),/no deja margen/);
+    await page.locator('#purchase-practice-cash').fill('500');
+    assert.equal(await page.locator('#purchase-practice-before-label').innerText(),'Faltante antes de comprar');
+    assert.match(await page.locator('#purchase-practice-feedback').innerText(),/aun sin comprar/);
+    await page.locator('#purchase-practice-price').fill('0');
+    assert.equal(await page.locator('#purchase-practice-error').isVisible(),true);
+    await page.locator('#purchase-practice-reset').click();
+    await page.locator('#purchase-practice-reserve').fill('-1');
+    assert.equal(await page.locator('#purchase-practice-result').isHidden(),true);
+    await page.locator('#purchase-practice-reset').click();
+    assert.equal(await page.locator('#purchase-practice-cash').inputValue(),'1000');
+    await page.locator('#purchase-practice-done').click();
+    assert.equal(await page.locator('#purchase-practice-modal').evaluate(e=>e.open),false);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
+    assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
     await page.locator('#practice-learning > summary').click();
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
