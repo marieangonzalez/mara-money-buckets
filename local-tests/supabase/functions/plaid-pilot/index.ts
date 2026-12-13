@@ -59,12 +59,13 @@ Deno.serve(async req=>{
   const body=await req.json();
   const pilotConnect=env('PLAID_PILOT_CONNECT_ENABLED')==='true';
   const policy=pilotPolicy();
+  const pilotMap=env('PLAID_PILOT_MAP_ENABLED')==='true';
   // No financial writes, even if a client bypasses the interface.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap});
   }
-  if(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0],doc=row.document;
@@ -123,7 +124,11 @@ Deno.serve(async req=>{
     if(body.action==='map'){
      const a=item.accounts.find((a:any)=>a.account_id===body.account_id),i=body.bucket;
      if(!a || (i!==null && (!Number.isInteger(i) || i<0 || i>=moneyRow.data.accounts.length || moneyRow.data.removedAccounts?.includes(i))))throw Error('Invalid bucket');
+     if(typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before linking');
+     if(i!==null&&(a.type!=='depository'||a.balances?.iso_currency_code!=='USD'))throw Error('Only USD deposit accounts can be linked');
      const newName=i===null?null:moneyRow.data.accounts[i];
+     if(body.bucket_name!==newName)throw Error('Bucket name changed; reload before linking');
+     if(i!==null&&doc.items.some((other:any)=>other.status==='connected'&&other.accounts.some((candidate:any)=>!(other.id===item.id&&candidate.account_id===a.account_id)&&candidate.bucket===i)))throw Error('Bucket already linked to another account');
      if(a.bucket!==i||a.bucketName!==newName)for(const t of item.transactions)if(t.account_id===a.account_id&&t.reconciliation)t.decision='changed';
      a.bucket=i;a.bucketName=newName;
     }else {
