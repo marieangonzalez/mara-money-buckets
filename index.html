@@ -4330,12 +4330,14 @@ const bankAuthorized=()=>!!(ready&&cloudUser&&bankAccess?.user===cloudUser.id&&b
 const bankCanRead=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized());
 const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.connect===true);
 function updateBankAccess(){
- const pilotFull=!bankLocal()&&bankPilotEnabled&&bankData.items.length>0;
+ const pilotMax=bankAuthorized()&&bankAccess.maxItems===2?2:1;
+ const pilotFull=!bankLocal()&&bankPilotEnabled&&bankData.items.length>=pilotMax;
+ const pilotPending=!bankLocal()&&bankPilotEnabled&&bankData.items.some(i=>['reserved','verification_required'].includes(i.status));
  el('bank-connect').textContent=bankLocal()?'+ Conectar banco ficticio':'+ Conectar banco';
- el('bank-connect').disabled=!bankCanConnect()||pilotFull;
+ el('bank-connect').disabled=!bankCanConnect()||pilotFull||pilotPending;
  el('bank-refresh').disabled=!bankCanRead();
  el('bank-retry-access').hidden=!(ready&&cloudUser&&bankCanonical()&&!bankCanRead());
- el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotFull?'Piloto: una institución permitida. Tu conexión se administra en Mis bancos.':bankCanConnect()?'Conexión bancaria disponible.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
+ el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotPending?'Hay una conexión pendiente de revisión.':pilotFull?'Límite del piloto alcanzado. Tus bancos se administran en Mis bancos.':bankCanConnect()?'Conexión bancaria disponible · '+pilotMax+' institución(es) autorizadas.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
 
 }
 async function bankCheckAccess(){
@@ -4346,7 +4348,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();

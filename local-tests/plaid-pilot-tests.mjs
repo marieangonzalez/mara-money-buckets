@@ -1,0 +1,66 @@
+// Production handler, real LOCAL Auth/PostgreSQL, exclusively mocked Plaid HTTP.
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {randomUUID,randomBytes} from 'node:crypto';
+const status=spawnSync(process.execPath,['local-tests/node_modules/supabase/dist/supabase.js','status','--workdir','local-tests','-o','json'],{encoding:'utf8',windowsHide:true});
+assert.equal(status.status,0,'Local stack required');
+const cfg=JSON.parse(status.stdout),local='http://127.0.0.1:54321';assert.equal(cfg.API_URL,local);
+const realFetch=globalThis.fetch,remote='https://fixture.supabase.co',origin='https://money.example';
+const signup=async()=>{const r=await realFetch(local+'/auth/v1/signup',{method:'POST',headers:{apikey:cfg.ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:randomUUID()+'@example.invalid',password:randomUUID()+'aA7!'})});const u=await r.json();assert.ok(u.access_token);return u;};
+const a=await signup(),b=await signup();
+const env={SUPABASE_URL:remote,SUPABASE_ANON_KEY:cfg.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:cfg.SERVICE_ROLE_KEY,PLAID_ENV:'production',PLAID_PRODUCTION_USER_ID:a.user.id,PLAID_PRODUCTION_ORIGIN:origin,PLAID_PRODUCTION_RETURN_PATH:'/index.html',PLAID_PRODUCTION_REDIRECT_URI:origin+'/index.html',PLAID_CLIENT_ID:'fixture',PLAID_PRODUCTION_SECRET:'fixture',PLAID_PRODUCTION_TOKEN_KEY:randomBytes(32).toString('base64')};
+let handler,calls=[],checks=0,exchanges=0,removes=0,institution='ins_1',failCleanup=false,failInfo=false;
+const token='access-production-FIXTURE-'+randomUUID();
+globalThis.Deno={env:{get:n=>env[n]},serve:fn=>handler=fn};
+globalThis.fetch=async(url,options)=>{
+ const u=new URL(url);
+ if(u.origin===remote)return realFetch(local+u.pathname+u.search,options);
+ // Any unmocked network call aborts the suite, including Sandbox.
+ assert.equal(u.origin,'https://production.plaid.com');calls.push(u.pathname);
+ const body=JSON.parse(options.body);assert.equal(body.secret,'fixture');
+ let data;
+ switch(u.pathname){
+ case '/link/token/create':assert.deepEqual(body.products,['transactions']);assert.equal(body.redirect_uri,env.PLAID_PRODUCTION_REDIRECT_URI);data={link_token:'link-production-FIXTURE'};break;
+ case '/item/public_token/exchange':exchanges++;data={access_token:token,item_id:'item-'+exchanges};break;
+ case '/item/get':data={item:{institution_id:institution}};break;
+ case '/institutions/get_by_id':if(failInfo)return Response.json({error_code:'FIXTURE_FAILURE'},{status:400});data={institution:{name:'Banco ficticio'}};break;
+ case '/accounts/balance/get':assert.equal(body.access_token,token);data={accounts:[{account_id:'a',name:'Ficticia',mask:'0000',balances:{current:100,available:null,iso_currency_code:'USD'}}]};break;
+ case '/transactions/sync':data={added:[{transaction_id:'t',account_id:'a',amount:5,date:'2026-12-10',iso_currency_code:'USD',pending:false}],modified:[],removed:[],has_more:false,next_cursor:'private-cursor'};break;
+ case '/item/remove':removes++;if(failCleanup)return Response.json({error_code:'FIXTURE_CLEANUP_FAILURE'},{status:400});data={};break;
+ default:throw Error('Unexpected provider endpoint '+u.pathname);
+ }return Response.json(data);
+};
+await import('./supabase/functions/plaid-pilot/index.ts');
+async function call(body,user=a.access_token){const r=await handler(new Request(remote+'/functions/v1/plaid-production',{method:'POST',headers:{Authorization:'Bearer '+user,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)}));return {status:r.status,data:await r.json()};}
+env.PLAID_PRODUCTION_ENABLED='true';
+assert.equal((await call({action:'list'},b.access_token)).status,403);
+assert.equal((await call({action:'link'})).status,403);
+env.PLAID_PILOT_CONNECT_ENABLED='true';
+const first='ins_123154',second='ins_fixture2';
+assert.equal((await call({action:'list'})).data.pilot_max_items,1);
+env.PLAID_PILOT_MAX_ITEMS='2';assert.equal((await call({action:'list'})).data.pilot_max_items,1);
+env.PLAID_PILOT_POPULAR_INSTITUTION_ID=first;assert.equal((await call({action:'list'})).data.pilot_max_items,1);
+delete env.PLAID_PILOT_POPULAR_INSTITUTION_ID;
+let link=await call({action:'link'});assert.equal(link.status,200);
+const exchange=async(id,session)=>{institution=id;return call({action:'exchange',public_token:'public-production-fixture',session_id:session,institution_id:id});};
+assert.equal((await exchange('ins_other',link.data.session_id)).status,400);
+assert.equal(exchanges,0);
+assert.equal((await exchange(first,link.data.session_id)).status,200);
+assert.equal((await call({action:'link'})).status,400);
+env.PLAID_PILOT_POPULAR_INSTITUTION_ID=second;
+assert.equal((await call({action:'list'})).data.pilot_max_items,2);
+link=await call({action:'link'});assert.equal(link.status,200);
+assert.equal((await exchange(first,link.data.session_id)).status,400);
+assert.equal(exchanges,1);
+const done=await exchange(second,link.data.session_id);assert.equal(done.status,200);
+assert.equal(exchanges,2);
+assert.equal(done.data.items.length,2);
+assert.deepEqual(done.data.items.map(i=>i.institution_id),[first,second]);
+assert.ok(!JSON.stringify(done).includes(token));
+assert.equal((await call({action:'link'})).status,400);
+assert.equal((await call({action:'sync',item_id:done.data.items[0].id})).status,200);
+assert.equal((await call({action:'map',item_id:done.data.items[0].id})).status,403);
+assert.equal((await call({action:'disconnect',item_id:done.data.items[1].id})).status,200);
+assert.equal((await call({action:'link'})).status,400,'Revocation does not restore capacity');
+assert.equal((await call({action:'list'})).data.items[0].status,'connected');
+console.log('PASS: two-bank pilot, explicit capacity, allowlist, no duplicate exchange, no financial writes, no slot reuse');

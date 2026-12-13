@@ -523,6 +523,15 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Read-only pilot cannot connect');
     await page.evaluate(()=>{bankAccess.connect=true;updateBankAccess();});
     assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Explicit server connect capability');
+    await page.evaluate(()=>{bankData={items:[{status:'connected'}]};updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Legacy pilot remains limited to one');
+    await page.evaluate(()=>{bankAccess.maxItems=2;updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Server authorizes second bank');
+    await page.evaluate(()=>{bankData.items.push({status:'connected'});updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Two historical items exhaust capacity');
+    await page.evaluate(()=>{bankData={items:[{status:'verification_required'}]};updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Unresolved connection blocks new Link');
+    await page.evaluate(()=>{bankData={items:[]};updateBankAccess();});
     await page.evaluate(()=>{bankAccess.user='different-user';updateBankAccess();});
     assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Capability cannot cross users');
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
