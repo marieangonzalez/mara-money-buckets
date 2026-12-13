@@ -586,7 +586,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const item=bankData.items[0],a=item.accounts[0];
       renderBank({items:[{...item,accounts:[a,{...a,account_id:'second',bucket:null,bucketName:null}]}]});
     });
-    assert.equal(await page.locator('[data-bank-map="second"] option[value="0"]').isDisabled(),true);
+    const duplicateOption=page.locator('[data-bank-map="second"] option[value="0"]');
+    assert.equal(await duplicateOption.evaluate(option=>option.disabled),true);
+    assert.match(await duplicateOption.textContent(),/Ya vinculado/);
     await page.evaluate(()=>{
       const item=bankData.items[0];renderBank({items:[{...item,accounts:[item.accounts[0]]}]});
       bankAccess.user='other-user';
