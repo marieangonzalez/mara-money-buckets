@@ -1,7 +1,7 @@
 name: Smart finance validation
 on:
   push:
-    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review, feature/mobile-setup-polish, feature/smart-setup-sections, feature/banking-pilot-interface, feature/smart-banking-workspace, feature/organized-app-navigation, feature/focused-workspaces, feature/profile-aware-forms, feature/compact-financial-history, feature/ux-navigation-audit, feature/iphone-visual-polish, feature/compact-bucket-overview, feature/compact-home-priorities, feature/standalone-install-polish, feature/guided-financial-start, feature/learning-practice, feature/practice-monthly-budget, feature/practice-savings-goal, feature/practice-savings-emergency, feature/practice-purchase, feature/practice-credit-card, feature/practice-variable-income, feature/practice-future-payments, feature/preventive-next-action, feature/preventive-diagnosis, feature/preventive-redistribution, feature/redistribution-guidance]
+    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review, feature/mobile-setup-polish, feature/smart-setup-sections, feature/banking-pilot-interface, feature/smart-banking-workspace, feature/organized-app-navigation, feature/focused-workspaces, feature/profile-aware-forms, feature/compact-financial-history, feature/ux-navigation-audit, feature/iphone-visual-polish, feature/compact-bucket-overview, feature/compact-home-priorities, feature/standalone-install-polish, feature/guided-financial-start, feature/learning-practice, feature/practice-monthly-budget, feature/practice-savings-goal, feature/practice-savings-emergency, feature/practice-purchase, feature/practice-credit-card, feature/practice-variable-income, feature/practice-future-payments, feature/preventive-next-action, feature/preventive-diagnosis, feature/preventive-redistribution, feature/banking-two-institutions, feature/bank-bucket-comparison, feature/bank-bucket-linking, feature/bank-review-hints, feature/redistribution-guidance]
   workflow_dispatch:
 permissions:
   contents: read
@@ -95,7 +95,9 @@ jobs:
       - name: Real local Auth and persistence tests
         run: TEST_SUPABASE_SDK="$RUNNER_TEMP/supabase-sdk.js" node local-tests/smart-integration.cjs
       - name: Mocked Plaid production handler against local Auth and database
-        run: node --experimental-strip-types local-tests/plaid-production-tests.mjs
+        run: |
+          node --experimental-strip-types local-tests/plaid-production-tests.mjs
+          node --experimental-strip-types local-tests/plaid-pilot-tests.mjs
       - name: Stop local stack
         if: always()
         working-directory: local-tests

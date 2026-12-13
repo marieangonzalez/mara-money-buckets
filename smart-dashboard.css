@@ -512,3 +512,13 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .redistribution-impact ul{padding:0;list-style:none;margin:0;display:grid;gap:8px}
 .redistribution-impact li{display:grid;gap:3px;font-size:.85rem;overflow-wrap:anywhere}
 .redistribution-impact li span{color:#67596e;font-size:.8rem}
+
+.bank-compare-panel{margin:8px 0 12px;padding:12px;border:1px solid #e7d8eb;border-radius:12px;min-width:0;background:white;text-align:left}
+.bank-compare-panel[hidden]{display:none!important}
+.bank-compare-panel summary{font-weight:700;color:#4b285a;cursor:pointer;min-height:44px;align-content:center}
+.bank-compare-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bank-compare-fields label{min-width:0}
+.bank-compare-fields select{width:100%;min-width:0;min-height:44px;box-sizing:border-box}
+#bank-compare-result{overflow-wrap:anywhere}
+#bank-compare-result p,#bank-compare-result small{font-size:.85rem;line-height:1.4;color:#67596e}
+@media(max-width:480px){.bank-compare-fields{grid-template-columns:minmax(0,1fr)}}

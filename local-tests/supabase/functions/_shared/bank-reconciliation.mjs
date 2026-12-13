@@ -77,3 +77,19 @@ export function linkBankExisting(doc,item,body,money,makeId) {
  t.reconciliation=receipt;t.decision='linked';
  return receipt;
 }
+
+// Read-only evidence, not an authorization to import or mark a transaction reconciled.
+export function bankReviewHint(item,transactionId,money,today){
+ const tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
+ if(!tx||item.status!=='connected'||tx.pending||tx.removed||tx.recorded||tx.reconciliation||['existing','ignore','changed','recorded','linked'].includes(tx.decision))return {kind:'skip'};
+ const account=item.accounts?.find(a=>a.account_id===tx.account_id);
+ if(account?.type!=='depository'||account.balances?.iso_currency_code!=='USD'||tx.iso_currency_code!=='USD')return {kind:'unsupported'};
+ if(!Number.isInteger(account.bucket)||account.bucket<0||money.removedAccounts?.includes(account.bucket)||money.accounts[account.bucket]!==account.bucketName)return {kind:'unmapped'};
+ let draft;
+ try{draft=bankDraft(item,transactionId,money);}catch{return {kind:'unsupported'};}
+ if(draft.day>today)return {kind:'future'};
+ const matches=bankMatches(draft,money);
+ if(matches.length>1)return {kind:'multiple',count:matches.length};
+ if(matches.length===1)return {kind:'exact',movementKind:matches[0].kind};
+ return {kind:draft.possibleDuplicate?'near':'none'};
+}

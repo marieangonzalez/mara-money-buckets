@@ -531,6 +531,15 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Read-only pilot cannot connect');
     await page.evaluate(()=>{bankAccess.connect=true;updateBankAccess();});
     assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Explicit server connect capability');
+    await page.evaluate(()=>{bankData={items:[{status:'connected'}]};updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Legacy pilot remains limited to one');
+    await page.evaluate(()=>{bankAccess.maxItems=2;updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Server authorizes second bank');
+    await page.evaluate(()=>{bankData.items.push({status:'connected'});updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Two historical items exhaust capacity');
+    await page.evaluate(()=>{bankData={items:[{status:'verification_required'}]};updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Unresolved connection blocks new Link');
+    await page.evaluate(()=>{bankData={items:[]};updateBankAccess();});
     await page.evaluate(()=>{bankAccess.user='different-user';updateBankAccess();});
     assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Capability cannot cross users');
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
@@ -539,6 +548,68 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
     assert.match(await page.locator('#bank-connected-summary').textContent(),/Banco ficticio/);
     assert.match(await page.locator('#bank-connected-summary').textContent(),/1 cuentas · 1 movimientos/);
+    const comparisons=await page.evaluate(()=>{
+      const snapshot=JSON.stringify(state),day=localDay();
+      const fixture={...state,opening:state.accounts.map((_,i)=>i===0?8000:0),entries:[],expenses:[],manualTransfers:[]};
+      const account={type:'depository',balances:{current:100.01,available:90,iso_currency_code:'USD'}};
+      const positive=bankCompareSnapshot(fixture,account,0,day);
+      const negative=bankCompareSnapshot(fixture,{...account,balances:{...account.balances,current:60}},0,day);
+      const same=bankCompareSnapshot(fixture,{...account,balances:{...account.balances,current:80}},0,day);
+      const noCurrent=bankCompareSnapshot(fixture,{...account,balances:{...account.balances,current:null}},0,day);
+      const credit=bankCompareSnapshot(fixture,{...account,type:'credit'},0,day);
+      const currency=bankCompareSnapshot(fixture,{...account,balances:{...account.balances,iso_currency_code:'EUR'}},0,day);
+      const removed=bankCompareSnapshot({...fixture,removedAccounts:[0]},account,0,day);
+      const future=bankCompareSnapshot({...fixture,expenses:[{day:'2999-01-01',amount:3000,account:0}]},account,0,day);
+      return {positive,negative,same,noCurrent,credit,currency,removed,future,unchanged:snapshot===JSON.stringify(state)};
+    });
+    assert.deepEqual(comparisons.positive,{bank:10001,registered:8000,difference:2001});
+    assert.equal(comparisons.negative.difference,-2000);
+    assert.equal(comparisons.same.difference,0);
+    for(const k of ['noCurrent','credit','currency','removed'])assert.equal(comparisons[k],null);
+    assert.deepEqual(comparisons.future,comparisons.positive);
+    assert.equal(comparisons.unchanged,true);
+    const beforeCompare=await page.evaluate(()=>JSON.stringify(state));
+    const compareStorage=await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+    await page.evaluate(()=>{
+      bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:true,maxItems:2};
+      const item=bankData.items[0];renderBank({items:[{...item,accounts:[{...item.accounts[0],type:'depository'}]}]});
+      document.getElementById('bank-compare-panel').open=true;
+      document.getElementById('bank-compare-account').selectedIndex=1;
+      document.getElementById('bank-compare-bucket').selectedIndex=1;
+      renderBankComparison();
+    });
+    assert.match(await page.locator('#bank-compare-result').textContent(),/Diferencia/);
+    assert.match(await page.locator('#bank-compare-result').textContent(),/No se modifica ningún saldo/);
+    assert.equal(await page.evaluate(()=>bankCanMap()),false);
+    await page.evaluate(()=>{
+      bankAccess.map=true;bankAccess.connect=false;renderBank(bankData);
+      const select=document.getElementById('bank-compare-account');
+      select.selectedIndex=1;select.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await page.evaluate(()=>bankCanMap()),true);
+    assert.equal(await page.evaluate(()=>bankCanConnect()),false);
+    assert.equal(await page.locator('[data-bank-map]').isDisabled(),false);
+    assert.equal(await page.locator('#bank-compare-bucket').inputValue(),'0');
+    await page.locator('.bank-review-hint[data-kind]').waitFor({state:'attached'});
+    assert.match(await page.locator('.bank-review-hint').textContent(),/coincidencia|duplicado/);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeCompare);
+    await page.evaluate(()=>{
+      const item=bankData.items[0],a=item.accounts[0];
+      renderBank({items:[{...item,accounts:[a,{...a,account_id:'second',bucket:null,bucketName:null}]}]});
+    });
+    const duplicateOption=page.locator('[data-bank-map="second"] option[value="0"]');
+    assert.equal(await duplicateOption.evaluate(option=>option.disabled),true);
+    assert.match(await duplicateOption.textContent(),/Ya vinculado/);
+    await page.evaluate(()=>{
+      const item=bankData.items[0];renderBank({items:[{...item,accounts:[item.accounts[0]]}]});
+      bankAccess.user='other-user';
+    });
+    assert.equal(await page.evaluate(()=>bankCanMap()),false);
+
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeCompare);
+    assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),compareStorage);
+    await page.evaluate(()=>{bankAccess=null;renderBank(bankData);});
+    assert.equal(await page.locator('#bank-compare-result').textContent(),'');
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
     await page.evaluate(()=>{
       location.hash='banking-title';showView();setBankView('transactions');
@@ -623,6 +694,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#sub-summary').innerText(),'');
     assert.equal(await page.locator('#bank-items').innerText(),'');
     assert.equal(await page.locator('#bank-connected-summary').textContent(),'');
+    assert.equal(await page.locator('#bank-compare-result').textContent(),'');
+    assert.equal(await page.locator('#bank-compare-panel').isHidden(),true);
     assert.equal(await page.locator('#bank-review').innerText(),'');
     assert.deepEqual(errors,[],name+' '+width+' browser errors');
     await page.close();
