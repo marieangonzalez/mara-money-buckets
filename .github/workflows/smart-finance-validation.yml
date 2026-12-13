@@ -1,7 +1,7 @@
 name: Smart finance validation
 on:
   push:
-    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review, feature/mobile-setup-polish, feature/smart-setup-sections, feature/banking-pilot-interface]
+    branches: [feature/smart-finance-redesign, feature/bank-reconciliation-review, feature/mobile-setup-polish, feature/smart-setup-sections, feature/banking-pilot-interface, feature/firstbank-pilot]
   workflow_dispatch:
 permissions:
   contents: read
@@ -93,7 +93,7 @@ jobs:
       - name: Real local Auth and persistence tests
         run: TEST_SUPABASE_SDK="$RUNNER_TEMP/supabase-sdk.js" node local-tests/smart-integration.cjs
       - name: Mocked Plaid production handler against local Auth and database
-        run: node --experimental-strip-types local-tests/plaid-production-tests.mjs
+        run: node --experimental-strip-types local-tests/plaid-firstbank-pilot-tests.mjs
       - name: Stop local stack
         if: always()
         working-directory: local-tests
