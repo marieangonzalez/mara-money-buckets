@@ -1,7 +1,5 @@
 name: Hosted banking disabled checks (no secrets)
 on:
-  push:
-    branches: [feature/banking-hosted-checks]
   workflow_dispatch:
 permissions:
   contents: read
