@@ -6,6 +6,9 @@ const allowed=['index.html','academic.css','smart-dashboard.css','smart-finance.
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 assert.match(html,/const bankProductionEnabled\s*=\s*false/);
 assert.doesNotMatch(html,/const bankProductionEnabled\s*=\s*true/);
+assert.match(html,/bankAccess\.connect===true/);
+assert.match(html,/data\.pilot_connect===true&&data\.pilot_read_only!==true/);
+assert.match(html,/bankAccess\?\.user===cloudUser\.id&&bankAccess\?\.epoch===cloudEpoch/);
 for(const relative of allowed){
  const source=path.join(root,relative);
  assert.ok(fs.lstatSync(source).isFile(),'Not a regular asset: '+relative);
@@ -15,4 +18,4 @@ for(const relative of allowed){
 }
 const manifest=allowed.sort().map(name=>crypto.createHash('sha256').update(fs.readFileSync(path.join(out,name))).digest('hex')+'  '+name);
 fs.writeFileSync(path.join(out,'SHA256SUMS.txt'),manifest.join('\n')+'\n',{flag:'wx'});
-console.log('PASS: '+allowed.length+' explicitly allowed static files; production banking disabled. No tests, database dumps, migrations, .env or server files included.');
+console.log('PASS: '+allowed.length+' explicitly allowed static files; global banking disabled; authenticated pilot capability required. No tests, database dumps, migrations, .env or server files included.');
