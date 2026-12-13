@@ -3078,9 +3078,27 @@ function smartPreventiveDiagnosis(data,d){
  const status=risk?'risk':missing.length?'incomplete':caution?'review':!d.required?'noCommitments':'covered';
  return {status,missing,personalMargin:status==='covered'?d.personalMargin:null,coverage:d.required?Math.min(100,Math.floor(d.covered/d.required*100)):null};
 }
+/* Bank data can only reduce the registered surplus, never increase it.
+   A linked account with uncertain evidence is not an eligible donor. */
+function redistributionBankLimit(data,account,items,now){
+ const links=items.flatMap(item=>(item.accounts||[]).filter(a=>a.bucket===account).map(a=>({item,a})));
+ if(!links.length)return {kind:'manual',limit:null};
+ if(links.length!==1)return {kind:'review',limit:0};
+ const {item,a}=links[0],stamp=Date.parse(item.synced_at);
+ if(item.status!=='connected'||a.bucketName!==data.accounts[account]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {kind:'review',limit:0};
+ if(!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
+ const current=a.balances.current,available=a.balances.available;
+ if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
+ const cents=Math.floor(Math.min(current,available)*100);
+ if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
+ return {kind:'bank',limit:Math.max(0,cents)};
+}
+function redistributionBankContext(){
+ return ready&&cloudUser&&bankCanRead()&&(bankLocal()||bankAuthorized())?{items:bankData.items,now:Date.now()}:null;
+}
 /* Read-only redistribution; never creates or executes a transfer. */
-function smartRedistributionPlan(data,day,d=smartDashboard(data,day)){
- const empty={status:'none',moves:[],destinations:[],before:0,proposed:0,after:0,pending:0};
+function smartRedistributionPlan(data,day,d=smartDashboard(data,day),bank=null){
+ const empty={status:'none',moves:[],destinations:[],bankNotes:[],before:0,proposed:0,after:0,pending:0};
  const cfg=data.smartFinance;
  if(!cfg)return {...empty,status:'setup'};
  const accounts=new Map(d.accounts.map(a=>[a.account,a]));
@@ -3109,13 +3127,18 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day)){
  // Existing ledger includes future-dated records; do not treat them as cash.
  if([data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day)))return {...result,status:'future'};
  const goalAccounts=new Set((data.goalPlan?.items||[]).filter(item=>item.amount>0||item.funded>0).map(item=>item.account));
+ const bankNotes=[];
  const donors=d.accounts.filter(a=>{
   const rule=rules.get(a.account);
   return rule&&['income','personal','responsibilities'].includes(rule.role)&&!recipients.has(a.account)&&!goalAccounts.has(a.account)&&!isIvu(data,a.account);
  }).map(a=>{
   const extraGoals=Math.max(0,subBucketExtra(data,a.account,rows,true)-subBucketExtra(data,a.account,rows));
   const floor=Math.max(a.required+extraCouple(a.account)+extraGoals,a.target||0);
-  return {account:a.account,available:Math.max(0,a.adjusted-floor),floor,adjusted:a.adjusted};
+  const registered=Math.max(0,a.adjusted-floor);
+  const evidence=bank?redistributionBankLimit(data,a.account,bank.items,bank.now):{kind:'manual',limit:null};
+  const available=evidence.kind==='manual'?registered:evidence.kind==='bank'?Math.min(registered,Math.max(0,evidence.limit-a.pendingOut-floor)):0;
+  if(registered>0&&evidence.kind!=='manual'&&(available<registered||evidence.kind!=='bank'))bankNotes.push({account:a.account,kind:evidence.kind,registered,available});
+  return {account:a.account,available,initialAvailable:available,floor,adjusted:a.adjusted,bankKind:evidence.kind};
  }).filter(a=>a.available>0).sort((a,b)=>b.available-a.available||a.account-b.account);
  const events=[];
  for(const [i,r] of recipients){
@@ -3145,13 +3168,13 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day)){
   }
  }
  // All rows from a donor display its balance after the complete proposal.
- const finalMoves=[...moves.values()].map(m=>{const donor=donors.find(a=>a.account===m.source);return {...m,sourceAfter:donor.floor+donor.available};});
+ const finalMoves=[...moves.values()].map(m=>{const donor=donors.find(a=>a.account===m.source);return {...m,sourceAfter:donor.adjusted-(donor.initialAvailable-donor.available),bankKind:donor.bankKind};});
  const proposed=sum(finalMoves.map(m=>m.amount));
  const destinations=[...recipients].map(([account,r])=>{
   const amount=allocated.get(account)||0;
   return {account,before:r.gap,amount,after:Math.max(0,r.gap-amount),pending:r.pending};
  }).sort((a,b)=>a.account-b.account);
- return {...result,status:proposed?'proposal':pending?'pending':'insufficient',moves:finalMoves,destinations,proposed,after:Math.max(0,before-proposed)};
+ return {...result,status:proposed?'proposal':pending?'pending':'insufficient',moves:finalMoves,destinations,bankNotes,proposed,after:Math.max(0,before-proposed)};
 }
 function clearRedistribution(){
  el('home-redistribution').hidden=true;el('home-redistribution').open=false;el('home-redistribution-content').replaceChildren();el('home-redistribution-summary').textContent='';
@@ -3161,17 +3184,19 @@ function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d
  if(!plan.before){clearRedistribution();return;}
  panel.hidden=false;el('home-redistribution-summary').textContent=plan.proposed?' · '+money(plan.proposed)+' sugeridos':'';
  const messages={unassigned:'Asigna primero una cuenta a los pagos sin cuenta.',tax:'Revisa primero la reserva de impuestos pendiente.',couple:'Identifica primero dónde están los fondos compartidos sin cuenta asignada.',future:'Revisa los movimientos con fecha futura antes de calcular una redistribución.',pending:'Hay transferencias pendientes; no las contamos como dinero recibido ni proponemos duplicarlas.',insufficient:'No encontramos excedentes elegibles suficientes sin afectar las reservas protegidas.'};
- const explanation='<p class="smart-muted">Propuesta según tus registros para los próximos '+d.horizon+' días. No incluye gastos no registrados ni confirma saldos bancarios. No mueve dinero.</p>';
+ const explanation='<p class="smart-muted">Propuesta para los próximos '+d.horizon+' días. Las cuentas vinculadas con datos recientes limitan el dinero sugerido; las demás se basan solo en tus registros. Verifica los saldos reales, también los de destino. No mueve dinero.</p>';
+ const bankMessages={bank:'Saldo bancario limita el excedente',review:'Vínculo requiere revisión',stale:'Sincronización vencida (más de 24 horas o fecha inválida)',missing:'No hay saldo disponible informado'};
+ const bankWarning=plan.bankNotes.length?'<p><strong>Revisa tus bancos:</strong></p><ul>'+plan.bankNotes.map(n=>'<li>'+safe(data.accounts[n.account])+': '+safe(bankMessages[n.kind])+' · máximo sugerible '+money(n.available)+'</li>').join('')+'</ul><a href="#bank-connections" data-finance-link>Revisar bancos</a>':'';
  const totals='<dl class="redistribution-totals"><div><dt>Faltante en cuentas con pagos</dt><dd>'+money(plan.before)+'</dd></div><div><dt>Redistribución sugerida</dt><dd>'+money(plan.proposed)+'</dd></div><div><dt>Faltante tras completar la propuesta</dt><dd>'+money(plan.after)+'</dd></div></dl>';
  const destinationSummary=plan.proposed?'<details class="redistribution-impact"><summary>Cómo quedarían las cuentas con pagos</summary><ul>'+plan.destinations.map(r=>'<li><strong>'+safe(data.accounts[r.account])+'</strong><span>Faltante actual: '+money(r.before)+' · Recibiría: '+money(r.amount)+'</span><b>'+(r.after?'Faltante restante: '+money(r.after):'Compromisos registrados cubiertos')+'</b></li>').join('')+'</ul></details>':'';
- const list=plan.moves.length?'<ol class="redistribution-list">'+plan.moves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+'</strong><b>'+money(m.amount)+'</b><small>Primer vencimiento atendido: '+safe(m.day)+' · saldo ajustado del origen tras toda la propuesta: '+money(m.sourceAfter)+'</small></li>').join('')+'</ol><p>Verifica las reservas y los saldos reales. Solo registra una transferencia después de realizarla.</p><a href="#moves" data-finance-link>Revisar transferencias</a>':'<p>'+safe(messages[plan.status]||'No hay propuesta disponible.')+'</p>';
- content.innerHTML=explanation+totals+(plan.pending?'<p class="smart-muted">'+money(plan.pending)+' podrían llegar por transferencias pendientes. Siguen sin cubrirse hasta que se completen.</p>':'')+list+destinationSummary;
+ const list=plan.moves.length?'<ol class="redistribution-list">'+plan.moves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+'</strong><b>'+money(m.amount)+'</b><small>Primer vencimiento atendido: '+safe(m.day)+' · saldo registrado ajustado del origen tras toda la propuesta: '+money(m.sourceAfter)+' · '+(m.bankKind==='bank'?'Límite bancario aplicado':'Saldo no verificado en banco')+'</small></li>').join('')+'</ol><p>Verifica las reservas y los saldos reales. Solo registra una transferencia después de realizarla.</p><a href="#moves" data-finance-link>Revisar transferencias</a>':'<p>'+safe(messages[plan.status]||'No hay propuesta disponible.')+'</p>';
+ content.innerHTML=explanation+totals+bankWarning+(plan.pending?'<p class="smart-muted">'+money(plan.pending)+' podrían llegar por transferencias pendientes. Siguen sin cubrirse hasta que se completen.</p>':'')+list+destinationSummary;
 }
 function renderSmartDashboard(){
   const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
   if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();clearRedistribution();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
-  const redistribution=smartRedistributionPlan(state,day,d);
+  const redistribution=smartRedistributionPlan(state,day,d,redistributionBankContext());
   renderRedistribution(state,day,d,redistribution);
   const diagnosis=smartPreventiveDiagnosis(state,d);
   const diagnosisMessages={
@@ -4352,7 +4377,7 @@ function updateBankAccess(){
 
 }
 async function bankCheckAccess(){
- const attempt=++bankAccessAttempt;bankAccess=null;updateBankAccess();
+ const attempt=++bankAccessAttempt;bankAccess=null;updateBankAccess();if(ready)renderSmartDashboard();
  if(!bankPilotEnabled||!bankCanonical()||!ready||!cloudUser||!cloudClient?.functions)return;
  const epoch=cloudEpoch,user=cloudUser.id;
  try{
@@ -4386,7 +4411,7 @@ async function bankRequest(body) {
  const epoch=cloudEpoch, user=cloudUser.id;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user)throw Error('La sesión cambió.');
- if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;updateBankAccess();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
+ if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;updateBankAccess();if(ready)renderSmartDashboard();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
  return data;
 }
 function setBankView(view){
@@ -4517,7 +4542,7 @@ function renderBank(data){
  return '<option value="'+i+'"'+(i===bankMappedBucket(a)?' selected':'')+(used?' disabled':'')+'>'+safe(state.accounts[i])+(used?' · Ya vinculado':'')+'</option>';
  }).join('');
  el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Última sincronización: '+safe(bankDate(item.synced_at))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||!bankCanMap()||(!bankLocal()&&(a.type!=='depository'||a.balances?.iso_currency_code!=='USD')&&a.bucket==null)?'disabled':'')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&bankMappedBucket(a)===null?'Vínculo anterior requiere revisión.':bankMappedBucket(a)!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
- renderBankOverview(data);renderBankTransactions();refreshBankComparison();
+ renderBankOverview(data);renderBankTransactions();refreshBankComparison();if(ready)renderSmartDashboard();
 }
 async function bankTask(work) {
  if(bankBusy||!ready||!cloudUser)return;bankBusy=true;const epoch=cloudEpoch,user=cloudUser.id;

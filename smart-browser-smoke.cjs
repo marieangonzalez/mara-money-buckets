@@ -74,6 +74,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       data.bills=[bill('Tardío',2,30000,8),bill('Temprano',1,25000,2),bill('Propio',0,10000,1)];
       const d=smartDashboard(data,day),before=JSON.stringify(data);
       const full=smartRedistributionPlan(data,day,d);
+      const now=Date.parse('2026-12-13T15:00:00Z');
+      const item={status:'connected',synced_at:'2026-12-13T14:00:00Z',accounts:[{bucket:0,bucketName:names[0],type:'depository',balances:{current:950,available:700,iso_currency_code:'USD'}}]};
+      const calc=(items=[item],dashboard=d)=>smartRedistributionPlan(data,day,dashboard,{items,now});
+      const bankBefore=JSON.stringify(item);
+      const limited=calc(),stale=calc([{...item,synced_at:'2026-12-11T14:00:00Z'}]),missing=calc([{...item,accounts:[{...item.accounts[0],balances:{...item.accounts[0].balances,available:null}}]}]),duplicate=calc([item,item]),renamed=calc([{...item,accounts:[{...item.accounts[0],bucketName:'Old'}]}]),futureBank=calc([{...item,synced_at:'2026-12-14T00:00:00Z'}]),larger=calc([{...item,accounts:[{...item.accounts[0],balances:{current:2000,available:2000,iso_currency_code:'USD'}}]}]),pendingBank=calc([item],{...d,accounts:d.accounts.map(a=>a.account===0?{...a,pendingOut:5000,adjusted:a.adjusted-5000}:a)});
+      const bankUnchanged=bankBefore===JSON.stringify(item);
       const pendingDashboard={...d,accounts:d.accounts.map(a=>a.account===1?{...a,pendingIn:10000}:a)};
       const pending=smartRedistributionPlan(data,day,pendingDashboard);
       const excluded=smartRedistributionPlan({...data,goalPlan:{items:[{account:0,amount:10000,funded:0}]}},day,d);
@@ -88,11 +94,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
     assert.equal(redistribution.full.proposed,40000);
+    assert.equal(redistribution.limited.proposed,10000);
+    assert.equal(redistribution.limited.moves[0].sourceAfter,90000);
+    assert.equal(redistribution.limited.moves[0].bankKind,'bank');
+    assert.equal(redistribution.pendingBank.proposed,5000);
+    assert.equal(redistribution.larger.proposed,40000);
+    for(const key of ['stale','missing','duplicate','renamed','futureBank'])assert.equal(redistribution[key].proposed,0,key);
+    assert.equal(redistribution.bankUnchanged,true);
     assert.equal(redistribution.full.after,15000);
     assert.deepEqual(redistribution.full.destinations.map(r=>[r.account,r.before,r.amount,r.after]),[[1,25000,25000,0],[2,30000,15000,15000]]);
     assert.match(redistribution.summary,/400[.,]00/);
