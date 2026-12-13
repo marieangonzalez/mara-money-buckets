@@ -92,3 +92,17 @@ body.cloud-locked .smart-home .smart-public-hero{display:grid}
  #smart-modal .goal-plan-item{padding:12px}
  #smart-modal > .bucket-modal-header{padding-block:4px 8px}
 }
+
+/* First-session onboarding: concise, accessible, no automatic financial movements. */
+#welcome-modal{width:min(620px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box}
+#welcome-form{display:block;min-width:0}
+#welcome-form section{min-width:0;margin-block:12px}
+#welcome-form section[hidden],#welcome-form button[hidden]{display:none!important}
+#welcome-profiles{display:grid;gap:6px}
+#welcome-form label.backup-check{display:flex;align-items:center;gap:10px;min-height:44px;line-height:1.4}
+#welcome-form label.backup-check input{flex:0 0 22px;width:22px;height:22px;min-height:22px;padding:0;margin:0;accent-color:#713b83}
+#welcome-form label:not(.backup-check){margin-block:12px}
+#welcome-form :is(input:not([type=checkbox]):not([type=radio]),select){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#welcome-modal .bucket-modal-header button{flex:none}
+#welcome-progress{font-weight:700;color:#713b83}
+#welcome-message{overflow-wrap:anywhere}

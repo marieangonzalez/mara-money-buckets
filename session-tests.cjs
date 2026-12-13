@@ -35,6 +35,27 @@ from(table){if(table!=='mara_money_data')throw Error('unexpected table');return 
  const makePage=async(context=browser)=>{const p=await context.newPage();await configureAssets(p);p.on('pageerror',e=>{throw e;});await loadTestPage(p,withTestBase(html));return p;};
  try{
    let p=await makePage();
+   await p.evaluate(()=>testSession({data:{session:{user:{id:'new',email:'fixture@example.invalid'}}},error:null}));
+   await p.waitForFunction(()=>ready&&el('welcome-modal').open);
+   assert.equal(await p.evaluate(()=>testWrites.length),0,'Opening onboarding must never write');
+   await p.locator('#welcome-next').click();
+   assert.match(await p.locator('#welcome-message').innerText(),/Selecciona/);
+   await p.locator('#welcome-profile-independent').check();
+   await p.locator('#welcome-next').click();
+   await p.locator('#welcome-jurisdiction').fill('Puerto Rico');
+   await p.locator('#welcome-next').click();
+   await p.locator('#welcome-finish').click();
+   await p.waitForFunction(()=>!cloudWriting&&!cloudPending&&!!testRows.new);
+   assert.deepEqual(await p.evaluate(()=>({profiles:testRows.new.data.smartFinance.profiles,accounts:testRows.new.data.accounts,entries:testRows.new.data.entries,open:el('welcome-modal').open})),{profiles:['independent'],accounts:[],entries:[],open:false},'Onboarding saves profile without creating accounts or movements by default');passed++;
+   await p.evaluate(()=>testAuth('SIGNED_IN',{user:{id:'existing'}}));
+   await p.waitForFunction(()=>ready&&cloudUser.id==='existing'&&el('welcome-modal').open);
+   await p.locator('#welcome-skip').click();
+   assert.equal(await p.evaluate(()=>testWrites.filter(w=>w.user==='existing').length),0,'Skip does not save data');passed++;
+   await p.evaluate(()=>{testRows.saved={data:addBucket(initial(),'Existing bucket'),updated_at:'2026-12-01T00:00:00.000Z'};testAuth('SIGNED_IN',{user:{id:'saved'}});});
+   await p.waitForFunction(()=>ready&&cloudUser.id==='saved');
+   assert.equal(await p.locator('#welcome-modal').evaluate(e=>e.open),false,'Existing financial data skips onboarding');passed++;
+   await p.close();
+   p=await makePage();
    await p.evaluate(()=>{const user={id:'A',email:'a@example.invalid'};testAuth('SIGNED_IN',{user});testSession({data:{session:{user}},error:null});});
    await p.waitForTimeout(30);
    assert.equal(await p.evaluate(()=>testReads.length),1,'initial session and SIGNED_IN must load once');passed++;await p.close();

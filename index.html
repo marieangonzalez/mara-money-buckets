@@ -884,6 +884,16 @@ body.cloud-locked #home-overview { display:none; }
 <div class="actions"><button id="apply-goal-plan" type="button" disabled>Aplicar a mis próximos ingresos</button><button id="cancel-goal-plan" type="button" class="secondary">Cancelar</button></div>
 <p class="muted spaced">Los importes mensuales son promedios. Los porcentajes se redondean a dos decimales y pueden variar unos centavos. Los ingresos y movimientos anteriores conservan su reparto.</p>
 </dialog>
+<dialog id="welcome-modal" class="goal-plan-modal" aria-labelledby="welcome-title">
+<div class="bucket-modal-header"><h2 id="welcome-title">¡Bienvenido a Money Smart Buckets!</h2><button id="welcome-close" class="secondary" type="button" aria-label="Configurar más tarde">×</button></div>
+<p id="welcome-progress" aria-live="polite"></p>
+<form id="welcome-form" novalidate>
+<section id="welcome-step-0"><h3>¿Para qué quieres organizar tu dinero?</h3><p class="muted">Selecciona todos los perfiles que apliquen a ti.</p><div id="welcome-profiles"></div></section>
+<section id="welcome-step-1" hidden><h3>¿Cómo quieres organizar tus ingresos?</h3><label>Jurisdicción contributiva (opcional)<input id="welcome-jurisdiction" maxlength="80" placeholder="Puerto Rico, por ejemplo"></label><label>Horizonte de responsabilidades (días)<input id="welcome-horizon" type="number" min="1" max="90" value="30" required></label><label>Distribución habitual<select id="welcome-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label><p class="muted">Podrás cambiar estas preferencias en cualquier momento.</p></section>
+<section id="welcome-step-2" hidden><h3>Prepara tus cuentas</h3><p class="muted">Los buckets son cuentas virtuales. No se crean cuentas bancarias ni se mueve dinero.</p><label class="backup-check"><input type="radio" name="welcome-buckets" value="manual" checked><span>Crear mis propios buckets después</span></label><label class="backup-check"><input type="radio" name="welcome-buckets" value="suggested"><span>Usar una estructura sugerida</span></label><p id="welcome-preview" class="muted"></p><h3>Contribuciones y reservas</h3><p>Podrás establecer metas, calcular reservas contributivas y organizar tus obligaciones en Smart Setup. No necesitas tener los importes ahora.</p></section>
+<div class="actions welcome-actions"><button id="welcome-back" type="button" class="secondary" hidden>Atrás</button><button id="welcome-next" type="button">Continuar</button><button id="welcome-finish" type="submit" hidden>Guardar y comenzar</button><button id="welcome-skip" type="button" class="secondary">Ahora no</button></div>
+<p id="welcome-message" role="status" aria-live="polite"></p>
+</form></dialog>
 <dialog id="smart-modal" class="goal-plan-modal" aria-labelledby="smart-title">
 <div class="bucket-modal-header"><h2 id="smart-title">Smart Setup</h2><button id="smart-close" type="button" class="secondary" aria-label="Cerrar planificación inteligente">×</button></div>
 <p>Personaliza la aplicación. No se crearán cuentas ni se cambiarán porcentajes o balances automáticamente.</p>
@@ -2172,6 +2182,7 @@ function cloudLock() {
   el('shared-modal').close();el('shared-form').reset();for(const id of ['shared-other','shared-own','shared-bill','shared-history','shared-summary','shared-message','shared-preview','shared-reimburse-info'])el(id).replaceChildren();
   el('smart-forecast-modal').close();el('smart-forecast-form').reset();el('sf-income-account').replaceChildren();el('sf-bill-account').replaceChildren();el('sf-result').replaceChildren();el('sf-message').textContent='';
   resetExtraTax();federalEstimate=null;el('st-estimate-result').textContent='';el('st-goal-message').textContent='';el('st-goal-account').replaceChildren();el('st-copy').disabled=true;el('smart-federal-estimator').open=false;
+  el('welcome-modal').close();el('welcome-form').reset();el('welcome-profiles').replaceChildren();el('welcome-preview').textContent='';el('welcome-message').textContent='';welcomeTicket=null;
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
   clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
@@ -2281,7 +2292,7 @@ async function cloudLoad(user,draftId=listCloudDrafts(user.id)[0],discardId=null
     showCloudDrafts();
     cloudMessage(data ? 'Guardado en la nube ✓' : 'Sin cambios pendientes',false,
       data ? '' : 'Si tienes un respaldo JSON, puedes importarlo para recuperar tu historial.');
-    if(!data && !state.accounts.length && !state.smartFinance)smartOpen();
+    if(!data && !state.accounts.length && !state.smartFinance)welcomeOpen();
   } catch (error) {
     if (epoch !== cloudEpoch) return;
     el('cloud-load-retry').hidden = false;
@@ -4429,6 +4440,44 @@ el('apply-goal-plan').addEventListener('click',()=>{
 const smartProfiles={employee:'Empleado asalariado',independent:'Cuenta propia',business:'Pequeño negocio',company:'Empresa con empleados',mixed:'Ingresos mixtos',family:'Finanzas familiares'};
 const smartRoles={income:'Recepción de ingresos',responsibilities:'Responsabilidades',personal:'Gastos personales',savings:'Ahorros',tax:'Contribuciones',ivu:'IVU recaudado (cuenta dedicada)',managed:'Fondos de terceros',other:'Otro'};
 const smartDollars=n=>(n/100).toFixed(2);
+let welcomeTicket=null,welcomeStep=0;
+function welcomeValid(){return !!welcomeTicket&&ready&&cloudUser?.id===welcomeTicket.user&&cloudEpoch===welcomeTicket.epoch&&!cloudRowExists&&!cloudPending&&!cloudInFlight&&!cloudWriting&&!cloudFailed&&!cloudConflict&&!state.accounts.length&&!state.smartFinance;}
+function welcomeProfiles(){return Object.keys(smartProfiles).filter(k=>el('welcome-profile-'+k)?.checked);}
+function welcomeShow(step){
+  welcomeStep=step;for(let i=0;i<3;i++)el('welcome-step-'+i).hidden=i!==step;
+  el('welcome-progress').textContent='Paso '+(step+1)+' de 3 · '+['Tu perfil','Tus preferencias','Tus cuentas'][step];
+  el('welcome-back').hidden=step===0;el('welcome-next').hidden=step===2;el('welcome-finish').hidden=step!==2;el('welcome-message').textContent='';
+  el('welcome-preview').textContent=el('welcome-form').elements['welcome-buckets'].value==='suggested'?smartStarterBuckets(welcomeProfiles()).map(b=>b.name).join(' · ')+' — 100% inicial en Ingresos; balances en $0.':'No se crearán buckets automáticamente.';
+  el('welcome-modal').scrollTop=0;
+}
+function welcomeOpen(){
+  if(!ready||!cloudUser||cloudRowExists||cloudPending||cloudInFlight||state.accounts.length||state.smartFinance)return;
+  welcomeTicket={user:cloudUser.id,epoch:cloudEpoch};
+  el('welcome-form').reset();el('welcome-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="welcome-profile-'+k+'"><span>'+safe(label)+'</span></label>').join('');
+  welcomeShow(0);if(!el('welcome-modal').open)el('welcome-modal').showModal();
+}
+function welcomeDismiss(){welcomeTicket=null;el('welcome-modal').close();}
+for(const id of ['welcome-close','welcome-skip'])el(id).addEventListener('click',welcomeDismiss);
+el('welcome-modal').addEventListener('cancel',()=>{welcomeTicket=null;});
+el('welcome-back').addEventListener('click',()=>{if(welcomeValid()&&welcomeStep>0)welcomeShow(welcomeStep-1);});
+el('welcome-next').addEventListener('click',()=>{
+  if(!welcomeValid())return welcomeDismiss();
+  if(welcomeStep===0&&!welcomeProfiles().length){el('welcome-message').textContent='Selecciona al menos un perfil o elige Ahora no.';return;}
+  if(welcomeStep===1&&!el('welcome-horizon').reportValidity())return;
+  if(welcomeStep<2)welcomeShow(welcomeStep+1);
+});
+el('welcome-form').addEventListener('change',event=>{if(event.target.name==='welcome-buckets'&&welcomeStep===2)welcomeShow(2);});
+el('welcome-form').addEventListener('submit',event=>{
+  event.preventDefault();if(!welcomeValid())return welcomeDismiss();if(welcomeStep!==2)return;
+  try{
+    const profiles=welcomeProfiles(),starter=el('welcome-form').elements['welcome-buckets'].value==='suggested'?smartStarterBuckets(profiles):[];
+    let next=starter.length?extendAccounts(state,starter.map(b=>b.name)):{...state};
+    if(starter.length){next.rates[0]=10000;if(next.nextRates)next.nextRates[0]=10000;}
+    const config=validateSmartConfig({version:1,profiles,jurisdiction:el('welcome-jurisdiction').value,horizon:Number(el('welcome-horizon').value),allocationMode:el('welcome-allocation').value,rules:starter.map((b,account)=>({account,role:b.role,target:null,protected:0,priority:0})),overflow:null,tax:{year:Number(localDay().slice(0,4)),income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}},next.accounts);
+    if(save({...next,smartFinance:config})){welcomeDismiss();el('income-allocation').value=config.allocationMode;renderSettings();renderOpening();render();location.hash='inicio';showView();}
+    else el('welcome-message').textContent=el('status').textContent;
+  }catch(e){el('welcome-message').textContent=e.message;}
+});
 let smartEpoch=-1;
 function smartRead(){
   const rules=activeIndices().map(i=>({account:i,role:el('smart-role-'+i).value,target:el('smart-target-'+i).value.trim()===''?null:units(el('smart-target-'+i).value),protected:units(el('smart-protected-'+i).value),priority:Number(el('smart-priority-'+i).value)}));
