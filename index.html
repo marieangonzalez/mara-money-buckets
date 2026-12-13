@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff5fb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="images/app-icon.svg">
+<link rel="apple-touch-icon" href="images/app-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Money Smart">
 <title>Money Smart Buckets</title>
 <style>
 :root {
@@ -387,12 +393,25 @@ body.cloud-locked #home-overview { display:none; }
 <p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p>
 </header>
 <div class="nav-bar">
-<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a></nav>
+<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a></nav>
 <div id="cloud-status-bar" hidden>
   <p id="cloud-sync-state" role="status" aria-live="polite"></p>
   <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
 </div>
 </div>
+<nav id="mobile-nav" class="mobile-nav" aria-label="Navegación móvil">
+<a href="#inicio" data-mobile-view="home"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Inicio</span></a>
+<a href="#account-balances" data-mobile-view="accounts"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M15 15h3"/></svg><span>Cuentas</span></a>
+<button id="mobile-record" type="button" aria-haspopup="dialog" data-mobile-view="record"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg><span>Registrar</span></button>
+<a href="#banking-title" data-mobile-view="banking"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5M4 10h16M6 10v8m6-8v8m6-8v8M3 21h18"/></svg><span>Banca</span></a>
+<button id="mobile-more" type="button" aria-haspopup="dialog" data-mobile-view="more"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Más</span></button>
+</nav>
+<dialog id="mobile-menu-sheet" class="mobile-sheet" aria-labelledby="mobile-sheet-title">
+<div class="mobile-sheet-head"><h2 id="mobile-sheet-title">Registrar</h2><button type="button" id="mobile-sheet-close" class="secondary" aria-label="Cerrar menú">×</button></div>
+<div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#spending">Registrar gasto</a><a href="#moves">Transferencias registradas</a></div>
+<div id="mobile-more-links" class="mobile-sheet-links" hidden>
+<a href="#calendar-title">Planificar pagos</a><a href="#tracking-title">Historial y reportes</a><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-subbuckets">Apartados virtuales</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-debt">Préstamos y deudas</a><a href="#smart-payroll">Nómina</a><a href="#smart-business">Mi negocio</a><a href="#smart-ivu-section">IVU</a><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a><a href="#preferences-title">Configurar</a><a href="#backup-section">Mi sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div>
+</dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
@@ -801,6 +820,24 @@ body.cloud-locked #home-overview { display:none; }
 </section>
 </div>
 </section>
+<section class="workspace-group banking-workspace" aria-labelledby="banking-title">
+<h2 id="banking-title">Smart Banking</h2>
+<section id="bank-connections" aria-label="Conexiones bancarias">
+<p id="bank-access-note" class="muted">Conexiones bancarias no habilitadas para esta sesión.</p>
+<div class="bank-tabs" role="group" aria-label="Vistas de Smart Banking">
+<button type="button" class="secondary" data-bank-view="summary" aria-pressed="true">Resumen</button>
+<button type="button" class="secondary" data-bank-view="accounts" aria-pressed="false">Cuentas</button>
+<button type="button" class="secondary" data-bank-view="transactions" aria-pressed="false">Transacciones</button></div>
+<p id="bank-message" role="status" aria-live="polite"></p>
+<div data-bank-panel="summary"><div id="bank-overview" class="bank-overview"></div>
+<p class="muted">Los saldos del banco son informativos y no se suman a tus buckets.</p>
+<div class="bank-actions"><button type="button" class="secondary" data-bank-view="accounts">Ver cuentas</button><button type="button" class="secondary" data-bank-view="transactions">Ver transacciones</button></div></div>
+<div data-bank-panel="accounts" hidden><div class="bank-actions"><button type="button" id="bank-connect">Conectar institución ficticia</button><button type="button" class="secondary" id="bank-refresh">Consultar conexiones</button></div><div id="bank-items"></div></div>
+<div data-bank-panel="transactions" hidden><div class="bank-search"><label>Buscar<input id="bank-search" type="search" placeholder="Comercio, descripción o importe" autocomplete="off"></label><label>Mostrar<select id="bank-page-size"><option value="10">10 por página</option><option value="25">25 por página</option></select></label></div>
+<details id="bank-filter-details"><summary>Filtros avanzados</summary><div class="bank-filters"><label>Institución<select id="bank-filter-institution"><option value="">Todas</option></select></label><label>Cuenta<select id="bank-filter-account"><option value="">Todas</option></select></label><label>Desde<input type="date" id="bank-filter-from"></label><label>Hasta<input type="date" id="bank-filter-to"></label><label>Estado<select id="bank-filter-status"><option value="">Todos</option><option value="review">Por revisar</option><option value="pending">Pendiente</option><option value="recorded">Registrada</option><option value="changed">Modificada</option><option value="removed">Eliminada</option><option value="existing">Ya existente</option><option value="linked">Conciliada con vínculo</option><option value="ignore">Ignorada</option></select></label><label>Tipo<select id="bank-filter-direction"><option value="">Todos</option><option value="in">Entradas / créditos</option><option value="out">Salidas / débitos</option></select></label></div><button id="bank-clear-filters" type="button" class="secondary">Limpiar filtros</button></details>
+<p id="bank-review-mode" class="muted">Los movimientos recibidos no se registran automáticamente.</p><p id="bank-result-count" role="status" aria-live="polite"></p><div id="bank-review"></div>
+<div class="bank-pagination"><button id="bank-prev" type="button" class="secondary">Anterior</button><span id="bank-page-label" aria-live="polite"></span><button id="bank-next" type="button" class="secondary">Siguiente</button></div></div>
+</section></section>
 <section class="workspace-group" aria-labelledby="preferences-title">
 <h2 id="preferences-title">Configuración y respaldo</h2>
 <div class="workspace-grid">
@@ -810,17 +847,7 @@ body.cloud-locked #home-overview { display:none; }
 <button id="smart-open" type="button">Configurar mi perfil y reservas</button>
 <p class="muted">Puedes comenzar sin conectar tu banco. La distribución inteligente se calcula como propuesta, no mueve dinero.</p><button id="smart-forecast-open" type="button" class="secondary">Proyectar mis finanzas y simular compromisos</button>
 </section>
-<section id="bank-connections">
-<h3>Conexiones bancarias</h3>
-<p>Solo instituciones ficticias en local. Los balances bancarios son informativos y no sustituyen tus saldos registrados. Puedes continuar registrando movimientos manualmente.</p>
-<button type="button" id="bank-connect">Conectar institución ficticia</button>
-<button type="button" id="bank-refresh">Consultar conexiones</button>
-<p id="bank-message" role="status" aria-live="polite"></p>
-<div id="bank-items"></div>
-<h4>Revisión de transacciones</h4>
-<p>Compara transacciones con tus movimientos registrados. Registra ingresos, gastos y transferencias en los formularios financieros y marca el movimiento bancario como existente después de comprobarlo. La importación directa está deshabilitada para proteger las reservas y clasificaciones nuevas.</p>
-<div class="bank-filters"><label>Cuenta<select id="bank-filter-account"><option value="">Todas</option></select></label><label>Desde<input type="date" id="bank-filter-from"></label><label>Hasta<input type="date" id="bank-filter-to"></label><label>Estado<select id="bank-filter-status"><option value="">Todos</option><option value="review">Por revisar</option><option value="pending">Pendiente</option><option value="recorded">Registrada</option><option value="changed">Modificada</option><option value="removed">Eliminada</option><option value="existing">Ya existente</option><option value="linked">Conciliada con vínculo</option><option value="ignore">Ignorada</option></select></label></div><div id="bank-review"></div>
-</section>
+<details id="install-app"><summary>Instalar Money Smart Buckets</summary><p>En iPhone, abre esta página en Safari, toca Compartir y selecciona Añadir a pantalla de inicio. En Android, usa el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.</p><p class="muted">La aplicación necesita Internet para consultar y sincronizar los datos. Es posible que debas iniciar sesión nuevamente después de instalarla.</p></details>
 <section id="goal-plan-section" aria-labelledby="goal-plan-title">
 <h3 id="goal-plan-title">Un reparto según tus metas</h3>
 <p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p>
@@ -2178,7 +2205,9 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
-  bankAccess=null;bankAccessAttempt++;updateBankAccess();
+  el('mobile-menu-sheet').close();
+  bankAccess=null;bankAccessAttempt++;bankData={items:[]};bankPage=1;updateBankAccess();
+  el('bank-overview').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
   subTicket=null;el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
@@ -2252,6 +2281,7 @@ function cloudUnlock() {
   el('income-allocation').value=state.smartFinance?.allocationMode||'split';
   renderSettings(); renderOpening(); render();
   void bankCheckAccess();
+  showView();
   const target = el(location.hash.slice(1));
   if (target && target.closest('main') && target.getClientRects().length) {
     if (target.matches('details')) target.open = true;
@@ -4096,7 +4126,8 @@ updateNavHeight();
 const bankProductionEnabled=false;
 const bankPilotEnabled=true;
 let bankAccess=null,bankAccessAttempt=0;
-let bankBusy=false, bankLink=null, bankReviewWriting=false,bankData={items:[]},bankDraftTicket=null;
+let bankBusy=false, bankLink=null, bankReviewWriting=false,bankData={items:[]},bankDraftTicket=null,bankPage=1;
+const bankPilotReadOnly=()=>!bankLocal()&&bankAuthorized()&&bankPilotEnabled&&!bankProductionEnabled;
 const bankLocal=()=>['localhost','127.0.0.1'].includes(location.hostname) && cloudUrl==='http://127.0.0.1:54321';
 const bankMode=()=>bankLocal()?'sandbox':'production';
 const bankCanonical=()=>location.origin==='https://mara-money-test.pages.dev'&&cloudUrl==='https://qkasvabnygwlfqagafqd.supabase.co';
@@ -4105,9 +4136,9 @@ const bankCanRead=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&ban
 const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.connect===true);
 function updateBankAccess(){
  el('bank-connect').textContent=bankLocal()?'Conectar institución ficticia':'Conectar institución bancaria';
- el('bank-connect').disabled=!bankCanConnect();
+ el('bank-connect').disabled=!bankCanConnect()||(!bankLocal()&&bankPilotEnabled&&bankData.items.length>0);
  el('bank-refresh').disabled=!bankCanRead();
- el('bank-connections').querySelector('p').textContent=(bankLocal()?'Sandbox local. ':bankCanConnect()?'Conexiones reales restringidas al usuario autorizado. ':bankCanRead()?'Piloto autorizado en modo de consulta. Las conexiones aún están deshabilitadas. ':'Conexiones bancarias no habilitadas para esta sesión. ')+'Los balances bancarios son informativos y no sustituyen tus saldos registrados. Las cuentas manuales, incluida VegaCoop, siguen disponibles.';
+ el('bank-access-note').textContent=(bankLocal()?'Sandbox local. ':bankCanConnect()?'Conexiones reales restringidas al usuario autorizado. ':bankCanRead()?'Piloto autorizado en modo de consulta. Las conexiones aún están deshabilitadas. ':'Conexiones bancarias no habilitadas para esta sesión. ')+'Los balances bancarios son informativos y no sustituyen tus saldos registrados. Las cuentas manuales, incluida VegaCoop, siguen disponibles.';
 }
 async function bankCheckAccess(){
  const attempt=++bankAccessAttempt;bankAccess=null;updateBankAccess();
@@ -4147,14 +4178,48 @@ async function bankRequest(body) {
  if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;updateBankAccess();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
  return data;
 }
-function renderBank(data) {
- bankData=data;
- const selected=el('bank-filter-account').value;
- el('bank-filter-account').innerHTML='<option value="">Todas</option>'+data.items.flatMap(item=>item.accounts.map(a=>'<option value="'+safe(item.id+':'+a.account_id)+'">'+safe((item.institution_name || 'Institución ficticia')+' · '+a.name)+'</option>')).join('');
- el('bank-filter-account').value=selected;
+function setBankView(view){
+ if(!['summary','accounts','transactions'].includes(view))return;
+ for(const p of document.querySelectorAll('[data-bank-panel]'))p.hidden=p.dataset.bankPanel!==view;
+ for(const b of document.querySelectorAll('.bank-tabs [data-bank-view]'))b.setAttribute('aria-pressed',String(b.dataset.bankView===view));
+}
+function renderBankOverview(data){
+ const connected=data.items.filter(i=>i.status==='connected'),accounts=connected.flatMap(i=>i.accounts),transactions=connected.flatMap(i=>i.transactions);
+ const dates=connected.map(i=>i.synced_at).filter(Boolean).sort(),totals=new Map();let missing=0;
+ for(const a of accounts.filter(a=>a.type==='depository')){
+  const value=a.balances?.current,currency=a.balances?.iso_currency_code;
+  if(!Number.isFinite(value)||!currency){missing++;continue;}
+  totals.set(currency,(totals.get(currency)||0)+Math.round(value*100));
+ }
+ const metric=(label,value)=>'<div class="bank-metric"><span>'+label+'</span><strong>'+value+'</strong></div>';
+ el('bank-overview').innerHTML=metric('Instituciones conectadas',connected.length)+metric('Cuentas sincronizadas',accounts.length)+metric('Transacciones recibidas',transactions.length)+metric('Última sincronización',safe(bankDate(dates.at(-1))))+(totals.size?metric('Saldo de cuentas de depósito'+(missing?' (parcial)':''),[...totals].map(([currency,cents])=>bankAmount(cents/100,currency)).join(' · ')):'');
+}
+function bankFilterOptions(id,rows){
+ const field=el(id),old=field.value;
+ field.replaceChildren(new Option('Todas',''),...rows.map(([value,label])=>new Option(label,value)));
+ field.value=[...field.options].some(o=>o.value===old)?old:'';
+}
+function renderBankTransactions(){
+ const account=el('bank-filter-account').value,institution=el('bank-filter-institution').value,from=el('bank-filter-from').value,to=el('bank-filter-to').value,status=el('bank-filter-status').value,direction=el('bank-filter-direction').value,search=el('bank-search').value.trim().toLocaleLowerCase('es');
+ const rows=bankData.items.flatMap(item=>item.transactions.filter(t=>{
+  if(institution&&item.id!==institution||account&&account!==item.id+':'+t.account_id||from&&t.date<from||to&&t.date>to||status&&bankStatus(t)!==status||direction==='in'&&!(t.amount<0)||direction==='out'&&!(t.amount>0))return false;
+  const terms=[t.name,t.merchant_name,item.accounts.find(a=>a.account_id===t.account_id)?.name,t.date,t.amount,Number.isFinite(t.amount)?Math.abs(t.amount).toFixed(2):''].join(' ').toLocaleLowerCase('es');
+  return !search||terms.includes(search);
+ }).map(t=>({item,t}))).sort((a,b)=>String(b.t.date||'').localeCompare(String(a.t.date||''))||String(a.t.transaction_id).localeCompare(String(b.t.transaction_id)));
+ const size=el('bank-page-size').value==='25'?25:10,pages=Math.max(1,Math.ceil(rows.length/size));bankPage=Math.max(1,Math.min(bankPage,pages));
+ const offset=(bankPage-1)*size;
+ el('bank-result-count').textContent=rows.length?'Mostrando '+(offset+1)+'–'+Math.min(offset+size,rows.length)+' de '+rows.length+' transacciones':'No hay transacciones que coincidan.';
+ el('bank-page-label').textContent='Página '+bankPage+' de '+pages;el('bank-prev').disabled=bankPage<=1;el('bank-next').disabled=bankPage>=pages;
+ el('bank-review-mode').textContent=bankPilotReadOnly()?'Modo piloto: consulta únicamente. La vinculación y conciliación todavía están deshabilitadas.':'Los movimientos recibidos no se registran automáticamente.';
+ el('bank-review').innerHTML=rows.slice(offset,offset+size).map(({item,t})=>'<details class="bank-transaction"><summary><span class="bank-txn-name">'+safe(t.name||'Movimiento bancario')+'<small>'+safe(bankDate(t.date))+' · '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.name||'Cuenta')+'</small></span><span class="bank-txn-amount">'+bankAmount(t.amount,t.iso_currency_code||'USD',true)+'<small>'+safe(bankLabels[bankStatus(t)]||'Por revisar')+'</small></span></summary><div class="bank-txn-detail"><p>'+safe(item.institution_name||'Institución ficticia')+' · Bucket: '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.bucketName||'Sin vincular')+'</p>'+(bankPilotReadOnly()?'':(t.reconciliation?'<p>Vínculo: '+safe(t.reconciliation.movementId)+' · '+(bankStatus(t)==='linked'?'Verificado con el historial actual.':'Requiere revisión; el movimiento cambió o ya no está disponible.')+'</p>'+bankReopenForm(item,t):t.recorded?'<p>Registrada anteriormente. Cualquier corrección requiere revisión manual.</p>':['existing','ignore','changed'].includes(t.decision)?bankReopenForm(item,t):!t.removed&&!t.pending&&item.status==='connected'?'<form data-bank-review="'+safe(t.transaction_id)+'" data-item="'+safe(item.id)+'"><label>Clasificación <select name="kind" required><option value="">Selecciona</option><option value="draft">Preparar formulario (sin registrar)</option><option value="draft-business">Preparar venta o gasto de negocio</option><option value="draft-ivu">Preparar venta con IVU o remesa de IVU</option><option value="draft-shared">Preparar aportación externa o gasto compartido</option><option value="draft-transfer">Preparar transferencia entre cuentas</option><option value="existing">Ya existe en mis movimientos</option><option value="ignore">Ignorar</option></select></label><button>Confirmar revisión</button></form>':''))+'</div></details>').join('');
+}
+function renderBank(data){
+ bankData=data;updateBankAccess();
+ bankFilterOptions('bank-filter-institution',data.items.map(i=>[i.id,i.institution_name||'Institución ficticia']));
+ bankFilterOptions('bank-filter-account',data.items.flatMap(i=>i.accounts.map(a=>[i.id+':'+a.account_id,(i.institution_name||'Institución ficticia')+' · '+a.name])));
  const options=selected=>'<option value="">Sin vincular</option>'+activeIndices().map(i=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+safe(state.accounts[i])+'</option>').join('');
- el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Última sincronización: '+safe(bankDate(item.synced_at))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'?'disabled':'')+'>'+options(a.bucket)+'</select></label></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
- el('bank-review').innerHTML=data.items.flatMap(item=>item.transactions.filter(t=>(!selected || selected===item.id+':'+t.account_id) && (!el('bank-filter-from').value || t.date>=el('bank-filter-from').value) && (!el('bank-filter-to').value || t.date<=el('bank-filter-to').value) && (!el('bank-filter-status').value || bankStatus(t)===el('bank-filter-status').value)).map(t=>'<section class="bank-transaction"><p>'+safe(bankDate(t.date))+' · '+safe(t.name)+' · '+bankAmount(t.amount,t.iso_currency_code || 'USD',true)+' · '+safe(bankLabels[bankStatus(t)])+' · '+safe(item.institution_name || 'Institución ficticia')+' · '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.name || 'Cuenta')+' · Bucket: '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.bucketName || 'Sin vincular')+'</p>'+(t.reconciliation?'<p>Vínculo: '+safe(t.reconciliation.movementId)+' · '+(bankStatus(t)==='linked'?'Verificado con el historial actual.':'Requiere revisión; el movimiento cambió o ya no está disponible.')+'</p>'+bankReopenForm(item,t):t.recorded?'<p>Registrada anteriormente. Cualquier corrección requiere revisión manual.</p>':['existing','ignore','changed'].includes(t.decision)?bankReopenForm(item,t):!t.removed&&!t.pending&&item.status==='connected'?'<form data-bank-review="'+safe(t.transaction_id)+'" data-item="'+safe(item.id)+'"><label>Clasificación <select name="kind" required><option value="">Selecciona</option><option value="draft">Preparar formulario (sin registrar)</option><option value="draft-business">Preparar venta o gasto de negocio</option><option value="draft-ivu">Preparar venta con IVU o remesa de IVU</option><option value="draft-shared">Preparar aportación externa o gasto compartido</option><option value="draft-transfer">Preparar transferencia entre cuentas</option><option value="existing">Ya existe en mis movimientos</option><option value="ignore">Ignorar</option></select></label><button>Confirmar revisión</button></form>':'')+'</section>')).join('');
+ el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Última sincronización: '+safe(bankDate(item.synced_at))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||bankPilotReadOnly()?'disabled':'')+'>'+options(a.bucket)+'</select></label></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
+ renderBankOverview(data);renderBankTransactions();
 }
 async function bankTask(work) {
  if(bankBusy||!ready||!cloudUser)return;bankBusy=true;const epoch=cloudEpoch,user=cloudUser.id;
@@ -4163,7 +4228,12 @@ async function bankTask(work) {
  finally{bankBusy=false;refreshBankDraft();}
 }
 el('bank-refresh').onclick=()=>bankTask(async()=>renderBank(await bankRequest({action:'list'})));
-for(const id of ['bank-filter-account','bank-filter-from','bank-filter-to','bank-filter-status'])el(id).onchange=()=>renderBank(bankData);
+for(const b of document.querySelectorAll('[data-bank-view]'))b.onclick=()=>setBankView(b.dataset.bankView);
+for(const id of ['bank-filter-account','bank-filter-institution','bank-filter-from','bank-filter-to','bank-filter-status','bank-filter-direction','bank-page-size'])el(id).onchange=()=>{bankPage=1;renderBankTransactions();};
+el('bank-search').oninput=()=>{bankPage=1;renderBankTransactions();};
+el('bank-clear-filters').onclick=()=>{for(const id of ['bank-filter-account','bank-filter-institution','bank-filter-from','bank-filter-to','bank-filter-status','bank-filter-direction','bank-search'])el(id).value='';bankPage=1;renderBankTransactions();};
+el('bank-prev').onclick=()=>{bankPage--;renderBankTransactions();};
+el('bank-next').onclick=()=>{bankPage++;renderBankTransactions();};
 async function openBankLink(session,receivedRedirectUri) {
  const epoch=cloudEpoch;
  if(!window.Plaid)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.plaid.com/link/v2/stable/link-initialize.js';script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar Plaid Link'));document.head.append(script);});
@@ -4172,9 +4242,9 @@ async function openBankLink(session,receivedRedirectUri) {
  bankLink=window.Plaid.create({token:session.link_token,...(receivedRedirectUri?{receivedRedirectUri}:{}),onSuccess:(public_token,metadata)=>{
   if(epoch!==cloudEpoch)return;
   sessionStorage.removeItem('msb-plaid-oauth');
-  if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#preferences-title');
+  if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');
   void bankTask(async()=>renderBank(await bankRequest({action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id})));
- },onExit:()=>{if(epoch!==cloudEpoch)return;sessionStorage.removeItem('msb-plaid-oauth');if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#preferences-title');if(epoch===cloudEpoch){el('bank-message').textContent='Link cerrado.';if(session.session_id)void bankTask(async()=>{await bankRequest({action:'cancel_link',session_id:session.session_id});});}}});bankLink.open();
+ },onExit:()=>{if(epoch!==cloudEpoch)return;sessionStorage.removeItem('msb-plaid-oauth');if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');if(epoch===cloudEpoch){el('bank-message').textContent='Link cerrado.';if(session.session_id)void bankTask(async()=>{await bankRequest({action:'cancel_link',session_id:session.session_id});});}}});bankLink.open();
 }
 el('bank-connect').onclick=()=>bankTask(async()=>{
  const session=await bankRequest({action:'link'});
@@ -4323,24 +4393,56 @@ el('bank-draft-link').addEventListener('click',()=>void bankTask(async()=>{
  }catch(e){if(ready&&cloudUser?.id===t.owner)say(e.message,true);throw e;}
  finally{bankReviewWriting=false;}
 }));
+// Mobile routes reuse the original forms and data, never duplicate financial controls.
+function mobileRoute(target,view){
+ const body=document.body,groups=[...document.querySelectorAll('main > .workspace-group')];
+ const group=target?.closest('.workspace-group');
+ let pane=target?.closest('#account-balances,#income,#spending,#moves');
+ if(view==='operations'&&!pane&&(!group||group.getAttribute('aria-labelledby')==='operations-title'))pane=el('account-balances');
+ const special=group?.getAttribute('aria-labelledby')==='special-accounts-title';
+ if(special)pane=target?.closest('.workspace-grid > section')||el('couple-finances');
+ body.dataset.mobilePane=pane?.id||'';
+ body.dataset.mobileGroup=special?'special':view==='operations'?'operations':view==='reports'?(group?.getAttribute('aria-labelledby')==='credit-title'?'credit':'reports'):view;
+ document.querySelectorAll('.mobile-pane-active').forEach(x=>x.classList.remove('mobile-pane-active'));
+ pane?.classList.add('mobile-pane-active');
+ const selected=view==='home'?'home':view==='banking'?'banking':view==='operations'?(special?'more':pane?.id==='account-balances'?'accounts':'record'):'more';
+ for(const link of document.querySelectorAll('#mobile-nav [data-mobile-view]')){
+  if(link.dataset.mobileView===selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+ }
+}
+function openMobileMenu(kind){
+ if(!ready||!cloudUser)return;
+ el('mobile-sheet-title').textContent=kind==='record'?'Registrar movimiento':'Más herramientas';
+ el('mobile-record-links').hidden=kind!=='record';el('mobile-more-links').hidden=kind!=='more';
+ if(!el('mobile-menu-sheet').open)el('mobile-menu-sheet').showModal();
+}
+el('mobile-record').onclick=()=>openMobileMenu('record');
+el('mobile-more').onclick=()=>openMobileMenu('more');
+el('mobile-sheet-close').onclick=()=>el('mobile-menu-sheet').close();
+el('mobile-menu-sheet').addEventListener('click',event=>{
+ const link=event.target.closest('a[href^="#"]');if(!link)return;
+ el('mobile-menu-sheet').close();
+ if(location.hash===link.hash){event.preventDefault();showView({});}
+});
 function showView(event) {
   const id=location.hash.slice(1) || 'inicio';
   const target=el(id);
   const group=target?.closest('.workspace-group');
   const heading=group?.getAttribute('aria-labelledby');
-  const view=heading==='calendar-title'?'calendar':heading==='preferences-title'?'settings':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
+  const view=heading==='calendar-title'?'calendar':heading==='preferences-title'?'settings':heading==='banking-title'?'banking':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
   if(view!=='calendar'&&el('bill-history-modal').open)closeBillHistoryEditor();
   el('inicio').hidden=view!=='home';
-  if(view==='settings'&&ready&&bankData.items.length)renderBank(bankData);
+  if(view==='banking'&&ready)renderBank(bankData);
   document.body.classList.toggle('assessment-settings',view==='settings');
   document.body.classList.toggle('assessment-reports',view==='reports');
   document.body.classList.toggle('assessment-calendar',view==='calendar');
-  el('header-tagline').textContent={home:'Organiza tu dinero y alcanza tus metas financieras.',operations:'Administra tus cuentas, ingresos y gastos.',calendar:'Organiza tus responsabilidades, vencimientos y pagos.',reports:'Analiza tus movimientos y tu progreso financiero.',settings:'Personaliza la distribución de tu dinero.'}[view];
+  el('header-tagline').textContent={home:'Organiza tu dinero y alcanza tus metas financieras.',operations:'Administra tus cuentas, ingresos y gastos.',calendar:'Organiza tus responsabilidades, vencimientos y pagos.',reports:'Analiza tus movimientos y tu progreso financiero.',banking:'Consulta tus cuentas bancarias y movimientos.',settings:'Personaliza la distribución de tu dinero.'}[view];
   for(const section of document.querySelectorAll('main > .workspace-group')) {
     const title=section.getAttribute('aria-labelledby');
-    section.hidden=view==='home' || (view==='calendar'?title!=='calendar-title':view==='settings'?title!=='preferences-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
+    section.hidden=view==='home' || (view==='calendar'?title!=='calendar-title':view==='settings'?title!=='preferences-title':view==='banking'?title!=='banking-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
   }
-  const views={inicio:'home','operations-title':'operations','calendar-title':'calendar','tracking-title':'reports','preferences-title':'settings'};
+  mobileRoute(target,view);
+  const views={inicio:'home','operations-title':'operations','calendar-title':'calendar','tracking-title':'reports','banking-title':'banking','preferences-title':'settings'};
   document.querySelectorAll('.primary-nav a').forEach(link=>{
     if(views[link.getAttribute('href').slice(1)]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   });

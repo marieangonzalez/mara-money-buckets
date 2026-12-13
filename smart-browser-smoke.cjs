@@ -20,6 +20,34 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       state=validate(d);cloudUser={id:'smoke-test',email:'fixture@example.invalid'};cloudUnlock();
     });
     await page.locator('#home-summary').waitFor({state:'visible'});
+    const density=await page.evaluate(()=>({
+      body:parseFloat(getComputedStyle(document.body).fontSize),
+      header:document.querySelector('.assessment-header').getBoundingClientRect().height,
+      nav:[...document.querySelectorAll('.primary-nav a')].map(a=>a.getBoundingClientRect().height)
+    }));
+    assert.ok(density.body<=16&&density.body>=14,'Compact readable body font');
+    assert.ok(density.header<150,'Compact signed-in header');
+    if(width===390){
+      assert.equal(await page.locator('.primary-nav').isHidden(),true);
+      assert.equal(await page.locator('#mobile-nav').isVisible(),true);
+      assert.ok(await page.locator('#mobile-nav').evaluate(e=>getComputedStyle(e).position==='fixed'));
+      assert.ok(await page.locator('#mobile-nav :is(a,button)').evaluateAll(es=>es.every(e=>e.getBoundingClientRect().height>=44)));
+      await page.locator('#mobile-record').click();
+      assert.equal(await page.locator('#mobile-menu-sheet').evaluate(e=>e.open),true);
+      await page.locator('#mobile-record-links a[href="#income"]').click();
+      await page.locator('#income').waitFor({state:'visible'});
+      assert.equal(await page.locator('#income').isVisible(),true);
+      assert.equal(await page.locator('#spending').isHidden(),true);
+      assert.equal(await page.locator('#account-balances').isHidden(),true);
+      await page.locator('#mobile-more').click();
+      await page.locator('#mobile-more-links a[href="#smart-debt"]').click();
+      await page.locator('#smart-debt').waitFor({state:'visible'});
+      assert.equal(await page.locator('#smart-debt').isVisible(),true);
+      assert.equal(await page.locator('#smart-business').isHidden(),true);
+      await page.locator('#mobile-nav a[href="#inicio"]').click();
+      await page.locator('#home-summary').waitFor({state:'visible'});
+    }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
+
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
@@ -38,8 +66,26 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
 
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
+    await page.evaluate(()=>{
+      location.hash='banking-title';showView();setBankView('transactions');
+      const item=bankData.items[0];renderBank({items:[{...item,transactions:Array.from({length:415},(_,i)=>({...item.transactions[0],transaction_id:'t'+i,name:i===414?'Unique fixture':'Fixture '+i}))}]});
+    });
+    assert.equal(await page.locator('#bank-review .bank-transaction').count(),10);
+    assert.match(await page.locator('#bank-result-count').innerText(),/1–10 de 415/);
+    await page.locator('#bank-next').click();
+    assert.match(await page.locator('#bank-result-count').innerText(),/11–20 de 415/);
+    await page.locator('#bank-search').fill('Unique fixture');
+    assert.equal(await page.locator('#bank-review .bank-transaction').count(),1);
+    await page.locator('#bank-search').fill('');
+    await page.locator('#bank-page-size').selectOption('25');
+    assert.equal(await page.locator('#bank-review .bank-transaction').count(),25);
+    await page.locator('#bank-page-size').selectOption('10');
+    await page.locator('.bank-tabs [data-bank-view=summary]').click();
+    assert.equal(await page.locator('[data-bank-panel=transactions]').isHidden(),true);
+    assert.equal(await page.locator('[data-bank-panel=summary]').isVisible(),true);
+    await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,transactions:[{...item.transactions[0],transaction_id:'t'}]}]});setBankView('transactions');});
     page.on('dialog',d=>d.accept());
-    await page.evaluate(()=>{location.hash='settings';showView();el('bank-connections').open=true;});
+    await page.evaluate(()=>{location.hash='banking-title';showView();setBankView('transactions');el('bank-filter-details').open=true;});
     await page.evaluate(()=>{
       const form=el('bank-review').querySelector('form');
       form.elements.kind.value='draft';
@@ -91,7 +137,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
      await page.locator('#'+close).click();
      assert.equal(await page.locator('#'+modal).evaluate(e=>e.open),false,modal);
     }
-    await page.evaluate(()=>{location.hash='settings';showView();el('bank-connections').open=true;});
+    await page.evaluate(()=>{location.hash='banking-title';showView();setBankView('transactions');el('bank-filter-details').open=true;});
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
     assert.equal(await page.locator('#home-summary').innerText(),'');

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),out=path.resolve(process.argv[2]||'release-preview');
 assert.ok(!fs.existsSync(out),'Output directory must be new');
-const allowed=['index.html','academic.css','smart-dashboard.css','smart-finance.js','bank-reconciliation-draft.mjs','smart-finance-preview.html','smart-finance-preview.js','images/ahorros.png','images/finanzas.png','images/gastos.png','images/ingresos.png','fonts/DynaPuff-OFL.txt','fonts/Quicksand-OFL.txt','fonts/dynapuff.woff2','fonts/quicksand.woff2'];
+const allowed=['index.html','manifest.webmanifest','images/app-icon.svg','images/app-icon-180.png','images/app-icon-192.png','images/app-icon-512.png','academic.css','smart-dashboard.css','smart-finance.js','bank-reconciliation-draft.mjs','smart-finance-preview.html','smart-finance-preview.js','images/ahorros.png','images/finanzas.png','images/gastos.png','images/ingresos.png','fonts/DynaPuff-OFL.txt','fonts/Quicksand-OFL.txt','fonts/dynapuff.woff2','fonts/quicksand.woff2'];
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 assert.match(html,/const bankProductionEnabled\s*=\s*false/);
 assert.doesNotMatch(html,/const bankProductionEnabled\s*=\s*true/);
