@@ -294,3 +294,11 @@ body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby
 .financial-list-toolbar select{width:auto;min-width:62px}
 .financial-list-pagination span{font-variant-numeric:tabular-nums}
 .financial-list-toolbar[hidden],.financial-list-pagination[hidden]{display:none!important}
+
+/* Explicit institution status and concise account entry points. */
+.bank-connected-summary{display:grid;gap:8px;margin:0 0 10px}
+.bank-connected-row{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e7d8eb;background:#fff;border-radius:11px;padding:10px 12px}
+.bank-connected-row div{min-width:0;overflow-wrap:anywhere}
+.bank-connected-row strong,.bank-connected-row small{display:block}
+.bank-connected-row small{font-size:.82rem;color:#665171}
+.bank-connected-state{font-size:.8rem;color:#27694e;font-weight:700;flex-shrink:0}

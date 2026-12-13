@@ -52,6 +52,17 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    // Inspect every applicable grouped navigation route at both screen widths.
+    const routes=await page.locator('#mobile-more-links a').evaluateAll(as=>as.filter(a=>!a.hidden&&!a.closest('details').hidden).map(a=>a.hash.slice(1)));
+    assert.ok(routes.includes('bank-connections'));
+    for(const id of routes){
+      await page.evaluate(id=>{location.hash=id;showView({});},id);
+      await page.locator('#'+id).waitFor({state:'visible'});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Route horizontal overflow: '+id);
+      assert.equal(await page.locator('main > .workspace-group:visible').count(),1,'One visible workspace: '+id);
+    }
+    await page.evaluate(()=>{location.hash='inicio';showView();});
+
     await page.evaluate(()=>{
       const original=state;window.historyFixture=original;
       state={...state,expenses:Array.from({length:63},(_,i)=>({day:localDay(),amount:100+i,account:0,note:'Gasto ficticio '+i,category:'Otros'}))};
@@ -126,6 +137,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{bankAccess=null;updateBankAccess();});
 
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
+    assert.match(await page.locator('#bank-connected-summary').textContent(),/Banco ficticio/);
+    assert.match(await page.locator('#bank-connected-summary').textContent(),/1 cuentas · 1 movimientos/);
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
     await page.evaluate(()=>{
       location.hash='banking-title';showView();setBankView('transactions');
@@ -204,6 +217,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#home-summary').innerText(),'');
     assert.equal(await page.locator('#sub-summary').innerText(),'');
     assert.equal(await page.locator('#bank-items').innerText(),'');
+    assert.equal(await page.locator('#bank-connected-summary').textContent(),'');
     assert.equal(await page.locator('#bank-review').innerText(),'');
     assert.deepEqual(errors,[],name+' '+width+' browser errors');
     await page.close();
