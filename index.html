@@ -4538,7 +4538,7 @@ function renderLearningGuide(id,view,target,manual=false){
  learningRoute={id,view,target};
  if(!topic||!host)return;
  const panel=el('learning-tip');
- if(!manual&&learningTopic===topic&&panel.hasAttribute('open'))return;
+ if(!manual&&learningTopic===topic&&panel.hasAttribute('open')&&panel.parentElement===host)return;
  hideLearningTip();learningTopic=topic;
  if(!manual&&(!learningPrefs.enabled||learningPrefs.seen.includes(topic)))return;
  const [title,body,step,action,href]=learningTips[topic];
