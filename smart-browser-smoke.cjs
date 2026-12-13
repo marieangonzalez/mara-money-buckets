@@ -80,6 +80,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const bankBefore=JSON.stringify(item);
       const limited=calc(),stale=calc([{...item,synced_at:'2026-12-11T14:00:00Z'}]),missing=calc([{...item,accounts:[{...item.accounts[0],balances:{...item.accounts[0].balances,available:null}}]}]),duplicate=calc([item,item]),renamed=calc([{...item,accounts:[{...item.accounts[0],bucketName:'Old'}]}]),futureBank=calc([{...item,synced_at:'2026-12-14T00:00:00Z'}]),larger=calc([{...item,accounts:[{...item.accounts[0],balances:{current:2000,available:2000,iso_currency_code:'USD'}}]}]),pendingBank=calc([item],{...d,accounts:d.accounts.map(a=>a.account===0?{...a,pendingOut:5000,adjusted:a.adjusted-5000}:a)});
       const bankUnchanged=bankBefore===JSON.stringify(item);
+      const confirmed=smartProposalInput(data,20000,day,data.smartFinance).accounts;
+      const parts=[15000,0,0,5000,0,0,0,0],incoming=Array(8).fill(0);
+      const args={day,source:0,amount:20000,parts,retained:15000,confirmed,incoming,bank:null};
+      const recoveryAllocation=incomeRecoveryAllocation(data,args);
+      const pendingIncomeRecovery=incomeRecoveryAllocation(data,{...args,incoming:[0,25000,0,0,0,0,0,0]});
+      const noIncomeRecovery=incomeRecoveryAllocation(data,{...args,retained:0});
+      const bankIncomeRecovery=incomeRecoveryAllocation(data,{...args,bank:{items:[item],now}});
+      const recoveryInputUnchanged=JSON.stringify(parts)===JSON.stringify([15000,0,0,5000,0,0,0,0]);
       const coveredData={...data,opening:[100000,25000,30000,100000,100000,100000,100000,100000]};
       const destItem={...item,accounts:[{...item.accounts[0],bucket:1,bucketName:names[1],balances:{current:250,available:100,iso_currency_code:'USD'}}]};
       const destCalc=(items,source=coveredData)=>smartRedistributionPlan(source,day,smartDashboard(source,day),{items,now});
@@ -106,7 +114,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -118,6 +126,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.larger.proposed,40000);
     for(const key of ['stale','missing','duplicate','renamed','futureBank'])assert.equal(redistribution[key].proposed,0,key);
     assert.equal(redistribution.bankUnchanged,true);
+    // The fixture includes outstanding IVU only if recorded; protected roles never donate.
+    assert.equal(redistribution.recoveryAllocation.used,15000);
+    assert.deepEqual(redistribution.recoveryAllocation.parts,[0,15000,0,5000,0,0,0,0]);
+    assert.equal(redistribution.pendingIncomeRecovery.rows[0].account,2);
+    assert.equal(redistribution.noIncomeRecovery.used,0);
+    assert.equal(redistribution.bankIncomeRecovery.used,5000);
+    assert.equal(redistribution.recoveryInputUnchanged,true);
     assert.equal(redistribution.destLow.bankExtra,15000);
     assert.equal(redistribution.destLow.before,15000);
     assert.equal(redistribution.destLow.proposed,15000);
