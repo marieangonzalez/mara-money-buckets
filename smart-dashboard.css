@@ -69,3 +69,40 @@ body.cloud-locked .smart-home .smart-public-hero{display:grid}
  :where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) :is(button,input:not([type=checkbox]),select){min-height:44px;font-size:1rem}
  :where(#sub-modal,#recovery-modal,#debt-modal,#payroll-modal,#business-modal,#smart-modal,#smart-forecast-modal,#shared-modal) .goal-plan-income{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Physical iPhone review: keep labels attached to controls and prevent date overflow. */
+#smart-modal > .bucket-modal-header{position:sticky;top:0;z-index:2;background:#fffaff;padding:6px 0 10px;border-bottom:1px solid #e7d8eb;align-items:center}
+#smart-modal > .bucket-modal-header h2{margin:0;min-width:0}
+#smart-modal > .bucket-modal-header button{flex:none}
+#smart-modal #smart-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+#smart-modal fieldset{min-width:0;max-width:100%;box-sizing:border-box}
+#smart-modal #smart-profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px 12px}
+#smart-modal label.backup-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:44px;margin:0;line-height:1.4}
+#smart-modal label.backup-check input[type=checkbox]{flex:0 0 22px;width:22px;height:22px;min-height:22px;max-width:22px;margin:0;padding:0;accent-color:#713b83}
+#smart-modal label.backup-check span{min-width:0;overflow-wrap:anywhere}
+#smart-modal #smart-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#smart-modal .goal-plan-item label{margin-bottom:10px}
+.bank-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.bank-filters > label{min-width:0;width:100%;box-sizing:border-box}
+.bank-filters :is(input,select){display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.bank-filters input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:left}
+@media(max-width:620px){
+ .bank-filters{grid-template-columns:minmax(0,1fr)}
+ #smart-modal #smart-profiles,#smart-modal #smart-rules{grid-template-columns:minmax(0,1fr)}
+ #smart-modal .goal-plan-item{padding:12px}
+ #smart-modal > .bucket-modal-header{padding-block:4px 8px}
+}
+
+/* First-session onboarding: concise, accessible, no automatic financial movements. */
+#welcome-modal{width:min(620px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box}
+#welcome-form{display:block;min-width:0}
+#welcome-form section{min-width:0;margin-block:12px}
+#welcome-form section[hidden],#welcome-form button[hidden]{display:none!important}
+#welcome-profiles{display:grid;gap:6px}
+#welcome-form label.backup-check{display:flex;align-items:center;gap:10px;min-height:44px;line-height:1.4}
+#welcome-form label.backup-check input{flex:0 0 22px;width:22px;height:22px;min-height:22px;padding:0;margin:0;accent-color:#713b83}
+#welcome-form label:not(.backup-check){margin-block:12px}
+#welcome-form :is(input:not([type=checkbox]):not([type=radio]),select){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#welcome-modal .bucket-modal-header button{flex:none}
+#welcome-progress{font-weight:700;color:#713b83}
+#welcome-message{overflow-wrap:anywhere}
