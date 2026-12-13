@@ -4330,6 +4330,8 @@ const bankCanonical=()=>location.origin==='https://mara-money-test.pages.dev'&&c
 const bankAuthorized=()=>!!(ready&&cloudUser&&bankAccess?.user===cloudUser.id&&bankAccess?.epoch===cloudEpoch);
 const bankCanRead=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized());
 const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.connect===true);
+const bankCanMap=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.map===true);
+const bankMappedBucket=a=>Number.isInteger(a.bucket)&&activeIndices().includes(a.bucket)&&state.accounts[a.bucket]===a.bucketName?a.bucket:null;
 function updateBankAccess(){
  const pilotMax=bankAuthorized()&&bankAccess.maxItems===2?2:1;
  const pilotFull=!bankLocal()&&bankPilotEnabled&&bankData.items.length>=pilotMax;
@@ -4349,7 +4351,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();
@@ -4372,7 +4374,7 @@ function bankReopenForm(item,t){
 }
 const bankLabels={removed:'Eliminada por el banco',pending:'Pendiente',review:'Por revisar',recorded:'Registrada',changed:'Modificada',existing:'Ya existente',linked:'Conciliada con vínculo',ignore:'Ignorada'};
 async function bankRequest(body) {
- if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
+ if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
  const epoch=cloudEpoch, user=cloudUser.id;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user)throw Error('La sesión cambió.');
@@ -4435,7 +4437,13 @@ function renderBankComparison(){
  const note=document.createElement('small');note.textContent='Última sincronización: '+bankDate(chosen.item.synced_at)+'. Se compara el saldo actual, no el disponible. Los registros posteriores a hoy se excluyen. No se modifica ningún saldo.';
  result.append(list,message,note);
 }
-for(const id of ['bank-compare-account','bank-compare-bucket'])el(id).addEventListener('change',renderBankComparison);
+el('bank-compare-account').addEventListener('change',()=>{
+ const chosen=bankComparisonAccounts().find(r=>r.key===el('bank-compare-account').value);
+ const mapped=chosen?bankMappedBucket(chosen.account):null;
+ el('bank-compare-bucket').value=mapped===null?'':String(mapped);
+ renderBankComparison();
+});
+el('bank-compare-bucket').addEventListener('change',renderBankComparison);
 function renderBankOverview(data){
  const connected=data.items.filter(i=>i.status==='connected'),accounts=connected.flatMap(i=>i.accounts),transactions=connected.flatMap(i=>i.transactions);
  const dates=connected.map(i=>i.synced_at).filter(Boolean).sort(),totals=new Map();let missing=0;
@@ -4464,15 +4472,18 @@ function renderBankTransactions(){
  const offset=(bankPage-1)*size;
  el('bank-result-count').textContent=rows.length?'Mostrando '+(offset+1)+'–'+Math.min(offset+size,rows.length)+' de '+rows.length+' transacciones':'No hay transacciones que coincidan.';
  el('bank-page-label').textContent='Página '+bankPage+' de '+pages;el('bank-prev').disabled=bankPage<=1;el('bank-next').disabled=bankPage>=pages;
- el('bank-review-mode').textContent=bankPilotReadOnly()?'Modo piloto: consulta únicamente. La vinculación y conciliación todavía están deshabilitadas.':'Los movimientos recibidos no se registran automáticamente.';
+ el('bank-review-mode').textContent=bankPilotReadOnly()?'Modo piloto: los movimientos se consultan sin importarlos. La conciliación todavía está deshabilitada.':'Los movimientos recibidos no se registran automáticamente.';
  el('bank-review').innerHTML=rows.slice(offset,offset+size).map(({item,t})=>'<details class="bank-transaction"><summary><span class="bank-txn-name">'+safe(t.name||'Movimiento bancario')+'<small>'+safe(bankDate(t.date))+' · '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.name||'Cuenta')+'</small></span><span class="bank-txn-amount">'+bankAmount(t.amount,t.iso_currency_code||'USD',true)+'<small>'+safe(bankLabels[bankStatus(t)]||'Por revisar')+'</small></span></summary><div class="bank-txn-detail"><p>'+safe(item.institution_name||'Institución ficticia')+' · Bucket: '+safe(item.accounts.find(a=>a.account_id===t.account_id)?.bucketName||'Sin vincular')+'</p>'+(bankPilotReadOnly()?'':(t.reconciliation?'<p>Vínculo: '+safe(t.reconciliation.movementId)+' · '+(bankStatus(t)==='linked'?'Verificado con el historial actual.':'Requiere revisión; el movimiento cambió o ya no está disponible.')+'</p>'+bankReopenForm(item,t):t.recorded?'<p>Registrada anteriormente. Cualquier corrección requiere revisión manual.</p>':['existing','ignore','changed'].includes(t.decision)?bankReopenForm(item,t):!t.removed&&!t.pending&&item.status==='connected'?'<form data-bank-review="'+safe(t.transaction_id)+'" data-item="'+safe(item.id)+'"><label>Clasificación <select name="kind" required><option value="">Selecciona</option><option value="draft">Preparar formulario (sin registrar)</option><option value="draft-business">Preparar venta o gasto de negocio</option><option value="draft-ivu">Preparar venta con IVU o remesa de IVU</option><option value="draft-shared">Preparar aportación externa o gasto compartido</option><option value="draft-transfer">Preparar transferencia entre cuentas</option><option value="existing">Ya existe en mis movimientos</option><option value="ignore">Ignorar</option></select></label><button>Confirmar revisión</button></form>':''))+'</div></details>').join('');
 }
 function renderBank(data){
  bankData=data;updateBankAccess();
  bankFilterOptions('bank-filter-institution',data.items.map(i=>[i.id,i.institution_name||'Institución ficticia']));
  bankFilterOptions('bank-filter-account',data.items.flatMap(i=>i.accounts.map(a=>[i.id+':'+a.account_id,(i.institution_name||'Institución ficticia')+' · '+a.name])));
- const options=selected=>'<option value="">Sin vincular</option>'+activeIndices().map(i=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+safe(state.accounts[i])+'</option>').join('');
- el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Última sincronización: '+safe(bankDate(item.synced_at))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||bankPilotReadOnly()?'disabled':'')+'>'+options(a.bucket)+'</select></label></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
+ const options=(item,a)=>'<option value="">Sin vincular</option>'+activeIndices().map(i=>{
+ const used=data.items.some(other=>other.status==='connected'&&other.accounts.some(b=>!(other.id===item.id&&b.account_id===a.account_id)&&b.bucket===i));
+ return '<option value="'+i+'"'+(i===bankMappedBucket(a)?' selected':'')+(used?' disabled':'')+'>'+safe(state.accounts[i])+(used?' · Ya vinculado':'')+'</option>';
+ }).join('');
+ el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Última sincronización: '+safe(bankDate(item.synced_at))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||!bankCanMap()||(!bankLocal()&&(a.type!=='depository'||a.balances?.iso_currency_code!=='USD')&&a.bucket==null)?'disabled':'')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&bankMappedBucket(a)===null?'Vínculo anterior requiere revisión.':bankMappedBucket(a)!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
  renderBankOverview(data);renderBankTransactions();refreshBankComparison();
 }
 async function bankTask(work) {
@@ -4527,7 +4538,17 @@ el('bank-items').addEventListener('click',event=>{
 });
 el('bank-items').addEventListener('change',event=>{
  const s=event.target.closest('[data-bank-map]');if(!s)return;
- void bankTask(async()=>renderBank(await bankRequest({action:'map',item_id:s.dataset.item,account_id:s.dataset.bankMap,bucket:s.value===''?null:Number(s.value)})));
+ const item=bankData.items.find(i=>i.id===s.dataset.item),account=item?.accounts.find(a=>a.account_id===s.dataset.bankMap);
+ if(!account)return;
+ const bucket=s.value===''?null:Number(s.value),name=bucket===null?null:state.accounts[bucket],previous=bankMappedBucket(account);
+ s.value=previous===null?'':String(previous);
+ if(bankBusy||!bankCanMap())return;
+ void bankTask(async()=>{
+  if(!bankLocal()&&(!cloudRevision||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict))throw Error('Guarda tus cambios antes de vincular.');
+  if(!confirm(bucket===null?'¿Quitar este vínculo? No modifica saldos ni movimientos.':'¿Vincular '+account.name+' con '+name+'? No modifica saldos ni movimientos.'))return;
+  const result=await bankRequest({action:'map',item_id:item.id,account_id:account.account_id,bucket,bucket_name:name,money_revision:cloudRevision});
+  renderBank(result);
+ });
 });
 el('bank-review').addEventListener('submit',event=>{
  event.preventDefault();const form=event.target;
