@@ -393,7 +393,7 @@ body.cloud-locked #home-overview { display:none; }
 <p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p>
 </header>
 <div class="nav-bar">
-<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a></nav>
+<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a><button id="desktop-more" type="button" class="secondary" aria-haspopup="dialog">Más herramientas</button></nav>
 <div id="cloud-status-bar" hidden>
   <p id="cloud-sync-state" role="status" aria-live="polite"></p>
   <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
@@ -409,14 +409,19 @@ body.cloud-locked #home-overview { display:none; }
 <dialog id="mobile-menu-sheet" class="mobile-sheet" aria-labelledby="mobile-sheet-title">
 <div class="mobile-sheet-head"><h2 id="mobile-sheet-title">Registrar</h2><button type="button" id="mobile-sheet-close" class="secondary" aria-label="Cerrar menú">×</button></div>
 <div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#spending">Registrar gasto</a><a href="#moves">Transferencias registradas</a></div>
-<div id="mobile-more-links" class="mobile-sheet-links" hidden>
-<a href="#calendar-title">Planificar pagos</a><a href="#tracking-title">Historial y reportes</a><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-subbuckets">Apartados virtuales</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-debt">Préstamos y deudas</a><a href="#smart-payroll">Nómina</a><a href="#smart-business">Mi negocio</a><a href="#smart-ivu-section">IVU</a><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a><a href="#preferences-title">Configurar</a><a href="#backup-section">Mi sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div>
+<div id="mobile-more-links" class="mobile-sheet-links" hidden><details class="menu-category"><summary>Finanzas personales</summary><div class="category-links"><a href="#account-balances">Mis buckets</a><a href="#goal-plan-section">Metas y presupuesto</a><a href="#smart-subbuckets">Apartados virtuales</a></div></details>
+<details class="menu-category"><summary>Planificación</summary><div class="category-links"><a href="#calendar-title">Calendario de pagos</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-setup-section">Perfil y reservas</a></div></details>
+<details class="menu-category"><summary>Crédito y deudas</summary><div class="category-links"><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-debt">Préstamos y deudas</a></div></details>
+<details class="menu-category"><summary>Mi negocio</summary><div class="category-links"><a href="#smart-business">Inventario y proveedores</a><a href="#smart-payroll">Nómina</a><a href="#smart-ivu-section">IVU</a></div></details>
+<details class="menu-category"><summary>Finanzas compartidas</summary><div class="category-links"><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a></div></details>
+<details class="menu-category"><summary>Reportes</summary><div class="category-links"><a href="#history-section">Historial</a><a href="#financial-analysis">Análisis y proyecciones</a><a href="#report-section">Reportes contables</a></div></details>
+<details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
 </dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
 <section id="home-overview" class="home-overview smart-overview" aria-labelledby="smart-home-title">
-<div class="smart-heading"><div><p class="smart-eyebrow">MI PLAN FINANCIERO</p><h2 id="smart-home-title">Tu dinero, con propósito</h2><p id="smart-home-date" class="smart-muted"></p></div><a class="smart-secondary" href="#smart-setup-section" data-finance-link>Mi configuración</a></div>
+<div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"></div>
 <div class="smart-actions" aria-label="Accesos rápidos">
 <a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
@@ -425,11 +430,11 @@ body.cloud-locked #home-overview { display:none; }
 <a class="smart-action" href="#account-balances" data-finance-link>Mis buckets</a>
 </div>
 <div class="smart-panels">
-<section class="smart-panel" aria-labelledby="home-insights-title"><h3 id="home-insights-title">Smart Insights</h3><p class="smart-muted">Recomendaciones calculadas con tus datos registrados.</p><div id="smart-home-insights"></div></section>
+<details class="smart-panel" id="home-alerts"><summary id="home-insights-title">Alertas financieras <span id="home-alert-count"></span></summary><div id="smart-home-insights"></div></details>
 <section class="smart-panel" aria-labelledby="home-next-title"><h3 id="home-next-title">Próximos pagos</h3><div id="smart-home-next"></div><a href="#calendar-title" data-finance-link>Ver calendario completo</a></section>
-<section class="smart-panel smart-wide" aria-labelledby="home-goals-title"><h3 id="home-goals-title">Mis metas por cuenta</h3><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></section>
+<details class="smart-panel smart-wide"><summary id="home-goals-title">Metas y reservas</summary><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></details>
 </div>
-<div class="smart-tools"><a href="#smart-subbuckets" data-finance-link>Mis apartados virtuales</a><a href="#smart-recovery" data-finance-link>Plan de recuperación financiera</a><a href="#smart-setup-section" data-finance-link>Planificación y prevención financiera</a><a href="#smart-shared" data-finance-link>Fondos administrados</a><a href="#tracking-title" data-finance-link>Mis reportes</a></div>
+
 </section>
 </section>
 <section id="cloud-access" aria-labelledby="cloud-title">
@@ -589,17 +594,17 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 </section>
 <section class="workspace-group" aria-labelledby="special-accounts-title">
-<h2 id="special-accounts-title">Finanzas de pareja</h2>
+<h2 id="special-accounts-title">Herramientas financieras</h2>
 <div class="workspace-grid">
-<section id="smart-subbuckets" aria-labelledby="smart-subbuckets-title"><h3 id="smart-subbuckets-title">Sub-buckets · Apartados virtuales</h3><p class="muted">Separa el dinero de una cuenta en reservas internas sin crear cuentas bancarias ni transferencias. Vincula una responsabilidad del calendario para evitar duplicar su reserva. No sustituye el saldo bancario confirmado.</p><div id="sub-summary"></div><button id="sub-open" type="button">Gestionar sub-buckets</button></section><section id="smart-recovery" aria-labelledby="smart-recovery-title"><h3 id="smart-recovery-title">Smart Recovery · Recuperación financiera</h3><p class="muted">Evalúa si tus ingresos previstos cubren tus necesidades y compromisos, incluso si disminuyen. No modifica el reparto, las deudas ni las obligaciones. No sustituye asesoramiento financiero o legal.</p><button id="recovery-open" type="button">Preparar mi plan de recuperación</button></section><section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
+<section id="smart-subbuckets" aria-labelledby="smart-subbuckets-title"><h3 id="smart-subbuckets-title">Sub-buckets · Apartados virtuales</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Separa el dinero de una cuenta en reservas internas sin crear cuentas bancarias ni transferencias. Vincula una responsabilidad del calendario para evitar duplicar su reserva. No sustituye el saldo bancario confirmado.</p></details><div id="sub-summary"></div><button id="sub-open" type="button">Gestionar sub-buckets</button></section><section id="smart-recovery" aria-labelledby="smart-recovery-title"><h3 id="smart-recovery-title">Smart Recovery · Recuperación financiera</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Evalúa si tus ingresos previstos cubren tus necesidades y compromisos, incluso si disminuyen. No modifica el reparto, las deudas ni las obligaciones. No sustituye asesoramiento financiero o legal.</p></details><button id="recovery-open" type="button">Preparar mi plan de recuperación</button></section><section id="smart-debt" aria-labelledby="smart-debt-title"><h3 id="smart-debt-title">Smart Debt · Préstamos y crédito</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Registra saldos pendientes según tu acreedor. Las tarjetas existentes aparecen en el resumen; no las vuelvas a registrar como préstamos. Las proyecciones no cambian saldos ni registran pagos.</p></details><div id="debt-summary"></div><button id="debt-open" type="button">Gestionar préstamos y simular pagos</button><p><a href="#calendar-title" data-finance-link>Ver calendario de pagos</a></p></section><section id="smart-payroll" aria-labelledby="smart-payroll-title"><h3 id="smart-payroll-title">Smart Payroll · Planificación de nómina</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Estima el costo de un periodo de pago y programa reservas antes del vencimiento. No calcula tasas legales, horas extra obligatorias ni clasificación laboral; confirma los importes y fechas con tu profesional. No emite nóminas ni realiza pagos.</p></details><div id="payroll-summary"></div><button id="payroll-open" type="button">Planificar periodo de pago</button></section><section id="smart-business" aria-labelledby="smart-business-title"><h3 id="smart-business-title">Smart Business · Mi negocio</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Clasifica ventas y gastos en los formularios habituales. Registra compras pagadas de inventario aquí una sola vez; las salidas de materiales o mercancía no generan otro gasto bancario. El margen es una estimación de gestión, no ganancia fiscal ni flujo libre.</p></details><div id="business-summary"></div><button id="business-open" type="button">Gestionar inventario y proveedores</button><p><button id="business-payable" type="button" class="secondary">Programar pago a proveedor</button> · <a href="#calendar-title" data-finance-link>Ver calendario</a> · <a href="#income" data-finance-link>Registrar ventas</a></p></section><section id="smart-ivu-section" aria-labelledby="smart-ivu-title"><h3 id="smart-ivu-title">IVU recaudado y remitido</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Registro de importes efectivamente cobrados y pagos realizados. El IVU no es ingreso propio. Completa la transferencia en el banco y márcala en el historial. No es una planilla de SURI ni un cálculo del saldo fiscal definitivo. No registres el mismo pago en dos formularios.</p></details><div id="smart-ivu-summary"></div><a href="#smart-setup-section" data-finance-link>Configurar cuenta dedicada</a> · <a href="#income" data-finance-link>Registrar venta</a> · <a href="#spending" data-finance-link>Registrar pago realizado</a></section><section id="smart-shared" aria-labelledby="smart-shared-title">
 <h3 id="smart-shared-title">Fondos administrados y gastos compartidos</h3>
-<p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p>
+<details class="module-help"><summary>Cómo funciona</summary><p class="muted">Designa cuentas de terceros en Smart Setup con 0% de reparto. Registra solo movimientos ya realizados. Esta sección usa el historial bancario: no vuelvas a introducir esos mismos movimientos en los formularios anteriores.</p></details>
 <div id="shared-summary"></div><button id="shared-open" type="button">Registrar aportación, gasto o reembolso</button>
 <p><a href="#smart-setup-section">Configurar propósitos de cuentas</a></p>
 <div id="shared-history"></div></section>
 <section id="couple-finances" aria-labelledby="couple-title">
 <h3 id="couple-title">Finanzas de pareja</h3>
-<p class="muted">Registro de sus aportaciones y pagos. Al apartar dinero, registra el movimiento después de hacerlo en tu banco.</p>
+<details class="module-help"><summary>Cómo funciona</summary><p class="muted">Registro de sus aportaciones y pagos. Al apartar dinero, registra el movimiento después de hacerlo en tu banco.</p></details>
 <div id="couple-balances"></div>
 <h4>Apartado de ahorros de él</h4>
 <p><a href="#bank-accounts-title">Gestionar cuentas en Saldos por bucket</a></p>
@@ -823,16 +828,16 @@ body.cloud-locked #home-overview { display:none; }
 <section class="workspace-group banking-workspace" aria-labelledby="banking-title">
 <h2 id="banking-title">Smart Banking</h2>
 <section id="bank-connections" aria-label="Conexiones bancarias">
-<p id="bank-access-note" class="muted">Conexiones bancarias no habilitadas para esta sesión.</p>
+<div class="bank-top"><div class="bank-actions"><button type="button" id="bank-connect">+ Conectar banco</button><button type="button" class="secondary" id="bank-refresh">Actualizar conexiones</button><button type="button" class="secondary" id="bank-retry-access" hidden>Verificar acceso</button></div><p id="bank-access-note" class="muted" role="status">Comprobando acceso bancario…</p></div>
 <div class="bank-tabs" role="group" aria-label="Vistas de Smart Banking">
 <button type="button" class="secondary" data-bank-view="summary" aria-pressed="true">Resumen</button>
-<button type="button" class="secondary" data-bank-view="accounts" aria-pressed="false">Cuentas</button>
-<button type="button" class="secondary" data-bank-view="transactions" aria-pressed="false">Transacciones</button></div>
+<button type="button" class="secondary" data-bank-view="accounts" aria-pressed="false">Mis bancos</button>
+<button type="button" class="secondary" data-bank-view="transactions" aria-pressed="false">Movimientos</button></div>
 <p id="bank-message" role="status" aria-live="polite"></p>
 <div data-bank-panel="summary"><div id="bank-overview" class="bank-overview"></div>
-<p class="muted">Los saldos del banco son informativos y no se suman a tus buckets.</p>
-<div class="bank-actions"><button type="button" class="secondary" data-bank-view="accounts">Ver cuentas</button><button type="button" class="secondary" data-bank-view="transactions">Ver transacciones</button></div></div>
-<div data-bank-panel="accounts" hidden><div class="bank-actions"><button type="button" id="bank-connect">Conectar institución ficticia</button><button type="button" class="secondary" id="bank-refresh">Consultar conexiones</button></div><div id="bank-items"></div></div>
+<p class="muted bank-short-note">Saldos bancarios separados de tus buckets.</p>
+<p><a href="#bank-connections" id="bank-manage-link">Administrar bancos y balances</a></p></div>
+<div id="bank-accounts-panel" data-bank-panel="accounts" hidden><div id="bank-items"></div></div>
 <div data-bank-panel="transactions" hidden><div class="bank-search"><label>Buscar<input id="bank-search" type="search" placeholder="Comercio, descripción o importe" autocomplete="off"></label><label>Mostrar<select id="bank-page-size"><option value="10">10 por página</option><option value="25">25 por página</option></select></label></div>
 <details id="bank-filter-details"><summary>Filtros avanzados</summary><div class="bank-filters"><label>Institución<select id="bank-filter-institution"><option value="">Todas</option></select></label><label>Cuenta<select id="bank-filter-account"><option value="">Todas</option></select></label><label>Desde<input type="date" id="bank-filter-from"></label><label>Hasta<input type="date" id="bank-filter-to"></label><label>Estado<select id="bank-filter-status"><option value="">Todos</option><option value="review">Por revisar</option><option value="pending">Pendiente</option><option value="recorded">Registrada</option><option value="changed">Modificada</option><option value="removed">Eliminada</option><option value="existing">Ya existente</option><option value="linked">Conciliada con vínculo</option><option value="ignore">Ignorada</option></select></label><label>Tipo<select id="bank-filter-direction"><option value="">Todos</option><option value="in">Entradas / créditos</option><option value="out">Salidas / débitos</option></select></label></div><button id="bank-clear-filters" type="button" class="secondary">Limpiar filtros</button></details>
 <p id="bank-review-mode" class="muted">Los movimientos recibidos no se registran automáticamente.</p><p id="bank-result-count" role="status" aria-live="polite"></p><div id="bank-review"></div>
@@ -850,7 +855,7 @@ body.cloud-locked #home-overview { display:none; }
 <details id="install-app"><summary>Instalar Money Smart Buckets</summary><p>En iPhone, abre esta página en Safari, toca Compartir y selecciona Añadir a pantalla de inicio. En Android, usa el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.</p><p class="muted">La aplicación necesita Internet para consultar y sincronizar los datos. Es posible que debas iniciar sesión nuevamente después de instalarla.</p></details>
 <section id="goal-plan-section" aria-labelledby="goal-plan-title">
 <h3 id="goal-plan-title">Un reparto según tus metas</h3>
-<p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p>
+<details class="module-help"><summary>Cómo funciona</summary><p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p></details>
 <p id="goal-plan-summary" class="muted"></p>
 <button id="open-goal-plan" type="button">Planear mis porcentajes</button>
 </section>
@@ -915,7 +920,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="bucket-modal-header"><h2 id="welcome-title">¡Bienvenido a Money Smart Buckets!</h2><button id="welcome-close" class="secondary" type="button" aria-label="Configurar más tarde">×</button></div>
 <p id="welcome-progress" aria-live="polite"></p>
 <form id="welcome-form" novalidate>
-<section id="welcome-step-0"><h3>¿Para qué quieres organizar tu dinero?</h3><p class="muted">Selecciona todos los perfiles que apliquen a ti.</p><div id="welcome-profiles"></div></section>
+<section id="welcome-step-0"><h3>¿Para qué quieres organizar tu dinero?</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Selecciona todos los perfiles que apliquen a ti.</p></details><div id="welcome-profiles"></div></section>
 <section id="welcome-step-1" hidden><h3>¿Cómo quieres organizar tus ingresos?</h3><label>Jurisdicción contributiva (opcional)<input id="welcome-jurisdiction" maxlength="80" placeholder="Puerto Rico, por ejemplo"></label><label>Horizonte de responsabilidades (días)<input id="welcome-horizon" type="number" min="1" max="90" value="30" required></label><label>Distribución habitual<select id="welcome-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label><p class="muted">Podrás cambiar estas preferencias en cualquier momento.</p></section>
 <section id="welcome-step-2" hidden><h3>Prepara tus cuentas</h3><p class="muted">Los buckets son cuentas virtuales. No se crean cuentas bancarias ni se mueve dinero.</p><label class="backup-check"><input type="radio" name="welcome-buckets" value="manual" checked><span>Crear mis propios buckets después</span></label><label class="backup-check"><input type="radio" name="welcome-buckets" value="suggested"><span>Usar una estructura sugerida</span></label><p id="welcome-preview" class="muted"></p><h3>Contribuciones y reservas</h3><p>Podrás establecer metas, calcular reservas contributivas y organizar tus obligaciones en Smart Setup. No necesitas tener los importes ahora.</p></section>
 <div class="actions welcome-actions"><button id="welcome-back" type="button" class="secondary" hidden>Atrás</button><button id="welcome-next" type="button">Continuar</button><button id="welcome-finish" type="submit" hidden>Guardar y comenzar</button><button id="welcome-skip" type="button" class="secondary">Ahora no</button></div>
@@ -2205,7 +2210,7 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
-  el('mobile-menu-sheet').close();
+  el('mobile-menu-sheet').close();el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankData={items:[]};bankPage=1;updateBankAccess();
   el('bank-overview').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
@@ -2996,7 +3001,7 @@ function bucketCardsMarkup(posted, expected) {
 }
 
 function renderSmartDashboard(){
-  const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'];
+  const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
   if(!ready){for(const id of ids)el(id).replaceChildren();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const amt=n=>money(n);
@@ -3004,11 +3009,12 @@ function renderSmartDashboard(){
   const tile=(label,value,detail='')=>'<div class="smart-tile"><span>'+label+'</span><strong>'+value+'</strong>'+(detail?'<small>'+detail+'</small>':'')+'</div>';
   el('smart-home-date').textContent='Datos registrados · '+dateLabel(day);
   const ratio=d.required?Math.min(100,Math.round(d.covered/d.required*100)):0;
-  el('home-summary').innerHTML='<div class="smart-balance"><span>Saldo propio registrado</span><strong>'+amt(s.ownBalance)+'</strong><p>Excluye fondos de terceros; incluye efectivo reservado para IVU. No equivale a dinero libre para gastar.</p><div class="smart-balance-sub"><div><span>Margen en cuentas personales</span><b>'+(d.personalMargin===null?'Por configurar':amt(d.personalMargin))+'</b><small>Después de reservas y pagos del horizonte en esas cuentas.</small></div><div><span>Fondos de terceros</span><b>'+amt(s.managedBalance)+'</b><small>Separados de tu dinero.</small></div></div></div>'+
-    '<div class="smart-tiles">'+tile('Compromisos y reservas · '+d.horizon+' días',amt(d.required),'Cubierto: '+amt(d.covered))+tile('Faltante de cobertura',amt(d.shortfall),'Incluye faltantes por cuenta y cuotas sin asignar')+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente de remitir',amt(d.ivuOutstanding))+tile('Contribuciones pendientes de reservar',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Estimación manual; no es cálculo fiscal')+'</div>'+
-    '<div class="smart-coverage"><div><strong>Cobertura hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">No se consideran depósitos pendientes ni posibles ingresos futuros. Revisa otros gastos antes de disponer del dinero.</p></div>'+
+  el('home-summary').innerHTML='<div class="smart-balance"><span>Saldo propio registrado</span><strong>'+amt(s.ownBalance)+'</strong><p>No es dinero libre para gastar.</p><div class="smart-balance-sub"><div><span>Margen personal estimado</span><b>'+(d.personalMargin===null?'Por configurar':amt(d.personalMargin))+'</b><small>Tras reservas y pagos previstos.</small></div><div><span>Fondos de terceros</span><b>'+amt(s.managedBalance)+'</b></div></div></div>'+
+    '<div class="smart-tiles">'+tile('Compromisos · '+d.horizon+' días',amt(d.required),'Cubierto: '+amt(d.covered))+tile('Faltante de cobertura',amt(d.shortfall))+'</div>'+
+    '<details class="smart-panel home-details"><summary>Detalles de cobertura y reservas</summary><p class="smart-muted">El saldo propio excluye fondos de terceros e incluye IVU reservado. El margen no considera depósitos pendientes ni ingresos futuros.</p><div class="smart-coverage"><div><strong>Cobertura hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">El faltante incluye cuotas sin asignar y faltantes por cuenta. Revisa otros gastos antes de disponer del dinero.</p></div><div class="smart-tiles">'+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile('Reserva contributiva pendiente',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Estimación manual; no es cálculo fiscal')+'</div></details>'+
     '<div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div>';
   const messages={overdue:n=>['Responsabilidades vencidas',amt(n.amount)+' de cuotas registradas permanecen pendientes. Verifica los pagos efectuados y actualiza el calendario.','#calendar-title'],ivu:n=>['IVU pendiente de remitir',amt(n.amount)+' registrados como obligación; no es ingreso propio. Completa las transferencias y confirma la planilla.','#smart-ivu-section'],setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Responsabilidades sin cuenta asignada',amt(n.amount)+' requieren una cuenta de pago.','#calendar-title'],shortfall:n=>['Anticipa un faltante',amt(n.amount)+' faltan para cubrir los compromisos y reservas por cuenta.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Reserva para contribuciones',amt(n.amount)+' pendientes según tu estimación manual. Registra las cuotas o reservas para incluirlas en el reparto.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
+  el('home-alert-count').textContent=String(d.notices.length);
   el('smart-home-insights').innerHTML=d.notices.length?d.notices.slice(0,8).map(n=>{const [title,detail,link]=messages[n.kind](n);return '<article class="smart-notice" data-tone="'+n.tone+'"><strong>'+safe(title)+'</strong><p>'+safe(detail)+'</p><a href="'+link+'" data-finance-link>Revisar</a></article>';}).join(''):'<p class="smart-muted">No hay alertas según los datos registrados. Esto no garantiza que todos tus gastos estén cubiertos.</p>';
   el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
   const goals=d.accounts.filter(a=>a.target!==null);
@@ -4135,10 +4141,13 @@ const bankAuthorized=()=>!!(ready&&cloudUser&&bankAccess?.user===cloudUser.id&&b
 const bankCanRead=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized());
 const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.connect===true);
 function updateBankAccess(){
- el('bank-connect').textContent=bankLocal()?'Conectar institución ficticia':'Conectar institución bancaria';
- el('bank-connect').disabled=!bankCanConnect()||(!bankLocal()&&bankPilotEnabled&&bankData.items.length>0);
+ const pilotFull=!bankLocal()&&bankPilotEnabled&&bankData.items.length>0;
+ el('bank-connect').textContent=bankLocal()?'+ Conectar banco ficticio':'+ Conectar banco';
+ el('bank-connect').disabled=!bankCanConnect()||pilotFull;
  el('bank-refresh').disabled=!bankCanRead();
- el('bank-access-note').textContent=(bankLocal()?'Sandbox local. ':bankCanConnect()?'Conexiones reales restringidas al usuario autorizado. ':bankCanRead()?'Piloto autorizado en modo de consulta. Las conexiones aún están deshabilitadas. ':'Conexiones bancarias no habilitadas para esta sesión. ')+'Los balances bancarios son informativos y no sustituyen tus saldos registrados. Las cuentas manuales, incluida VegaCoop, siguen disponibles.';
+ el('bank-retry-access').hidden=!(ready&&cloudUser&&bankCanonical()&&!bankCanRead());
+ el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotFull?'Piloto: una institución permitida. Tu conexión se administra en Mis bancos.':bankCanConnect()?'Conexión bancaria disponible.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
+
 }
 async function bankCheckAccess(){
  const attempt=++bankAccessAttempt;bankAccess=null;updateBankAccess();
@@ -4228,6 +4237,8 @@ async function bankTask(work) {
  finally{bankBusy=false;refreshBankDraft();}
 }
 el('bank-refresh').onclick=()=>bankTask(async()=>renderBank(await bankRequest({action:'list'})));
+el('bank-retry-access').onclick=()=>void bankCheckAccess();
+el('bank-manage-link').onclick=event=>{event.preventDefault();location.hash='bank-connections';setBankView('accounts');};
 for(const b of document.querySelectorAll('[data-bank-view]'))b.onclick=()=>setBankView(b.dataset.bankView);
 for(const id of ['bank-filter-account','bank-filter-institution','bank-filter-from','bank-filter-to','bank-filter-status','bank-filter-direction','bank-page-size'])el(id).onchange=()=>{bankPage=1;renderBankTransactions();};
 el('bank-search').oninput=()=>{bankPage=1;renderBankTransactions();};
@@ -4414,10 +4425,13 @@ function openMobileMenu(kind){
  if(!ready||!cloudUser)return;
  el('mobile-sheet-title').textContent=kind==='record'?'Registrar movimiento':'Más herramientas';
  el('mobile-record-links').hidden=kind!=='record';el('mobile-more-links').hidden=kind!=='more';
+ for(const d of el('mobile-more-links').querySelectorAll('details'))d.open=false;
  if(!el('mobile-menu-sheet').open)el('mobile-menu-sheet').showModal();
 }
 el('mobile-record').onclick=()=>openMobileMenu('record');
 el('mobile-more').onclick=()=>openMobileMenu('more');
+el('desktop-more').onclick=()=>openMobileMenu('more');
+for(const d of el('mobile-more-links').querySelectorAll('details'))d.addEventListener('toggle',()=>{if(d.open)for(const other of el('mobile-more-links').querySelectorAll('details[open]'))if(other!==d)other.open=false;});
 el('mobile-sheet-close').onclick=()=>el('mobile-menu-sheet').close();
 el('mobile-menu-sheet').addEventListener('click',event=>{
  const link=event.target.closest('a[href^="#"]');if(!link)return;
@@ -4432,7 +4446,7 @@ function showView(event) {
   const view=heading==='calendar-title'?'calendar':heading==='preferences-title'?'settings':heading==='banking-title'?'banking':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
   if(view!=='calendar'&&el('bill-history-modal').open)closeBillHistoryEditor();
   el('inicio').hidden=view!=='home';
-  if(view==='banking'&&ready)renderBank(bankData);
+  if(view==='banking'&&ready){renderBank(bankData);if(id==='bank-connections'||id==='bank-accounts-panel')setBankView('accounts');}
   document.body.classList.toggle('assessment-settings',view==='settings');
   document.body.classList.toggle('assessment-reports',view==='reports');
   document.body.classList.toggle('assessment-calendar',view==='calendar');
@@ -4442,6 +4456,7 @@ function showView(event) {
     section.hidden=view==='home' || (view==='calendar'?title!=='calendar-title':view==='settings'?title!=='preferences-title':view==='banking'?title!=='banking-title':view==='reports'?!['tracking-title','credit-title'].includes(title):!['operations-title','special-accounts-title'].includes(title));
   }
   mobileRoute(target,view);
+  document.body.classList.toggle('focused-tool',group?.getAttribute('aria-labelledby')==='special-accounts-title');
   const views={inicio:'home','operations-title':'operations','calendar-title':'calendar','tracking-title':'reports','banking-title':'banking','preferences-title':'settings'};
   document.querySelectorAll('.primary-nav a').forEach(link=>{
     if(views[link.getAttribute('href').slice(1)]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
