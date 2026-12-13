@@ -2178,6 +2178,7 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
+  bankAccess=null;bankAccessAttempt++;updateBankAccess();
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
   subTicket=null;el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
@@ -2250,6 +2251,7 @@ function cloudUnlock() {
   ready = true;
   el('income-allocation').value=state.smartFinance?.allocationMode||'split';
   renderSettings(); renderOpening(); render();
+  void bankCheckAccess();
   const target = el(location.hash.slice(1));
   if (target && target.closest('main') && target.getClientRects().length) {
     if (target.matches('details')) target.open = true;
@@ -4090,15 +4092,38 @@ const updateNavHeight = () => document.documentElement.style.setProperty('--nav-
 new ResizeObserver(updateNavHeight).observe(quickBar);
 updateNavHeight();
 
-// Public release switch; server authorization remains mandatory.
+// Global access remains disabled. Pilot capabilities come from authenticated server responses.
 const bankProductionEnabled=false;
+const bankPilotEnabled=true;
+let bankAccess=null,bankAccessAttempt=0;
 let bankBusy=false, bankLink=null, bankReviewWriting=false,bankData={items:[]},bankDraftTicket=null;
 const bankLocal=()=>['localhost','127.0.0.1'].includes(location.hostname) && cloudUrl==='http://127.0.0.1:54321';
 const bankMode=()=>bankLocal()?'sandbox':'production';
-el('bank-connect').textContent=bankLocal()?'Conectar institución ficticia':'Conectar institución bancaria';
-el('bank-connect').disabled=!bankLocal() && !bankProductionEnabled;
-el('bank-refresh').disabled=!bankLocal() && !bankProductionEnabled;
-el('bank-connections').querySelector('p').textContent=(bankLocal()?'Sandbox local. ':bankProductionEnabled?'Conexiones reales restringidas al usuario autorizado. ':'Producción deshabilitada. ')+'Los balances bancarios son informativos y no sustituyen tus saldos registrados. Las cuentas manuales, incluida VegaCoop, siguen disponibles.';
+const bankCanonical=()=>location.origin==='https://mara-money-test.pages.dev'&&cloudUrl==='https://qkasvabnygwlfqagafqd.supabase.co';
+const bankAuthorized=()=>!!(ready&&cloudUser&&bankAccess?.user===cloudUser.id&&bankAccess?.epoch===cloudEpoch);
+const bankCanRead=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized());
+const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.connect===true);
+function updateBankAccess(){
+ el('bank-connect').textContent=bankLocal()?'Conectar institución ficticia':'Conectar institución bancaria';
+ el('bank-connect').disabled=!bankCanConnect();
+ el('bank-refresh').disabled=!bankCanRead();
+ el('bank-connections').querySelector('p').textContent=(bankLocal()?'Sandbox local. ':bankCanConnect()?'Conexiones reales restringidas al usuario autorizado. ':bankCanRead()?'Piloto autorizado en modo de consulta. Las conexiones aún están deshabilitadas. ':'Conexiones bancarias no habilitadas para esta sesión. ')+'Los balances bancarios son informativos y no sustituyen tus saldos registrados. Las cuentas manuales, incluida VegaCoop, siguen disponibles.';
+}
+async function bankCheckAccess(){
+ const attempt=++bankAccessAttempt;bankAccess=null;updateBankAccess();
+ if(!bankPilotEnabled||!bankCanonical()||!ready||!cloudUser||!cloudClient?.functions)return;
+ const epoch=cloudEpoch,user=cloudUser.id;
+ try{
+  const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
+  if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
+  if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true};
+  updateBankAccess();
+  renderBank(data);
+  if(bankCanConnect())resumeBankReturn();
+ }catch{ /* Banking is optional; the manual application stays available. */ }
+}
+updateBankAccess();
 const bankDate=value=>value?new Intl.DateTimeFormat('es',{day:'numeric',month:'short',year:'numeric',...(value.includes('T')?{hour:'2-digit',minute:'2-digit'}:{timeZone:'UTC'})}).format(new Date(value.includes('T')?value:value+'T00:00:00Z')):'Nunca';
 const bankAmount=(value,currency='USD',debit=false)=>value==null?'No disponible':'<span class="'+((debit?-value:value)<0?'bank-negative':'bank-positive')+'">'+safe(new Intl.NumberFormat('es-PR',{style:'currency',currency}).format(debit?-value:value))+'</span>';
 const bankStatus=t=>t.removed?'removed':t.pending?'pending':t.reconciliation&&t.decision==='linked'&&!bankReceiptCurrent(t.reconciliation)?'changed':t.decision || 'review';
@@ -4115,11 +4140,11 @@ function bankReopenForm(item,t){
 }
 const bankLabels={removed:'Eliminada por el banco',pending:'Pendiente',review:'Por revisar',recorded:'Registrada',changed:'Modificada',existing:'Ya existente',linked:'Conciliada con vínculo',ignore:'Ignorada'};
 async function bankRequest(body) {
- if((!bankLocal() && !bankProductionEnabled) || !ready || !cloudUser)throw Error('Conexión bancaria no habilitada para esta sesión.');
+ if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
  const epoch=cloudEpoch, user=cloudUser.id;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user)throw Error('La sesión cambió.');
- if(error || data?.error)throw Error(data?.error || 'No se pudo completar la solicitud. Revisa el servicio local.');
+ if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;updateBankAccess();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
  return data;
 }
 function renderBank(data) {
@@ -4158,17 +4183,17 @@ el('bank-connect').onclick=()=>bankTask(async()=>{
 });
 // Resume only after authentication has loaded. Plaid validates oauth_state_id.
 const bankReturnURL=new URL(location.href);
-if(bankProductionEnabled&&bankReturnURL.searchParams.has('oauth_state_id')){
- const resume=setInterval(()=>{
-  if(!ready || !cloudUser)return;
-  clearInterval(resume);
-  void bankTask(async()=>{
+let bankReturnHandled=false;
+function resumeBankReturn(){
+ if(bankReturnHandled||!bankCanConnect()||!ready||!cloudUser||!bankReturnURL.searchParams.has('oauth_state_id'))return;
+ bankReturnHandled=true;
+ void bankTask(async()=>{
    const session=JSON.parse(sessionStorage.getItem('msb-plaid-oauth') || 'null');
-   if(!bankProductionEnabled || !session || session.user!==cloudUser.id || session.mode!==bankMode() || Date.now()>session.expires || session.redirect_uri!==location.origin+location.pathname || bankReturnURL.hash || [...bankReturnURL.searchParams.keys()].some(k=>k!=='oauth_state_id')){sessionStorage.removeItem('msb-plaid-oauth');history.replaceState(null,'',location.pathname);throw Error('Retorno bancario inválido o vencido. Inicia una conexión nueva.');}
+   if(!bankCanConnect() || !session || session.user!==cloudUser.id || session.mode!==bankMode() || Date.now()>session.expires || session.redirect_uri!==location.origin+location.pathname || bankReturnURL.hash || [...bankReturnURL.searchParams.keys()].some(k=>k!=='oauth_state_id')){sessionStorage.removeItem('msb-plaid-oauth');history.replaceState(null,'',location.pathname);throw Error('Retorno bancario inválido o vencido. Inicia una conexión nueva.');}
    await openBankLink(session,bankReturnURL.href);
   });
- },250);
 }
+if(bankProductionEnabled&&bankReturnURL.searchParams.has('oauth_state_id')){const timer=setInterval(()=>{if(ready&&cloudUser){clearInterval(timer);resumeBankReturn();}},250);}
 el('bank-items').addEventListener('click',event=>{
  const b=event.target.closest('[data-bank-action]');if(!b)return;
  if(b.dataset.bankAction==='disconnect'&&!confirm('¿Desconectar esta institución? Se conservan los movimientos registrados.'))return;

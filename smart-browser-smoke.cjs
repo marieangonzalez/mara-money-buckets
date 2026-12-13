@@ -24,6 +24,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
+    await page.evaluate(()=>{
+      bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:false};updateBankAccess();
+    });
+    assert.equal(await page.locator('#bank-refresh').isDisabled(),false,'Authorized read-only pilot');
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Read-only pilot cannot connect');
+    await page.evaluate(()=>{bankAccess.connect=true;updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Explicit server connect capability');
+    await page.evaluate(()=>{bankAccess.user='different-user';updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Capability cannot cross users');
+    assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
+    await page.evaluate(()=>{bankAccess=null;updateBankAccess();});
+
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
     page.on('dialog',d=>d.accept());
