@@ -89,6 +89,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const destLowNoDonor=destCalc([destItem],{...coveredData,opening:[60000,25000,30000,100000,100000,100000,100000,100000]});
       renderRedistribution(coveredData,day,smartDashboard(coveredData,day),destLowNoDonor);
       const destWarning=el('home-redistribution-content').textContent;
+      const target=destLowNoDonor.recovery;
+      const payEarly=recoveryPayTarget(target,day,shiftBillDay(day,3),7),payBefore=recoveryPayTarget(target,day,shiftBillDay(day,1),7),paySame=recoveryPayTarget(target,day,shiftBillDay(day,2),7);
+      const immediateTarget=redistributionRecoveryTargets([{account:1,day:shiftBillDay(day,-2),amount:2000},{account:1,day:shiftBillDay(day,2),amount:1000}],new Map([[1,{base:0,adjusted:0,uncertain:false}]]),new Map(),day);
       const pendingDashboard={...d,accounts:d.accounts.map(a=>a.account===1?{...a,pendingIn:10000}:a)};
       const pending=smartRedistributionPlan(data,day,pendingDashboard);
       const excluded=smartRedistributionPlan({...data,goalPlan:{items:[{account:0,amount:10000,funded:0}]}},day,d);
@@ -103,7 +106,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -128,6 +131,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.destLowNoDonor.after,15000);
     assert.match(redistribution.destWarning,/faltante adicional estimado/);
     assert.match(redistribution.destWarning,/Si todavía falta dinero/);
+    assert.equal(redistribution.destLowNoDonor.recovery.total,15000);
+    assert.equal(redistribution.destLowNoDonor.recovery.daily,7500);
+    assert.equal(redistribution.destLowNoDonor.recovery.weekly,52500);
+    assert.deepEqual(redistribution.payBefore,{early:0,perPay:15000});
+    assert.deepEqual(redistribution.payEarly,{early:15000,perPay:0});
+    assert.deepEqual(redistribution.paySame,{early:15000,perPay:0});
+    assert.equal(redistribution.immediateTarget.immediate,2000);
+    assert.equal(redistribution.immediateTarget.daily,500);
+    assert.equal(redistribution.pending.recovery.total,redistribution.pending.after);
+    assert.equal(redistribution.destStale.recovery,null);
+    assert.equal(redistribution.future.recovery,null);
+    assert.match(redistribution.destWarning,/Mi plan para cubrir lo que falta/);
     assert.equal(redistribution.full.after,15000);
     assert.deepEqual(redistribution.full.destinations.map(r=>[r.account,r.before,r.amount,r.after]),[[1,25000,25000,0],[2,30000,15000,15000]]);
     assert.match(redistribution.summary,/400[.,]00/);
