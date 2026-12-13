@@ -572,6 +572,29 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.match(await page.locator('#bank-compare-result').textContent(),/Diferencia/);
     assert.match(await page.locator('#bank-compare-result').textContent(),/No se modifica ningún saldo/);
+    assert.equal(await page.evaluate(()=>bankCanMap()),false);
+    await page.evaluate(()=>{
+      bankAccess.map=true;bankAccess.connect=false;renderBank(bankData);
+      const select=document.getElementById('bank-compare-account');
+      select.selectedIndex=1;select.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await page.evaluate(()=>bankCanMap()),true);
+    assert.equal(await page.evaluate(()=>bankCanConnect()),false);
+    assert.equal(await page.locator('[data-bank-map]').isDisabled(),false);
+    assert.equal(await page.locator('#bank-compare-bucket').inputValue(),'0');
+    await page.evaluate(()=>{
+      const item=bankData.items[0],a=item.accounts[0];
+      renderBank({items:[{...item,accounts:[a,{...a,account_id:'second',bucket:null,bucketName:null}]}]});
+    });
+    const duplicateOption=page.locator('[data-bank-map="second"] option[value="0"]');
+    assert.equal(await duplicateOption.evaluate(option=>option.disabled),true);
+    assert.match(await duplicateOption.textContent(),/Ya vinculado/);
+    await page.evaluate(()=>{
+      const item=bankData.items[0];renderBank({items:[{...item,accounts:[item.accounts[0]]}]});
+      bankAccess.user='other-user';
+    });
+    assert.equal(await page.evaluate(()=>bankCanMap()),false);
+
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeCompare);
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),compareStorage);
     await page.evaluate(()=>{bankAccess=null;renderBank(bankData);});
