@@ -408,14 +408,14 @@ body.cloud-locked #home-overview { display:none; }
 </nav>
 <dialog id="mobile-menu-sheet" class="mobile-sheet" aria-labelledby="mobile-sheet-title">
 <div class="mobile-sheet-head"><h2 id="mobile-sheet-title">Registrar</h2><button type="button" id="mobile-sheet-close" class="secondary" aria-label="Cerrar menú">×</button></div>
-<div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#spending">Registrar gasto</a><a href="#moves">Transferencias registradas</a></div>
+<div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#spending">Registrar gasto</a><a href="#moves">Transferencias</a></div>
 <div id="mobile-more-links" class="mobile-sheet-links" hidden><details class="menu-category"><summary>Finanzas personales</summary><div class="category-links"><a href="#account-balances">Mis buckets</a><a href="#goal-plan-section">Metas y presupuesto</a><a href="#smart-subbuckets">Apartados virtuales</a></div></details>
 <details class="menu-category"><summary>Planificación</summary><div class="category-links"><a href="#calendar-title">Calendario de pagos</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-setup-section">Perfil y reservas</a></div></details>
 <details class="menu-category"><summary>Crédito y deudas</summary><div class="category-links"><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-debt">Préstamos y deudas</a></div></details>
 <details class="menu-category"><summary>Mi negocio</summary><div class="category-links"><a href="#smart-business">Inventario y proveedores</a><a href="#smart-payroll">Nómina</a><a href="#smart-ivu-section">IVU</a></div></details>
 <details class="menu-category"><summary>Finanzas compartidas</summary><div class="category-links"><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a></div></details>
 <details class="menu-category"><summary>Reportes</summary><div class="category-links"><a href="#history-section">Historial</a><a href="#financial-analysis">Análisis y proyecciones</a><a href="#report-section">Reportes contables</a></div></details>
-<details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
+<details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#bank-connections">Conexiones bancarias</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
 </dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
@@ -458,7 +458,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
 <h3 id="balances-title">Gestionar mis buckets</h3>
-<p class="muted" id="bank-accounts-help">Crea las cuentas que necesitas para organizar tus finanzas. Podrás personalizar el reparto de ingresos en Configuración.</p>
+<p class="muted" id="bank-accounts-help">Tus buckets son cuentas de organización. <a href="#bank-connections">Administrar bancos conectados</a>.</p>
 <form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form">
 <label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" maxlength="60" required=""/></label>
 <button id="bank-account-add" type="submit">+ Añadir bucket</button>
@@ -834,7 +834,7 @@ body.cloud-locked #home-overview { display:none; }
 <button type="button" class="secondary" data-bank-view="accounts" aria-pressed="false">Mis bancos</button>
 <button type="button" class="secondary" data-bank-view="transactions" aria-pressed="false">Movimientos</button></div>
 <p id="bank-message" role="status" aria-live="polite"></p>
-<div data-bank-panel="summary"><div id="bank-overview" class="bank-overview"></div>
+<div data-bank-panel="summary"><div id="bank-connected-summary" class="bank-connected-summary"></div><div id="bank-overview" class="bank-overview"></div>
 <p class="muted bank-short-note">Saldos bancarios separados de tus buckets.</p>
 <p><a href="#bank-connections" id="bank-manage-link">Administrar bancos y balances</a></p></div>
 <div id="bank-accounts-panel" data-bank-panel="accounts" hidden><div id="bank-items"></div></div>
@@ -2213,7 +2213,7 @@ function cloudMessage(message,error=false,detail='') {
 function cloudLock() {
   el('mobile-menu-sheet').close();el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankData={items:[]};bankPage=1;updateBankAccess();
-  el('bank-overview').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
+  el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date'])el(id).replaceChildren();
   subTicket=null;el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
@@ -4231,7 +4231,8 @@ function renderBankOverview(data){
   totals.set(currency,(totals.get(currency)||0)+Math.round(value*100));
  }
  const metric=(label,value)=>'<div class="bank-metric"><span>'+label+'</span><strong>'+value+'</strong></div>';
- el('bank-overview').innerHTML=metric('Instituciones conectadas',connected.length)+metric('Cuentas sincronizadas',accounts.length)+metric('Transacciones recibidas',transactions.length)+metric('Última sincronización',safe(bankDate(dates.at(-1))))+(totals.size?metric('Saldo de cuentas de depósito'+(missing?' (parcial)':''),[...totals].map(([currency,cents])=>bankAmount(cents/100,currency)).join(' · ')):'');
+ el('bank-connected-summary').innerHTML=connected.length?connected.map(i=>'<article class="bank-connected-row"><div><strong>'+safe(i.institution_name||'Institución bancaria')+'</strong><small>'+i.accounts.length+' cuentas · '+i.transactions.length+' movimientos</small></div><span class="bank-connected-state">Conectado</span></article>').join(''):'<p class="muted">'+(bankCanRead()?'Todavía no hay bancos conectados.':'Consulta bancaria no disponible para esta sesión.')+'</p>';
+ el('bank-overview').innerHTML=connected.length?metric('Cuentas sincronizadas',accounts.length)+metric('Movimientos recibidos',transactions.length)+metric('Última sincronización',safe(bankDate(dates.at(-1))))+(totals.size?metric('Saldo de cuentas de depósito'+(missing?' (parcial)':''),[...totals].map(([currency,cents])=>bankAmount(cents/100,currency)).join(' · ')):''):'';
 }
 function bankFilterOptions(id,rows){
  const field=el(id),old=field.value;
