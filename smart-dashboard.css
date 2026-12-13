@@ -381,3 +381,18 @@ body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby
  .smart-home .smart-panel>summary{min-height:44px;align-content:center;line-height:1.3}
  .smart-home .smart-next-list li{padding-block:6px}
 }
+
+/* Contextual, dismissible learning dialog: nonmodal, so it never blocks a financial form. */
+#learning-help{font:700 .78rem/1.25 var(--body-font);min-height:44px;margin:2px 0 0;padding:7px 12px;color:#542762;background:#fff;border:1px solid #d9c1e4;border-radius:10px}
+#learning-help[hidden],#learning-tip[hidden]{display:none!important}
+body.assessment-dashboard:not(.cloud-locked) main dialog.learning-tip[open]{position:relative;inset:auto;display:block;width:100%;max-width:100%;max-height:none;margin:8px 0 12px;padding:12px;border:1px solid #dac7e5;border-radius:14px;background:#faf5fc;color:#402c48;box-shadow:0 4px 12px #32174112;overflow:visible;text-align:left}
+.learning-tip .learning-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.learning-kicker{font-size:.75rem;font-weight:700;color:#713b83}
+#learning-close{width:44px;min-width:44px;height:44px;padding:0;margin:0;border:0;background:transparent;color:#542762;font-size:1.25rem}
+#learning-title{font:700 1.05rem/1.3 var(--body-font);color:#542762;margin:0 0 6px}
+#learning-tip p{font-size:.88rem;line-height:1.45;margin:6px 0;color:#402c48;overflow-wrap:anywhere}
+#learning-step{font-weight:650}
+.learning-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px}
+#learning-action{display:inline-flex;align-items:center;min-height:44px;font-size:.86rem;font-weight:700}
+#learning-toggle{min-height:44px;margin:0;padding:6px 10px;font-size:.78rem;white-space:normal}
+@media(max-width:700px){body.assessment-dashboard:not(.cloud-locked) main dialog.learning-tip[open]{padding:10px;margin:6px 0 10px}.learning-actions{gap:4px 8px}#learning-help{min-height:44px}}
