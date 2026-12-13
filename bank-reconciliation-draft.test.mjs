@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent} from './bank-reconciliation-draft.mjs';
+import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint} from './bank-reconciliation-draft.mjs';
 const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
 const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
 const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
@@ -65,3 +65,20 @@ assert.equal(outReceipt.movementId,inReceipt.movementId);
 assert.equal(bankLinkCurrent(outReceipt,bothMoney),true);
 assert.equal(bankLinkCurrent(inReceipt,bothMoney),true);
 console.log('Transfer leg and restored identifier checks passed');
+
+const hintItem={...item,accounts:[{...item.accounts[0],type:'depository',balances:{iso_currency_code:'USD'}}]};
+const hintMoney={...money,entries:[],expenses:[],manualTransfers:[]},today='2026-12-13';
+const hintBefore=JSON.stringify({hintItem,hintMoney});
+const hint=(m=hintMoney,i=hintItem)=>bankReviewHint(i,'t',m,today);
+const entry={source:0,day:tx.date,amount:2545};
+assert.deepEqual(hint(),{kind:'none'});
+assert.deepEqual(hint({...hintMoney,entries:[entry]}),{kind:'exact',movementKind:'income'});
+assert.deepEqual(hint({...hintMoney,entries:[entry,{...entry}]}),{kind:'multiple',count:2});
+assert.deepEqual(hint({...hintMoney,entries:[{...entry,day:'2026-12-11'}]}),{kind:'near'});
+assert.deepEqual(hint({...hintMoney,entries:[{...entry,archived:true}]}),{kind:'none'});
+assert.deepEqual(hint({...hintMoney,accounts:['Renamed']}),{kind:'unmapped'});
+assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,pending:true}]}),{kind:'skip'});
+assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,date:'2026-12-14'}]}),{kind:'future'});
+assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,iso_currency_code:'EUR'}]}),{kind:'unsupported'});
+assert.equal(JSON.stringify({hintItem,hintMoney}),hintBefore);
+console.log('Read-only bank review hints passed');
