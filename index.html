@@ -3096,9 +3096,51 @@ function redistributionBankLimit(data,account,items,now){
 function redistributionBankContext(){
  return ready&&cloudUser&&bankCanRead()&&(bankLocal()||bankAuthorized())?{items:bankData.items,now:Date.now()}:null;
 }
+/* Remaining gaps by actual due date; pending receipts are never counted as cash.
+   The proposal is hypothetical: assumes suggested transfers complete before payments. */
+function redistributionRecoveryTargets(events,recipients,allocated,day){
+ const cumulative=new Map(),prior=new Map(),byDay=new Map();
+ for(const e of events){
+  const r=recipients.get(e.account);
+  if(r.uncertain)return null;
+  const cost=(cumulative.get(e.account)||0)+e.amount;
+  cumulative.set(e.account,cost);
+  const gap=Math.max(0,r.base+cost-r.adjusted-(allocated.get(e.account)||0));
+  const added=gap-(prior.get(e.account)||0);
+  prior.set(e.account,gap);
+  const due=e.day<=day?day:e.day;
+  if(added>0)byDay.set(due,(byDay.get(due)||0)+added);
+ }
+ let total=0;
+ const deadlines=[...byDay].sort((a,b)=>a[0].localeCompare(b[0])).map(([due,amount])=>({due,amount,total:total+=amount}));
+ const immediate=byDay.get(day)||0;
+ let daily=0;
+ for(const e of deadlines){
+  const days=(Date.parse(e.due)-Date.parse(day))/86400000;
+  if(days>0)daily=Math.max(daily,Math.ceil((e.total-immediate)/days));
+ }
+ return {deadlines,immediate,daily,weekly:daily*7,total};
+}
+function recoveryPayTarget(target,day,nextPay,cadence){
+ if(!billDay(nextPay)||nextPay<day||![0,7,14].includes(cadence))return null;
+ let perPay=0,early=target.immediate;
+ for(const e of target.deadlines){
+  if(e.due<=day)continue;
+  // Same-day deposits are not assumed available before a bill is due.
+  const days=(Date.parse(e.due)-Date.parse(nextPay))/86400000;
+  const count=days<=0?0:cadence===0?1:Math.ceil(days/cadence);
+  if(!count)early=Math.max(early,e.total);
+ }
+ for(const e of target.deadlines){
+  const days=(Date.parse(e.due)-Date.parse(nextPay))/86400000;
+  const count=days<=0?0:cadence===0?1:Math.ceil(days/cadence);
+  if(count)perPay=Math.max(perPay,Math.ceil(Math.max(0,e.total-early)/count));
+ }
+ return {early,perPay};
+}
 /* Read-only redistribution; never creates or executes a transfer. */
 function smartRedistributionPlan(data,day,d=smartDashboard(data,day),bank=null){
- const empty={status:'none',moves:[],destinations:[],bankNotes:[],destinationNotes:[],bankExtra:0,before:0,proposed:0,after:0,pending:0};
+ const empty={status:'none',moves:[],destinations:[],bankNotes:[],destinationNotes:[],bankExtra:0,recovery:null,before:0,proposed:0,after:0,pending:0};
  const cfg=data.smartFinance;
  if(!cfg)return {...empty,status:'setup'};
  const accounts=new Map(d.accounts.map(a=>[a.account,a]));
@@ -3180,10 +3222,18 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day),bank=null){
   const amount=allocated.get(account)||0;
   return {account,before:r.gap,amount,after:Math.max(0,r.gap-amount),pending:r.pending,uncertain:r.uncertain};
  }).sort((a,b)=>a.account-b.account);
- return {...result,status:proposed?'proposal':pending?'pending':'insufficient',moves:finalMoves,destinations,bankNotes,proposed,after:Math.max(0,before-proposed)};
+ const after=Math.max(0,before-proposed);
+ const recovery=after&&!destinationNotes.some(n=>n.uncertain)?redistributionRecoveryTargets(events,recipients,allocated,day):null;
+ return {...result,status:proposed?'proposal':pending?'pending':'insufficient',moves:finalMoves,destinations,bankNotes,proposed,after,recovery:recovery?.total===after?recovery:null};
 }
 function clearRedistribution(){
  el('home-redistribution').hidden=true;el('home-redistribution').open=false;el('home-redistribution-content').replaceChildren();el('home-redistribution-summary').textContent='';
+}
+function renderRecoveryTargets(target,day){
+ if(!target||!target.total)return '';
+ const label=target.immediate?'<p><strong>'+money(target.immediate)+' vencidos o necesarios hoy.</strong> Revisa cómo cubrirlos ahora; una meta futura no resuelve ese faltante.</p>':'';
+ const pace=target.daily?'<p>Meta diaria orientativa: <strong>'+money(target.daily)+'</strong> de dinero propio neto. Equivalente por 7 días: '+money(target.weekly)+'. No es un calendario de cobros.</p>':'';
+ return '<details class="redistribution-impact"><summary>Mi plan para cubrir lo que falta</summary><p class="smart-muted">Simulación después de completar las transferencias sugeridas. No cuenta ingresos ni transferencias pendientes hasta recibirlos. No incluye otros faltantes fuera de este cálculo.</p>'+label+pace+'<ul>'+target.deadlines.map(e=>'<li><strong>'+safe(e.due)+'</strong><span>Reserva adicional acumulada necesaria: '+money(e.total)+'</span></li>').join('')+'</ul><label>Fecha de mi próximo cobro<input id="recovery-next-pay" type="date" min="'+safe(day)+'"></label><label>Frecuencia<select id="recovery-pay-cadence"><option value="0">Un cobro</option><option value="7">Cada 7 días</option><option value="14">Cada 14 días</option></select></label><p id="recovery-pay-target" role="status" aria-live="polite">Elige la fecha para estimar cuánto reservar por cobro.</p><button type="button" class="secondary" id="recovery-full-plan">Abrir presupuesto de recuperación</button></details>';
 }
 function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d)){
  const panel=el('home-redistribution'),content=el('home-redistribution-content');
@@ -3198,7 +3248,12 @@ function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d
  const destinationSummary=plan.destinations.length?'<details class="redistribution-impact"><summary>Cómo quedarían las cuentas con pagos</summary><ul>'+plan.destinations.map(r=>'<li><strong>'+safe(data.accounts[r.account])+'</strong><span>Faltante actual: '+money(r.before)+' · Recibiría: '+money(r.amount)+'</span><b>'+(r.after?'Faltante restante: '+money(r.after):'Faltante estimado cubierto')+(r.uncertain?' · saldo sin verificar':'')+'</b></li>').join('')+'</ul></details>':'';
  const list=plan.moves.length?'<ol class="redistribution-list">'+plan.moves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+'</strong><b>'+money(m.amount)+'</b><small>Primer vencimiento atendido: '+safe(m.day)+' · saldo registrado ajustado del origen tras toda la propuesta: '+money(m.sourceAfter)+' · '+(m.bankKind==='bank'?'Límite bancario aplicado':'Saldo no verificado en banco')+'</small></li>').join('')+'</ol><p>Verifica las reservas y los saldos reales. Solo registra una transferencia después de realizarla.</p><a href="#moves" data-finance-link>Revisar transferencias</a>':'<p>'+safe(messages[plan.status]||'No hay propuesta disponible.')+'</p>';
  const alternatives=plan.after>0?'<p><strong>Si todavía falta dinero:</strong> confirma los pagos y fechas, revisa gastos no esenciales y contacta al proveedor antes del vencimiento si necesitas ajustar un pago. No cuentes con ingresos futuros hasta recibirlos.</p>':'';
- content.innerHTML=explanation+totals+destinationWarning+bankWarning+(plan.pending?'<p class="smart-muted">'+money(plan.pending)+' podrían llegar por transferencias pendientes. Siguen sin cubrirse hasta que se completen.</p>':'')+list+destinationSummary+alternatives;
+ content.innerHTML=explanation+totals+destinationWarning+bankWarning+(plan.pending?'<p class="smart-muted">'+money(plan.pending)+' podrían llegar por transferencias pendientes. Siguen sin cubrirse hasta que se completen.</p>':'')+list+destinationSummary+alternatives+renderRecoveryTargets(plan.recovery,day);
+ if(plan.recovery?.total){
+  const update=()=>{const r=recoveryPayTarget(plan.recovery,day,el('recovery-next-pay').value,Number(el('recovery-pay-cadence').value));el('recovery-pay-target').textContent=r?(r.early?'Necesitas cubrir '+money(r.early)+' antes del próximo cobro. ':'')+'Reserva orientativa por cobro: '+money(r.perPay)+'. No incluye cobros el día de vencimiento.':'Elige una fecha válida desde hoy.';};
+  for(const id of ['recovery-next-pay','recovery-pay-cadence'])el(id).addEventListener('change',update);
+  el('recovery-full-plan').addEventListener('click',()=>{if(ready)el('recovery-open').click();});
+ }
 }
 function renderSmartDashboard(){
   const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
