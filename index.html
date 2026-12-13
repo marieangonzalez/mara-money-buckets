@@ -457,7 +457,8 @@ body.cloud-locked #home-overview { display:none; }
 <p id="bank-draft-status" class="note" role="status" hidden></p><div id="bank-draft-actions" class="actions" hidden><button id="bank-draft-link" type="button" disabled>Conciliar movimiento guardado</button><button id="bank-draft-cancel" type="button" class="secondary">Cerrar revisión bancaria</button></div>
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
-<h3 id="balances-title">Mis buckets</h3>
+<h3 id="balances-title" class="bucket-section-title">Mis buckets</h3>
+<div id="bucket-overview"></div>
 <p class="muted" id="bank-accounts-help"><a href="#bank-connections">Ver bancos conectados</a></p>
 <details id="add-bucket-panel"><summary>+ Añadir bucket</summary><form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form" autocomplete="off">
 <label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" name="bucket-display-name" autocomplete="off" autocapitalize="words" maxlength="60" required=""/></label>
@@ -538,14 +539,14 @@ body.cloud-locked #home-overview { display:none; }
 </dialog>
 <p class="muted" id="bank-account-status" role="status"></p>
 
-<p id="bank-account-sync" class="muted" role="status" hidden></p><div id="bucket-distribution"></div><details id="balance-explanation" class="module-help"><summary>Cómo se calculan los saldos</summary><p>El saldo registrado suma ingresos, resta gastos y refleja transferencias completadas. El previsto incluye también las pendientes.</p></details>
+<p id="bank-account-sync" class="muted" role="status" hidden></p><div id="bucket-distribution"></div><details id="bucket-advanced" class="spaced"><summary>Configuración de buckets</summary><details id="balance-explanation" class="module-help"><summary>Cómo se calculan los saldos</summary><p>El saldo registrado suma ingresos, resta gastos y refleja transferencias completadas. El previsto incluye también las pendientes.</p></details>
 <details id="bucket-balance-details" class="spaced"><summary>Ver tabla de saldos</summary><div id="balances"></div></details>
 <button type="button" class="secondary spaced" id="reset-balances" disabled>Restablecer balances a $0</button>
 <details class="spaced">
 <summary>Saldos iniciales</summary>
 <p class="muted">Escribe lo que había en cada cuenta antes de los movimientos que registrarás aquí. Si un gasto ya está descontado de ese saldo, comienza el registro después de ese gasto.</p>
 <form id="opening-form" style="display:block"></form>
-</details>
+</details></details>
 </section>
 <div class="entry-grid">
 <section id="income" aria-labelledby="entry-title">
@@ -2276,7 +2277,7 @@ function cloudLock() {
   resetCardForms();
   el('couple-form').reset();
   el('couple-savings-form').reset();
-  el('bank-account-form').reset();el('add-bucket-panel').open=false;
+  el('bank-account-form').reset();el('add-bucket-panel').open=false;el('bucket-advanced').open=false;el('bucket-overview').replaceChildren();
   el('bank-account-status').textContent = '';
   el('couple-day').value = localDay();
   el('couple-month').value = '';
@@ -3026,14 +3027,13 @@ function bucketCardsMarkup(posted, expected) {
     const color = bucketColors[n % bucketColors.length];
     const width = Math.min(100, Math.max(0, rate/100));
     return '<article class="bucket-card" data-color="'+(n%bucketColors.length)+'">'+
-      '<div class="bucket-card-header"><h5>'+safe(state.accounts[i])+'</h5><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'">Gestionar</button></div>'+
+      '<div class="bucket-card-header"><div class="bucket-identity"><h5>'+safe(state.accounts[i])+'</h5>'+
       (state.purposes[i]?'<p class="bucket-purpose">'+safe(state.purposes[i])+'</p>':'')+
-      (goal?'<p class="bucket-purpose">'+(goal.kind==='goal'?'Meta: '+money(goal.amount)+' en '+goal.months+' meses.':'Aporte previsto: '+money(goal.amount)+' · '+goalPeriodLabels[goal.cadence].toLowerCase()+'.')+'</p>':'')+
-      '<span class="bucket-card-label">Saldo registrado</span><strong class="bucket-card-amount">'+money(posted[i])+'</strong>'+
-      '<div class="bucket-expected"><span>Saldo previsto</span><strong>'+money(expected[i])+'</strong></div>'+
-      '<div class="bucket-caption"><span>Distribución de ingresos</span><strong>'+pct(rate)+'</strong></div>'+
+      '</div><strong class="bucket-card-amount" aria-label="Saldo registrado '+money(posted[i])+'">'+money(posted[i])+'</strong><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'" title="Gestionar bucket"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></div>'+
+      (goal?'<p class="bucket-purpose bucket-goal">'+(goal.kind==='goal'?'Meta: '+money(goal.amount)+' en '+goal.months+' meses.':'Aporte previsto: '+money(goal.amount)+' · '+goalPeriodLabels[goal.cadence].toLowerCase()+'.')+'</p>':'')+
+      '<div class="bucket-expected"><span>Previsto: <strong>'+money(expected[i])+'</strong></span><span>Reparto: <strong>'+pct(rate)+'</strong></span></div>'+
       '<div class="bucket-track" aria-hidden="true"><div class="bucket-fill" style="width:'+width+'%;background:'+color+'"></div></div></article>';
-  }).join('')+'</div><div class="bucket-total"><strong>Total distribuido</strong><span class="bucket-valid">'+pct(sum(indices.map(i=>incomeRates(localDay())[i])))+' ✓</span></div><a class="bucket-edit-link" href="#settings">Editar porcentajes de reparto</a>';
+  }).join('')+'</div>';
 }
 
 function renderSmartDashboard(){
@@ -3081,7 +3081,8 @@ function render(openEntryIndex) {
   el('bucket-distribution').innerHTML = activeIndices().length ? bucketCardsMarkup(posted,expected) : '<div class="bucket-empty"><p><strong>Todavía no tienes ningún bucket registrado.</strong></p><p>Crea uno utilizando el formulario de arriba.</p></div>';
   el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
-  el('bucket-distribution').insertAdjacentHTML('beforeend','<div class="bucket-summary"><span>Balance total registrado</span><strong>'+money(sum(activeIndices().map(i=>posted[i])))+'</strong><span>Balance total previsto</span><strong>'+money(sum(activeIndices().map(i=>expected[i])))+'</strong></div>');
+  const active=activeIndices(),rateTotal=sum(active.map(i=>incomeRates(localDay())[i]));
+  el('bucket-overview').innerHTML=ready?'<div class="bucket-overview-card"><div class="bucket-overview-balances"><div><span>Saldo total registrado</span><strong>'+money(sum(active.map(i=>posted[i])))+'</strong></div><div><span>Saldo total previsto</span><strong>'+money(sum(active.map(i=>expected[i])))+'</strong></div></div><div class="bucket-overview-footer"><span class="'+(rateTotal===10000?'bucket-valid':'muted')+'">Reparto: '+pct(rateTotal)+(rateTotal===10000?' ✓':'')+'</span><a href="#settings">Editar reparto</a></div></div>':'';
   renderReportOptions();
   renderBankChoice();
   renderPreview();

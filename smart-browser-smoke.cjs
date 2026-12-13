@@ -64,6 +64,22 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#cloud-status-bar').isHidden(),true);
     await page.evaluate(()=>{location.hash='account-balances';showView();});
     assert.equal(await page.locator('#add-bucket-panel').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('#bucket-advanced').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('#reset-balances').isHidden(),true);
+    assert.equal(await page.locator('#bucket-overview').isVisible(),true);
+    assert.ok(await page.evaluate(()=>el('bucket-overview').getBoundingClientRect().top<el('bucket-distribution').getBoundingClientRect().top));
+    assert.match(await page.locator('#bucket-overview').innerText(),/Reparto: 100/);
+    await page.locator('[data-manage-bucket]').first().click();
+    assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
+    await page.keyboard.press('Escape');
+    await page.locator('#bucket-advanced > summary').click();
+    assert.equal(await page.locator('#reset-balances').isVisible(),true);
+    await page.locator('#bucket-advanced > summary').click();
+    if(width===390){
+      assert.ok(await page.locator('.bucket-card').first().evaluate(e=>e.getBoundingClientRect().height<=125),'Compact mobile bucket card');
+      assert.ok(await page.locator('[data-manage-bucket]').first().evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible manage target');
+    }
+
     await page.locator('#add-bucket-panel summary').click();
     assert.equal(await page.locator('#bank-account-name').isVisible(),true);
     await page.locator('#add-bucket-panel summary').click();
