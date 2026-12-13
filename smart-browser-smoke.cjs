@@ -84,13 +84,21 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       renderRedistribution(data,day,d);
       const rendered=el('home-redistribution-content').textContent;
       const shown=!el('home-redistribution').hidden;
+      const summary=el('home-redistribution-summary').textContent;
+      const savedState=state;let actionLabel='',opened=false;
+      try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
     assert.equal(redistribution.full.proposed,40000);
     assert.equal(redistribution.full.after,15000);
+    assert.deepEqual(redistribution.full.destinations.map(r=>[r.account,r.before,r.amount,r.after]),[[1,25000,25000,0],[2,30000,15000,15000]]);
+    assert.match(redistribution.summary,/400[.,]00/);
+    assert.match(redistribution.actionLabel,/Revisar redistribución de .*400[.,]00/);
+    assert.equal(redistribution.opened,true);
+    assert.match(redistribution.rendered,/Faltante restante: .*150[.,]00/);
     assert.deepEqual(redistribution.full.moves.map(m=>[m.source,m.destination,m.amount,m.sourceAfter]),[[0,1,25000,60000],[0,2,15000,60000]]);
     assert.equal(redistribution.pending.pending,10000);
     assert.deepEqual(redistribution.pending.moves.map(m=>[m.destination,m.amount]),[[1,15000],[2,25000]]);
