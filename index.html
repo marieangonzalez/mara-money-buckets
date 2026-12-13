@@ -390,7 +390,7 @@ body.cloud-locked #home-overview { display:none; }
 <a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
 <header class="assessment-header">
 <h1>Money Smart Buckets</h1>
-<p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p>
+<p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p><button id="learning-help" type="button" class="secondary" aria-controls="learning-tip" aria-expanded="false" hidden>¿Cómo funciona?</button>
 </header>
 <div class="nav-bar">
 <nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a><button id="desktop-more" type="button" class="secondary" aria-haspopup="dialog">Más herramientas</button></nav>
@@ -417,12 +417,14 @@ body.cloud-locked #home-overview { display:none; }
 <details class="menu-category"><summary>Reportes</summary><div class="category-links"><a href="#history-section">Historial</a><a href="#financial-analysis">Análisis y proyecciones</a><a href="#report-section">Reportes contables</a></div></details>
 <details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#bank-connections">Conexiones bancarias</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
 </dialog>
+<dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
 <section id="home-overview" class="home-overview smart-overview" aria-labelledby="smart-home-title">
 <div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"></div>
+<details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details>
 <div class="smart-actions" aria-label="Accesos rápidos">
 <a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
 <a class="smart-action" href="#spending" data-finance-link>Registrar gasto</a>
@@ -2217,6 +2219,7 @@ function cloudMessage(message,error=false,detail='') {
   }
 }
 function cloudLock() {
+  resetLearningGuide();
   el('mobile-menu-sheet').close();el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankData={items:[]};bankPage=1;updateBankAccess();
   el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
@@ -2292,6 +2295,7 @@ function cloudUnlock() {
   el('cloud-status-bar').hidden = true;
   el('cloud-user').textContent = 'Sesión: ' + cloudUser.email;
   ready = true;
+  loadLearningGuide();
   el('add-bucket-panel').open=!activeIndices().length;
   el('income-allocation').value=state.smartFinance?.allocationMode||'split';
   renderSettings(); renderOpening(); render();
@@ -3064,6 +3068,7 @@ function render(openEntryIndex) {
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
   el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
   renderSmartDashboard();
+  renderGettingStarted();
   renderAccountOptions();
   el('bank-account-add').disabled = !ready;
   el('reset-balances').disabled = !ready;
@@ -4478,6 +4483,114 @@ el('mobile-menu-sheet').addEventListener('click',event=>{
  el('mobile-menu-sheet').close();
  if(location.hash===link.hash){event.preventDefault();showView({});}
 });
+
+/* Educational guidance: local, per-user preferences only; never alters financial state. */
+const learningTips={
+ home:['Tu saldo no es todo para gastar','El saldo propio es lo que tienes registrado. El margen personal estima lo que queda después de las reservas y pagos previstos; no incluye dinero que todavía no has recibido.','Empieza anotando las cuentas que usas y sus saldos actuales.','Ver mis buckets','account-balances'],
+ buckets:['Dale un propósito a tu dinero','Un bucket es un apartado para organizar dinero, como renta, ahorros o gastos personales. Puede representar una cuenta real o un apartado virtual; crear uno no abre una cuenta bancaria.','Crea un bucket para una obligación y otro para tu dinero personal.','Añadir un bucket','add-bucket-panel'],
+ income:['Registra lo que realmente recibiste','Un ingreso es dinero que ya recibiste. El reparto indica cuánto separar para cada bucket; es una propuesta de organización, no una transferencia bancaria real.','Escribe la cantidad recibida, selecciona dónde llegó y revisa el reparto antes de guardar.','Registrar ingreso','income'],
+ spending:['Registra el dinero que salió','Un gasto reduce el saldo registrado de la cuenta que utilizaste. No registres dos veces un pago que ya aparece en tu historial.','Anota la cantidad, la fecha y la cuenta desde la que pagaste.','Registrar gasto','spending'],
+ moves:['Mover dinero no es lo mismo que gastarlo','Una transferencia entre tus cuentas cambia dónde está tu dinero, no cuánto tienes en total. Marca una transferencia como completada solo cuando realmente se haya realizado.','Selecciona de dónde sale el dinero y a qué cuenta llega.','Ver transferencias','moves'],
+ calendar:['Prepárate antes de que llegue la fecha de pago','Una responsabilidad es una factura o compromiso futuro. El calendario te muestra qué debes reservar y si el dinero registrado alcanza.','Añade una factura con su cantidad, fecha de vencimiento y cuenta de pago.','Ver calendario','calendar-title'],
+ banking:['Conectar un banco no sustituye tu presupuesto','La información bancaria y los registros de la aplicación se mantienen separados hasta que confirmes una conciliación. No necesitas conectar un banco para organizar tus finanzas.','Consulta el estado de las conexiones o continúa registrando manualmente.','Ver conexiones','bank-connections'],
+ reports:['Entiende qué pasó con tu dinero','El historial muestra los movimientos que registraste. Los reportes te ayudan a comparar ingresos y gastos; no son un estado bancario ni una declaración contributiva.','Revisa un periodo y verifica que no haya movimientos duplicados.','Ver historial','history-section'],
+ credit:['Tu tarjeta de crédito no es ingreso','El límite de crédito es dinero que puedes pedir prestado, no dinero propio. El balance pendiente es lo que debes.','Registra la deuda, la fecha de pago y verifica cuánto puedes abonar.','Ver tarjetas','credit-title'],
+ setup:['Organiza tu dinero según tu realidad','El perfil ayuda a mostrar las herramientas que corresponden a tus ingresos y responsabilidades. Puedes modificarlo después.','Configura primero tu tipo de ingreso y tus reservas.','Configurar mi perfil','smart-setup-section'],
+ goals:['Convierte una meta en pequeñas cantidades','Una meta de ahorro tiene una cantidad y un plazo. El reparto te ayuda a separar dinero poco a poco sin asumir que ya lo recibiste.','Define cuánto quieres reunir y cuándo; revisa la propuesta antes de aplicarla.','Planear mis metas','goal-plan-section'],
+ allocation:['Reparte cada ingreso con un propósito','El porcentaje indica qué parte de un ingreso corresponde a cada bucket. Si repartes $100 y un bucket tiene 20%, le corresponden $20.','Ajusta los porcentajes según tus obligaciones y verifica que sumen 100%.','Editar reparto','settings'],
+ shared:['Distingue tu dinero del dinero que administras','Si alguien te entrega dinero para pagar sus gastos, no necesariamente es ingreso tuyo. Mantenerlo separado evita sobreestimar lo que puedes gastar.','Registra los fondos compartidos o administrados según a quién pertenecen.','Ver fondos administrados','smart-shared'],
+ debt:['Empieza por conocer lo que debes','Una deuda tiene un balance pendiente y puede tener intereses y cuotas. Antes de abonar dinero adicional, revisa tus responsabilidades esenciales.','Registra los balances y pagos mínimos; revisa las propuestas sin asumir que son pagos realizados.','Ver deudas','smart-debt'],
+ business:['Separa el negocio de tus gastos personales','El dinero que entra al negocio no es necesariamente ganancia. Primero considera materiales, servicios y otras obligaciones; separa los impuestos que correspondan.','Registra las ventas y los gastos del negocio por separado.','Ver herramientas del negocio','smart-business']
+};
+let learningPrefs={enabled:true,seen:[]},learningOwner=null,learningTopic=null,learningRoute=null;
+function learningKey(id){return 'money-smart:learning:v1:'+id;}
+function loadLearningGuide(){
+ learningOwner=cloudUser?.id||null;
+ learningPrefs={enabled:true,seen:[]};learningTopic=null;learningRoute=null;
+ if(learningOwner)try{
+  const p=JSON.parse(localStorage.getItem(learningKey(learningOwner))||'null');
+  if(p&&typeof p==='object')learningPrefs={enabled:p.enabled!==false,seen:Array.isArray(p.seen)?[...new Set(p.seen.filter(k=>Object.hasOwn(learningTips,k)))]:[]};
+ }catch{}
+ el('learning-help').hidden=!learningOwner;
+}
+function persistLearningGuide(){
+ if(!learningOwner||learningOwner!==cloudUser?.id)return;
+ try{localStorage.setItem(learningKey(learningOwner),JSON.stringify(learningPrefs));}catch{}
+}
+function hideLearningTip(){
+ const panel=el('learning-tip');panel.hidden=true;panel.removeAttribute('open');
+ el('learning-help').setAttribute('aria-expanded','false');
+}
+function resetLearningGuide(){
+ hideLearningTip();el('learning-help').hidden=true;
+ el('learning-title').textContent='';el('learning-text').textContent='';el('learning-step').textContent='';el('learning-action').textContent='';el('learning-action').href='#inicio';
+ learningOwner=null;learningTopic=null;learningRoute=null;learningPrefs={enabled:true,seen:[]};
+}
+function learningContext(id,view,target){
+ const pane=document.body.dataset.mobilePane;
+ const group=target?.closest('.workspace-group');
+ const host=view==='home'?el('home-overview'):view==='operations'&&pane?el(pane):target?.closest('.workspace-grid > section,.workspace-grid > details')||group?.querySelector('.workspace-grid > :is(section,details):not(.workspace-pane-hidden)')||group||el('home-overview');
+ const direct={income:'income',spending:'spending',moves:'moves','account-balances':'buckets','credit-title':'credit','smart-debt':'debt','smart-shared':'shared','couple-finances':'shared','smart-business':'business','smart-payroll':'business','smart-ivu-section':'business','goal-plan-section':'goals','smart-setup-section':'setup',settings:'allocation','preferences-title':'setup'};
+ const topic=direct[id]||direct[pane]||direct[host?.id]||({home:'home',operations:'buckets',calendar:'calendar',banking:'banking',reports:'reports',settings:'setup'}[view]);
+ return {topic,host};
+}
+function renderLearningGuide(id,view,target,manual=false){
+ if(!ready||!learningOwner||learningOwner!==cloudUser?.id)return;
+ const {topic,host}=learningContext(id,view,target);
+ learningRoute={id,view,target};
+ if(!topic||!host)return;
+ const panel=el('learning-tip');
+ if(!manual&&learningTopic===topic&&panel.hasAttribute('open'))return;
+ hideLearningTip();learningTopic=topic;
+ if(!manual&&(!learningPrefs.enabled||learningPrefs.seen.includes(topic)))return;
+ const [title,body,step,action,href]=learningTips[topic];
+ el('learning-title').textContent=title;el('learning-text').textContent=body;
+ el('learning-step').textContent='Prueba esto: '+step;
+ el('learning-action').textContent=action;el('learning-action').href='#'+href;
+ el('learning-toggle').textContent=learningPrefs.enabled?'No mostrar más consejos':'Volver a mostrar consejos automáticamente';
+ panel.hidden=false;panel.setAttribute('open','');el('learning-help').setAttribute('aria-expanded','true');
+ if(!learningPrefs.seen.includes(topic)){learningPrefs.seen.push(topic);persistLearningGuide();}
+ if(manual)el('learning-close').focus({preventScroll:true});
+}
+el('learning-help').addEventListener('click',()=>{
+ if(!ready||!learningRoute)return;
+ if(!el('learning-tip').hidden){hideLearningTip();return;}
+ const {id,view,target}=learningRoute;renderLearningGuide(id,view,target,true);
+});
+el('learning-close').addEventListener('click',()=>{hideLearningTip();el('learning-help').focus({preventScroll:true});});
+el('learning-tip').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();hideLearningTip();el('learning-help').focus({preventScroll:true});}});
+el('learning-toggle').addEventListener('click',()=>{
+ if(!learningOwner||learningOwner!==cloudUser?.id)return;
+ learningPrefs.enabled=!learningPrefs.enabled;
+ if(learningPrefs.enabled){learningPrefs.seen=learningTopic?[learningTopic]:[];el('learning-toggle').textContent='No mostrar más consejos';}
+ else{hideLearningTip();el('learning-help').focus({preventScroll:true});}
+ persistLearningGuide();
+});
+el('learning-action').addEventListener('click',event=>{
+ hideLearningTip();
+ if(location.hash===event.currentTarget.hash){event.preventDefault();showView({});}
+});
+
+function renderGettingStarted(){
+ const panel=el('getting-started'),content=el('getting-started-content');
+ if(!ready||!cloudUser){panel.hidden=true;panel.open=false;el('getting-started-count').textContent='';content.replaceChildren();return;}
+ const active=activeIndices(),rates=incomeRates(localDay());
+ const steps=[
+  ['Configura tu perfil',Boolean(state.smartFinance),'Indica cómo recibes dinero.','smart-setup-section'],
+  ['Crea tus primeros buckets',active.length>0,'Separa tus gastos y ahorros.','account-balances'],
+  ['Revisa tu reparto',active.length>0&&!state.provisional&&sum(active.map(i=>rates[i]||0))===10000,'Verifica que los porcentajes sumen 100%.','settings'],
+  ['Registra tu primer ingreso',state.entries.some(e=>!e.archived),'Anota dinero que ya recibiste.','income']
+ ];
+ const optional=[
+  ['Añade tus facturas',state.bills.length>0,'Si tienes pagos futuros, anota cuándo vencen.','calendar-title'],
+  ['Crea una meta de ahorro',Boolean(state.goalPlan?.items?.some(i=>i.kind==='goal')||state.smartFinance?.rules?.some(r=>r.role==='savings'&&r.target>0)),'Si quieres ahorrar, define una cantidad y un plazo.','goal-plan-section']
+ ];
+ const done=steps.filter(x=>x[1]).length;
+ const row=([title,complete,detail,href])=>'<li><span class="start-check" aria-label="'+(complete?'Completado':'Pendiente')+'">'+(complete?'✓':'○')+'</span><div><strong>'+safe(title)+'</strong><small>'+safe(detail)+'</small></div><a href="#'+href+'" data-finance-link aria-label="'+(complete?'Revisar ':'Comenzar ')+safe(title)+'">'+(complete?'Revisar':'Ir')+'</a></li>';
+ el('getting-started-count').textContent=done+' de '+steps.length;
+ content.innerHTML='<progress max="'+steps.length+'" value="'+done+'" aria-label="Pasos iniciales completados"></progress><p class="smart-muted">'+(done===steps.length?'Ya tienes la base para organizar tu dinero.':'Completa estos pasos a tu ritmo. No necesitas conectar un banco.')+'</p><ol class="start-list">'+steps.map(row).join('')+'</ol><h4>Opcionales, según tus necesidades</h4><ul class="start-list">'+optional.map(row).join('')+'</ul>';
+ panel.hidden=false;
+}
 function showView(event) {
   const id=location.hash.slice(1) || 'inicio';
   const target=el(id);
@@ -4519,6 +4632,7 @@ function showView(event) {
   document.querySelectorAll('.primary-nav a').forEach(link=>{
     if(views[link.getAttribute('href').slice(1)]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   });
+  renderLearningGuide(id,view,target);
   if (event && ready && target) {
     if (target.matches('details')) target.open = true;
     if (target.tabIndex < 0) target.tabIndex = -1;
