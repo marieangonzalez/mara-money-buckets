@@ -433,6 +433,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"></div>
 <section id="home-next-action" class="smart-panel preventive-next-action" aria-labelledby="home-next-action-title" hidden><h3 id="home-next-action-title">Tu próximo paso</h3><div id="home-next-action-content"></div></section>
+<details id="home-cash-flow" class="smart-panel" hidden><summary>¿Me alcanza hasta mi próximo cobro? <span id="home-cash-flow-summary"></span></summary><label>Fecha del próximo cobro (opcional)<input id="home-cash-flow-payday" type="date"></label><p class="smart-muted">Si no eliges fecha, revisamos los próximos 7 días. Incluimos los pagos del día del cobro antes de contar ese ingreso.</p><div id="home-cash-flow-result" role="status" aria-live="polite"></div></details>
 <details id="home-redistribution" class="smart-panel" hidden><summary>Redistribuir dinero para próximos pagos <span id="home-redistribution-summary"></span></summary><div id="home-redistribution-content"></div></details>
 <details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details>
 <details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><div class="practice-menu"><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button><button type="button" id="budget-practice-open" class="secondary">Practicar un presupuesto mensual</button><button type="button" id="savings-practice-open" class="secondary">Practicar una meta de ahorro</button><button type="button" id="emergency-practice-open" class="secondary">Practicar un fondo de emergencia</button><button type="button" id="purchase-practice-open" class="secondary">¿Puedo permitirme esta compra?</button><button type="button" id="credit-practice-open" class="secondary">Entender las tarjetas de crédito</button><button type="button" id="variable-practice-open" class="secondary">Administrar ingresos variables</button><button type="button" id="future-practice-open" class="secondary">Prepararme para pagos futuros</button></div></details>
@@ -2285,7 +2286,7 @@ function cloudLock() {
   el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-next-action-content'])el(id).replaceChildren();
-  el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');clearRedistribution();
+  el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');clearRedistribution();clearPrePayday();
   subTicket=null;el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
   el('recovery-modal').close();el('recovery-form').reset();for(const id of ['recovery-bills','recovery-result','recovery-message'])el(id).replaceChildren();
   el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
@@ -3145,7 +3146,60 @@ function redistributionBankLimit(data,account,items,now){
 function redistributionBankContext(){
  return ready&&cloudUser&&bankCanRead()&&(bankLocal()||bankAuthorized())?{items:bankData.items,now:Date.now()}:null;
 }
-/* Remaining gaps by actual due date; pending receipts are never counted as cash.
+/* Short-term cash-flow check: no future deposits or assumed transfers.
+   Bank evidence can reduce starting balances, never increase them. */
+function prePaydayCashFlow(data,day,payday,bank=null,engine=SmartFinance.forecastCash){
+ const days=payday?(Date.parse(payday)-Date.parse(day))/86400000:7;
+ if(!billDay(day)||!Number.isInteger(days)||days<1||days>90||(payday&&!billDay(payday)))return {status:'date'};
+ if(!data.smartFinance)return {status:'setup'};
+ if([data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day)))return {status:'future'};
+ const input=smartForecastInput(data,day,days,null,null,0),dashboard=smartDashboard(data,day);
+ const own=input.accounts.filter(a=>!a.managed),coupled=coupleLedger(data.coupleFinances||[]).locations;
+ const uncertain=[],limited=[];
+ if(!own.length)return {status:'setup'};
+ for(const a of own){
+  const id=Number(a.id),account=dashboard.accounts.find(x=>x.account===id);
+  a.protected+=Math.max(0,(coupled.get(id)?.balance||0)-subBucketCoupleReserve(data,id));
+  const evidence=bank?redistributionBankLimit(data,id,bank.items,bank.now):{kind:'manual'};
+  if(!['manual','bank'].includes(evidence.kind)){uncertain.push(id);continue;}
+  if(evidence.kind==='bank'){
+   const adjusted=Math.min(a.balance,evidence.limit-(account?.pendingOut||0));
+   if(adjusted<a.balance)limited.push(id);
+   a.balance=adjusted;
+  }
+ }
+ if(uncertain.length)return {status:'bankReview',uncertain};
+ const r=engine(input);
+ const unassigned=sum(r.unassigned.map(e=>-e.amount));
+ const restricted=dashboard.taxNeeded>0||dashboard.ivuOutstanding>0||(coupled.get(null)?.balance||0)>0;
+ const status=r.largestGap?'risk':unassigned||restricted?'review':!r.expenses?'noPayments':'covered';
+ return {status,firstGap:r.firstGap,gap:r.largestGap,expenses:r.expenses,unassigned,restricted,limited,until:r.end,accounts:r.accounts.filter(a=>a.firstGap).map(a=>({account:Number(a.id),day:a.firstGap,gap:Math.max(0,-a.minimumFree)})),excluded:sum(r.external.map(e=>-e.amount))};
+}
+function clearPrePayday(){
+ el('home-cash-flow').hidden=true;el('home-cash-flow').open=false;el('home-cash-flow-payday').value='';el('home-cash-flow-summary').textContent='';el('home-cash-flow-result').replaceChildren();
+}
+function renderPrePayday(){
+ const panel=el('home-cash-flow'),field=el('home-cash-flow-payday'),out=el('home-cash-flow-result'),summary=el('home-cash-flow-summary');
+ if(!ready||!state.smartFinance){clearPrePayday();return;}
+ panel.hidden=false;const day=localDay();
+ field.min=shiftBillDay(day,1);field.max=shiftBillDay(day,90);
+ let r;
+ try{r=prePaydayCashFlow(state,day,field.value,redistributionBankContext());}catch{r={status:'reviewError'};}
+ const messages={date:'Elige una fecha entre mañana y los próximos 90 días. Si cobras hoy, registra el ingreso cuando lo recibas.',setup:'Configura tus cuentas propias y reservas.',future:'Revisa primero los movimientos registrados con fecha futura.',bankReview:'Revisa las cuentas vinculadas antes de confirmar tu cobertura: '+(r.uncertain||[]).map(id=>state.accounts[id]).join(', ')+'.',reviewError:'No pudimos calcular la proyección. Revisa tus registros.'};
+ summary.textContent=r.status==='risk'?' · Riesgo':r.status==='covered'?' · Sin faltantes detectados':r.status==='noPayments'?' · Sin pagos registrados':' · Por revisar';
+ out.replaceChildren();
+ const p=document.createElement('p');p.textContent=messages[r.status]||(r.status==='risk'?'Primer faltante: '+r.firstGap+' · faltante máximo simultáneo: '+money(r.gap)+'.':r.status==='noPayments'?'No hay pagos propios registrados en este periodo.':'No detectamos faltantes por cuenta para los pagos y reservas registrados hasta '+r.until+'.');out.append(p);
+ if(r.status==='risk'){
+  const list=document.createElement('ul');
+  for(const a of r.accounts){const li=document.createElement('li');li.textContent=state.accounts[a.account]+' · desde '+a.day+' · hasta '+money(a.gap)+' de faltante';list.append(li);}out.append(list);
+ }
+ if(r.unassigned||r.restricted){const p=document.createElement('p');p.textContent=(r.unassigned?'Pagos sin cuenta: '+money(r.unassigned)+'. ':'')+(r.restricted?'Revisa impuestos, IVU o dinero de terceros sin asignar. ':'')+'La evaluación está incompleta.';out.append(p);}
+ if(r.limited?.length){const p=document.createElement('p');p.textContent='El saldo bancario limita '+r.limited.map(id=>state.accounts[id]).join(', ')+'.';out.append(p);}
+ if(r.excluded){const p=document.createElement('p');p.textContent='Compromisos en cuentas de terceros o IVU excluidos: '+money(r.excluded)+'.';out.append(p);}
+ if(r.until){const note=document.createElement('p');note.className='smart-muted';note.textContent='No se cuentan depósitos pendientes, ingresos futuros ni transferencias sugeridas. Las cuentas sin vínculo son estimaciones manuales. Incluye solo obligaciones registradas; no garantiza dinero disponible para gastar.';out.append(note);}
+ const link=document.createElement('a');link.href=r.status==='bankReview'?'#bank-connections':'#calendar-title';link.dataset.financeLink='';link.textContent=r.status==='bankReview'?'Revisar bancos':'Revisar próximos pagos';out.append(link);
+}
+ /* Remaining gaps by actual due date; pending receipts are never counted as cash.
    The proposal is hypothetical: assumes suggested transfers complete before payments. */
 function redistributionRecoveryTargets(events,recipients,allocated,day){
  const cumulative=new Map(),prior=new Map(),byDay=new Map();
@@ -3306,10 +3360,11 @@ function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d
 }
 function renderSmartDashboard(){
   const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
-  if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();clearRedistribution();return;}
+  if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();clearRedistribution();clearPrePayday();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const redistribution=smartRedistributionPlan(state,day,d,redistributionBankContext());
   renderRedistribution(state,day,d,redistribution);
+  renderPrePayday();
   const diagnosis=smartPreventiveDiagnosis(state,d);
   if(redistribution.bankExtra>0){diagnosis.status='risk';diagnosis.personalMargin=null;}
   else if(redistribution.destinationNotes.some(n=>n.uncertain)&&diagnosis.status==='covered'){diagnosis.status='review';diagnosis.personalMargin=null;}
@@ -5662,6 +5717,7 @@ function openSmartForecast(){
   const today=localDay();for(const id of ['sf-income-day','sf-bill-day']){el(id).min=today;el(id).value=today;}
   el('sf-result').replaceChildren();el('sf-message').textContent='';el('smart-forecast-modal').showModal();
 }
+el('home-cash-flow-payday').addEventListener('change',renderPrePayday);
 el('smart-forecast-open').addEventListener('click',openSmartForecast);
 for(const id of ['smart-forecast-close','sf-cancel'])el(id).addEventListener('click',()=>el('smart-forecast-modal').close());
 el('smart-forecast-form').addEventListener('input',()=>{el('sf-result').replaceChildren();el('sf-message').textContent='Vuelve a calcular con los nuevos datos.';});

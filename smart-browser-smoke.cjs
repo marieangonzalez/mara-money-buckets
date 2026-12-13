@@ -94,6 +94,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const destLow=destCalc([destItem]),destHigh=destCalc([{...destItem,accounts:[{...destItem.accounts[0],balances:{current:1000,available:1000,iso_currency_code:'USD'}}]}],data);
       const destStale=destCalc([{...destItem,synced_at:'2026-12-11T14:00:00Z'}],data);
       const destCoveredStale=destCalc([{...destItem,synced_at:'2026-12-11T14:00:00Z'}]);
+      const prePay=prePaydayCashFlow(data,day,shiftBillDay(day,3));
+      const prePayBank=prePaydayCashFlow(coveredData,day,shiftBillDay(day,2),{items:[destItem],now});
+      const prePayStale=prePaydayCashFlow(coveredData,day,shiftBillDay(day,2),{items:[{...destItem,synced_at:'2026-12-11T14:00:00Z'}],now});
+      const prePayFuture=prePaydayCashFlow({...data,entries:[{day:shiftBillDay(day,1),archived:false}]},day,shiftBillDay(day,2));
+      const prePaySame=prePaydayCashFlow(data,day,day);
       const destLowNoDonor=destCalc([destItem],{...coveredData,opening:[60000,25000,30000,100000,100000,100000,100000,100000]});
       renderRedistribution(coveredData,day,smartDashboard(coveredData,day),destLowNoDonor);
       const destWarning=el('home-redistribution-content').textContent;
@@ -114,7 +119,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -133,6 +138,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.noIncomeRecovery.used,0);
     assert.equal(redistribution.bankIncomeRecovery.used,5000);
     assert.equal(redistribution.recoveryInputUnchanged,true);
+    assert.equal(redistribution.prePay.status,'risk');
+    assert.equal(redistribution.prePay.gap,25000);
+    assert.equal(redistribution.prePay.expenses,35000);
+    assert.equal(redistribution.prePayBank.status,'risk');
+    assert.equal(redistribution.prePayBank.gap,15000);
+    assert.equal(redistribution.prePayStale.status,'bankReview');
+    assert.equal(redistribution.prePayFuture.status,'future');
+    assert.equal(redistribution.prePaySame.status,'date');
     assert.equal(redistribution.destLow.bankExtra,15000);
     assert.equal(redistribution.destLow.before,15000);
     assert.equal(redistribution.destLow.proposed,15000);
