@@ -854,7 +854,7 @@ body.cloud-locked #home-overview { display:none; }
 <button id="smart-open" type="button">Configurar mi perfil y reservas</button>
 <p class="muted">Puedes comenzar sin conectar tu banco. La distribución inteligente se calcula como propuesta, no mueve dinero.</p><button id="smart-forecast-open" type="button" class="secondary">Proyectar mis finanzas y simular compromisos</button>
 </section>
-<details id="install-app"><summary>Instalar Money Smart Buckets</summary><p>En iPhone, abre esta página en Safari, toca Compartir y selecciona Añadir a pantalla de inicio. En Android, usa el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.</p><p class="muted">La aplicación necesita Internet para consultar y sincronizar los datos. Es posible que debas iniciar sesión nuevamente después de instalarla.</p></details>
+<details id="install-app"><summary>Instalación de Money Smart Buckets</summary><p id="install-mode-status" role="status">Estás utilizando la versión web.</p><div id="install-instructions"><h3>iPhone o iPad</h3><ol><li>Abre la aplicación en Safari.</li><li>Toca Compartir y elige Añadir a pantalla de inicio.</li><li>Si aparece Abrir como app web, actívalo y toca Añadir.</li></ol><h3>Android o computadora</h3><p>Abre el menú del navegador y busca Instalar aplicación o Añadir a pantalla de inicio, si está disponible.</p><button id="install-browser-prompt" type="button" hidden>Instalar aplicación</button></div><p class="muted">Necesitas Internet para consultar y sincronizar tus datos. La instalación puede requerir iniciar sesión nuevamente; utiliza tu cuenta existente.</p></details>
 <section id="goal-plan-section" aria-labelledby="goal-plan-title">
 <h3 id="goal-plan-title">Un reparto según tus metas</h3>
 <details class="module-help"><summary>Cómo funciona</summary><p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p></details>
@@ -5224,6 +5224,33 @@ function retryCloudSync() {
   void cloudFlush();
 }
 el('cloud-retry').addEventListener('click',retryCloudSync);
+const installDisplayMode=window.matchMedia('(display-mode: standalone)');
+let browserInstallPrompt=null;
+function refreshInstallMode(){
+  const installed=installDisplayMode.matches||navigator.standalone===true;
+  document.body.classList.toggle('app-standalone',installed);
+  el('install-mode-status').textContent=installed?'Estás utilizando la aplicación en modo independiente.':'Estás utilizando la versión web.';
+  el('install-instructions').hidden=installed;
+  el('install-browser-prompt').hidden=installed||!browserInstallPrompt;
+}
+installDisplayMode.addEventListener?.('change',refreshInstallMode);
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  browserInstallPrompt=event;
+  refreshInstallMode();
+});
+window.addEventListener('appinstalled',()=>{
+  browserInstallPrompt=null;
+  refreshInstallMode();
+});
+el('install-browser-prompt').addEventListener('click',async()=>{
+  const prompt=browserInstallPrompt;
+  if(!prompt)return;
+  browserInstallPrompt=null;
+  refreshInstallMode();
+  try{await prompt.prompt();}catch{ /* Manual instructions remain available. */ }
+});
+refreshInstallMode();
 window.addEventListener('online',retryCloudSync);
 el('cloud-draft-list').addEventListener('change',event => {
   const id = event.target.value;
