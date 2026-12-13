@@ -2291,6 +2291,7 @@ function cloudUnlock() {
   el('cloud-status-bar').hidden = true;
   el('cloud-user').textContent = 'Sesión: ' + cloudUser.email;
   ready = true;
+  el('add-bucket-panel').open=!activeIndices().length;
   el('income-allocation').value=state.smartFinance?.allocationMode||'split';
   renderSettings(); renderOpening(); render();
   void bankCheckAccess();
@@ -3076,7 +3077,7 @@ function render(openEntryIndex) {
   const balanceTable = indices => table(['Bucket','Saldo registrado','Saldo previsto'],indices.map(i =>
     row([bucketLabel(i),balanceChip(posted[i],'posted'),balanceChip(expected[i],'forecast')])).concat(
     row(['<strong>Total</strong>',cash(sum(indices.map(i => posted[i]))),cash(sum(indices.map(i => expected[i])))])));
-  if(!activeIndices().length)el('add-bucket-panel').open=true;
+  if(ready&&!activeIndices().length)el('add-bucket-panel').open=true;
   el('bucket-distribution').innerHTML = activeIndices().length ? bucketCardsMarkup(posted,expected) : '<div class="bucket-empty"><p><strong>Todavía no tienes ningún bucket registrado.</strong></p><p>Crea uno utilizando el formulario de arriba.</p></div>';
   el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
