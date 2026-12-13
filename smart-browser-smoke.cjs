@@ -52,6 +52,21 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    await page.evaluate(()=>{
+      const original=state;window.historyFixture=original;
+      state={...state,expenses:Array.from({length:63},(_,i)=>({day:localDay(),amount:100+i,account:0,note:'Gasto ficticio '+i,category:'Otros'}))};
+      location.hash='daily-section';showView();renderExpenses();
+    });
+    assert.equal(await page.locator('#expenses form[data-expense-index]').count(),10);
+    assert.match(await page.locator('#expenses-count').innerText(),/1–10 de 63/);
+    await page.locator('#expenses-next').click();
+    assert.match(await page.locator('#expenses-count').innerText(),/11–20 de 63/);
+    assert.equal(await page.locator('#expenses form').first().getAttribute('data-expense-index'),'52');
+    await page.locator('#expenses-size').selectOption('25');
+    assert.equal(await page.locator('#expenses form[data-expense-index]').count(),25);
+    assert.equal(await page.evaluate(()=>state.expenses.length),63);
+    await page.evaluate(()=>{state=window.historyFixture;delete window.historyFixture;resetFinancialPages();renderExpenses();location.hash='inicio';showView();});
+
     await page.evaluate(()=>{location.hash='preferences-title';showView();});
     assert.equal(await page.locator('#smart-setup-section').isVisible(),true);
     assert.equal(await page.locator('#goal-plan-section').isHidden(),true);

@@ -587,9 +587,9 @@ body.cloud-locked #home-overview { display:none; }
 <button id="save-manual-transfer" type="submit">Registrar transferencia</button>
 </form>
 <h4>Transferencias pendientes del reparto</h4>
-<div id="transfers"></div>
+<div class="financial-list-toolbar" id="transfers-toolbar" hidden><label>Por página <select id="transfers-size"><option value="10">10</option><option value="25">25</option></select></label><span id="transfers-count" role="status" aria-live="polite"></span></div><div id="transfers"></div><nav class="financial-list-pagination" id="transfers-pagination" aria-label="Páginas de transferencias pendientes" hidden><button type="button" class="secondary" id="transfers-prev">Anterior</button><span id="transfers-page" aria-live="polite"></span><button type="button" class="secondary" id="transfers-next">Siguiente</button></nav>
 <h4>Transferencias manuales registradas</h4>
-<div id="manual-history"></div>
+<div class="financial-list-toolbar" id="manual-history-toolbar" hidden><label>Por página <select id="manual-history-size"><option value="10">10</option><option value="25">25</option></select></label><span id="manual-history-count" role="status" aria-live="polite"></span></div><div id="manual-history"></div><nav class="financial-list-pagination" id="manual-history-pagination" aria-label="Páginas de transferencias registradas" hidden><button type="button" class="secondary" id="manual-history-prev">Anterior</button><span id="manual-history-page" aria-live="polite"></span><button type="button" class="secondary" id="manual-history-next">Siguiente</button></nav>
 </section>
 </div>
 </section>
@@ -785,14 +785,14 @@ body.cloud-locked #home-overview { display:none; }
 <section id="history-section" aria-labelledby="history-title">
 <h3 id="history-title">Historial de ingresos y transferencias</h3>
 <p class="muted">Abre un día para revisar el reparto. Actualiza el estado aquí después de mover el dinero en tu banco.</p>
-<div class="entries" id="history"></div>
+<div class="financial-list-toolbar" id="history-toolbar" hidden><label>Por página <select id="history-size"><option value="10">10</option><option value="25">25</option></select></label><span id="history-count" role="status" aria-live="polite"></span></div><div class="entries" id="history"></div><nav class="financial-list-pagination" id="history-pagination" aria-label="Páginas de ingresos" hidden><button type="button" class="secondary" id="history-prev">Anterior</button><span id="history-page" aria-live="polite"></span><button type="button" class="secondary" id="history-next">Siguiente</button></nav>
 </section>
 <section id="daily-section" aria-labelledby="daily-title">
 <h3 id="daily-title">Resumen diario y gastos</h3>
 <p class="muted">El neto es el ingreso menos los gastos del día. Las transferencias quedan en su propio historial.</p>
-<div id="daily"></div>
+<div class="financial-list-toolbar" id="daily-toolbar" hidden><label>Por página <select id="daily-size"><option value="10">10</option><option value="25">25</option></select></label><span id="daily-count" role="status" aria-live="polite"></span></div><div id="daily"></div><nav class="financial-list-pagination" id="daily-pagination" aria-label="Páginas de días" hidden><button type="button" class="secondary" id="daily-prev">Anterior</button><span id="daily-page" aria-live="polite"></span><button type="button" class="secondary" id="daily-next">Siguiente</button></nav>
 <h4>Detalle de gastos</h4>
-<div id="expenses"></div>
+<div class="financial-list-toolbar" id="expenses-toolbar" hidden><label>Por página <select id="expenses-size"><option value="10">10</option><option value="25">25</option></select></label><span id="expenses-count" role="status" aria-live="polite"></span></div><div id="expenses"></div><nav class="financial-list-pagination" id="expenses-pagination" aria-label="Páginas de gastos" hidden><button type="button" class="secondary" id="expenses-prev">Anterior</button><span id="expenses-page" aria-live="polite"></span><button type="button" class="secondary" id="expenses-next">Siguiente</button></nav>
 </section>
 <section id="financial-analysis" aria-labelledby="projection-title">
 <h3 id="projection-title">Análisis financiero y proyección</h3>
@@ -2243,7 +2243,7 @@ function cloudLock() {
   el('bill-filter').value='all';
   billSort={field:'due',direction:'asc'};
   for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
-  el('income-business-options').open=false;el('expense-business-options').open=false;
+  el('income-business-options').open=false;el('expense-business-options').open=false;resetFinancialPages();
   const today = localDay();
   for (const id of ['day','expense-day','manual-day','report-end']) el(id).value = today;
   el('manual-day').max = today;
@@ -2563,19 +2563,42 @@ function transferButton(entry,entryIndex,index) {
   const label = entry.done[index] ? 'Volver a pendiente' : 'Marcar completada';
   return '<button type="button" class="secondary" data-entry-index="'+entryIndex+'" data-index="'+index+'" aria-label="'+label+' · '+safe(state.accounts[index])+'">'+label+'</button> '+removeButton('entries',entryIndex,'Eliminar transferencia',index);
 }
+const financialPages=Object.fromEntries(['history','daily','expenses','transfers','manual-history'].map(id=>[id,{page:1,size:10}]));
+function financialPage(id,rows,focusIndex=-1){
+ const p=financialPages[id],total=rows.length,pages=Math.max(1,Math.ceil(total/p.size));
+ if(focusIndex>=0)p.page=Math.floor(focusIndex/p.size)+1;
+ p.page=Math.min(pages,Math.max(1,p.page));
+ const offset=(p.page-1)*p.size;
+ el(id+'-toolbar').hidden=total<=10;
+ el(id+'-pagination').hidden=pages<=1;
+ el(id+'-count').textContent=total?(offset+1)+'–'+Math.min(offset+p.size,total)+' de '+total:'0 registros';
+ el(id+'-page').textContent='Página '+p.page+' de '+pages;
+ el(id+'-prev').disabled=p.page===1;el(id+'-next').disabled=p.page===pages;
+ return rows.slice(offset,offset+p.size);
+}
+for(const id of Object.keys(financialPages)){
+ const redraw=()=>{if(id==='history')renderHistory();else if(id==='daily'||id==='expenses')renderExpenses();else if(id==='transfers')renderTransfers();else renderManualTransfers();};
+ el(id+'-size').onchange=()=>{financialPages[id].size=el(id+'-size').value==='25'?25:10;financialPages[id].page=1;redraw();};
+ for(const [dir,delta] of [['prev',-1],['next',1]])el(id+'-'+dir).onclick=()=>{if(!ready)return;financialPages[id].page+=delta;redraw();};
+}
+function resetFinancialPages(){
+ for(const id of Object.keys(financialPages)){financialPages[id]={page:1,size:10};el(id+'-size').value='10';el(id+'-count').textContent='';el(id+'-page').textContent='';el(id+'-toolbar').hidden=true;el(id+'-pagination').hidden=true;}
+}
 function renderTransfers() {
   const rows = state.entries.map((entry,entryIndex) => ({entry,entryIndex}))
     .sort((a,b) => a.entry.day.localeCompare(b.entry.day)).flatMap(({entry,entryIndex}) =>
     entry.parts.flatMap((part,index) => pendingTransfer(entry,index)
       ? [row([entry.day+' · Ingreso '+(entryIndex+1)+' ('+money(entry.amount)+')',bucketLabel(entry.source),bucketLabel(index),cash(part),'<div class="transfer-action">'+stateChip('Pendiente','pending')+transferButton(entry,entryIndex,index)+'</div>'])]
       : []));
-  el('transfers').innerHTML = rows.length ? table(['Ingreso del','Desde','Hacia','Importe','Acción'],rows)
+  if(!rows.length)financialPage('transfers',[]);
+  el('transfers').innerHTML = rows.length ? table(['Ingreso del','Desde','Hacia','Importe','Acción'],financialPage('transfers',rows))
     : '<p class="muted">No hay transferencias pendientes. Cuando registres un ingreso, aquí aparecerán los importes que debas mover a otras cuentas.</p>';
 }
 function renderManualTransfers() {
   const rows = state.manualTransfers.map((move,index) => ({move,index})).reverse().sort((a,b) => b.move.day.localeCompare(a.move.day)).map(({move,index}) =>
     row([move.day,bucketLabel(move.source),bucketLabel(move.destination),cash(move.amount),stateChip('Completada','done'),safe(move.note || '—'),removeButton('manualTransfers',index,'Eliminar transferencia')]));
-  el('manual-history').innerHTML = rows.length ? table(['Fecha','Desde','Hacia','Importe','Estado','Concepto','Acción'],rows)
+  if(!rows.length)financialPage('manual-history',[]);
+  el('manual-history').innerHTML = rows.length ? table(['Fecha','Desde','Hacia','Importe','Estado','Concepto','Acción'],financialPage('manual-history',rows))
     : '<p class="muted">Aún no hay transferencias manuales registradas.</p>';
 }
 function dailyIncomeTotals(entries) {
@@ -2586,8 +2609,9 @@ function dailyIncomeTotals(entries) {
 function renderHistory(openEntryIndex) {
   const totals = dailyIncomeTotals(state.entries.filter(e=>!isManaged(state,e.source)));
   let previousDay;
-  el('history').innerHTML = state.entries.length ? state.entries.map((entry,entryIndex) => ({entry,entryIndex}))
-    .sort((a,b) => b.entry.day.localeCompare(a.entry.day) || b.entryIndex-a.entryIndex).map(({entry,entryIndex}) => {
+  const ordered=state.entries.map((entry,entryIndex)=>({entry,entryIndex})).sort((a,b)=>b.entry.day.localeCompare(a.entry.day)||b.entryIndex-a.entryIndex);
+  const visible=financialPage('history',ordered,openEntryIndex===undefined?-1:ordered.findIndex(x=>x.entryIndex===openEntryIndex));
+  el('history').innerHTML = visible.length ? visible.map(({entry,entryIndex}) => {
     const heading = entry.day === previousDay ? '' : '<h4>'+entry.day+' · Ingresos propios del día '+money(totals.get(entry.day)||0)+'</h4>';
     previousDay = entry.day;
     const pending = entry.parts.filter((part,index) => part > 0 && index !== entry.source && !entry.done[index] && !entry.archived && !entry.cancelled?.includes(index)).length;
@@ -2611,13 +2635,15 @@ function renderExpenses() {
   }
   const dailyRows = [...days].sort(([a],[b]) => b.localeCompare(a)).map(([day,totals]) =>
     row([day,cash(totals.income),cash(totals.expense),cash(totals.income-totals.expense)]));
-  el('daily').innerHTML = dailyRows.length ? table(['Fecha','Ingresos propios','Gastos propios','Neto'],dailyRows) : '<p class="muted">Aún no hay ingresos ni gastos.</p>';
+  if(!dailyRows.length)financialPage('daily',[]);
+  el('daily').innerHTML = dailyRows.length ? table(['Fecha','Ingresos propios','Gastos propios','Neto'],financialPage('daily',dailyRows)) : '<p class="muted">Aún no hay ingresos ni gastos.</p>';
   const expenseRows = state.expenses.map((expense,index) => ({expense,index})).reverse()
     .sort((a,b) => b.expense.day.localeCompare(a.expense.day)).map(({expense,index}) =>
       row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
         '" aria-label="Fecha de '+safe(expense.note)+'" required> <button type="submit" class="secondary">Guardar fecha</button></form>',safe(expense.note),bucketLabel(expense.account),cash(expense.amount),
         '<select id="category-'+index+'" data-expense-index="'+index+'" aria-label="Categoría de '+safe(expense.note)+'">'+expenseOptions(expense.category)+'</select>',removeButton('expenses',index,'Eliminar gasto')]));
-  el('expenses').innerHTML = expenseRows.length ? table(['Fecha','Concepto','Cuenta','Importe','Categoría','Acción'],expenseRows) : '<p class="muted">Aún no hay gastos registrados.</p>';
+  if(!expenseRows.length)financialPage('expenses',[]);
+  el('expenses').innerHTML = expenseRows.length ? table(['Fecha','Concepto','Cuenta','Importe','Categoría','Acción'],financialPage('expenses',expenseRows)) : '<p class="muted">Aún no hay gastos registrados.</p>';
 }
 function renderOpening() {
   const rows = activeIndices().map(index => { const name = state.accounts[index]; return row([safe(name),
