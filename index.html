@@ -417,7 +417,8 @@ body.cloud-locked #home-overview { display:none; }
 <details class="menu-category"><summary>Reportes</summary><div class="category-links"><a href="#history-section">Historial</a><a href="#financial-analysis">Análisis y proyecciones</a><a href="#report-section">Reportes contables</a></div></details>
 <details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#bank-connections">Conexiones bancarias</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
 </dialog>
-<dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
+<dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
+<dialog id="practice-modal" aria-labelledby="practice-title" aria-describedby="practice-description"><div class="practice-heading"><h2 id="practice-title">Practica el reparto</h2><button type="button" id="practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="practice-description">Este es un ejemplo ficticio. No guarda movimientos, cambia saldos ni mueve dinero.</p><div class="practice-fields"><label>Dinero del ejemplo ($)<input id="practice-amount" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="250"></label><label>Para pagos y responsabilidades: <output id="practice-bills-percent">60%</output><input id="practice-bills" type="range" min="0" max="85" step="1" value="60"></label><label>Para ahorros: <output id="practice-savings-percent">15%</output><input id="practice-savings" type="range" min="0" max="40" step="1" value="15"></label></div><div id="practice-result" aria-live="polite"><p id="practice-error" role="status" hidden>Escribe una cantidad válida entre $0 y $1,000,000, con hasta dos decimales.</p><div id="practice-values"><div class="practice-bar" aria-hidden="true"><span id="practice-bar-bills"></span><span id="practice-bar-savings"></span><span id="practice-bar-personal"></span></div><dl class="practice-breakdown"><div><dt>Pagos y responsabilidades</dt><dd id="practice-bills-money"></dd></div><div><dt>Ahorros</dt><dd id="practice-savings-money"></dd></div><div><dt>Gastos personales (<span id="practice-personal-percent"></span>)</dt><dd id="practice-personal-money"></dd></div><div><dt>Total del ejemplo</dt><dd id="practice-total"></dd></div></dl><p class="muted">Los porcentajes del ejemplo suman 100%. No son una recomendación universal: primero considera tus pagos reales y lo que necesitas.</p></div></div><div class="practice-actions"><button type="button" id="practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="practice-done">Terminar práctica</button></div></dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
@@ -425,6 +426,7 @@ body.cloud-locked #home-overview { display:none; }
 <div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"></div>
 <details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details>
+<details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button></details>
 <div class="smart-actions" aria-label="Accesos rápidos">
 <a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
 <a class="smart-action" href="#spending" data-finance-link>Registrar gasto</a>
@@ -4522,6 +4524,7 @@ function hideLearningTip(){
  el('learning-help').setAttribute('aria-expanded','false');
 }
 function resetLearningGuide(){
+ el('practice-modal').close();resetPractice();el('practice-learning').open=false;
  hideLearningTip();el('learning-help').hidden=true;
  el('learning-title').textContent='';el('learning-text').textContent='';el('learning-step').textContent='';el('learning-action').textContent='';el('learning-action').href='#inicio';
  learningOwner=null;learningTopic=null;learningRoute=null;learningPrefs={enabled:true,seen:[]};
@@ -4547,6 +4550,7 @@ function renderLearningGuide(id,view,target,manual=false){
  el('learning-title').textContent=title;el('learning-text').textContent=body;
  el('learning-step').textContent='Prueba esto: '+step;
  el('learning-action').textContent=action;el('learning-action').href='#'+href;
+ el('learning-practice-open').hidden=!['buckets','income','allocation'].includes(topic);
  el('learning-toggle').textContent=learningPrefs.enabled?'No mostrar más consejos':'Volver a mostrar consejos automáticamente';
  panel.hidden=false;panel.setAttribute('open','');el('learning-help').setAttribute('aria-expanded','true');
  if(!learningPrefs.seen.includes(topic)){learningPrefs.seen.push(topic);persistLearningGuide();}
@@ -4571,6 +4575,44 @@ el('learning-action').addEventListener('click',event=>{
  if(location.hash===event.currentTarget.hash){event.preventDefault();showView({});}
 });
 
+/* The practice sandbox uses only its own controls and integer cents. */
+function practiceAmounts(cents,bills,savings){
+ const weights=[bills,savings,100-bills-savings];
+ const amounts=weights.map(p=>Math.floor(cents*p/100));
+ let remainder=cents-amounts.reduce((a,b)=>a+b,0);
+ const order=weights.map((p,i)=>({i,fraction:(cents*p)%100})).sort((a,b)=>b.fraction-a.fraction||a.i-b.i);
+ for(let i=0;i<remainder;i++)amounts[order[i].i]++;
+ return amounts;
+}
+function renderPractice(){
+ const bills=Number(el('practice-bills').value),savings=Number(el('practice-savings').value),personal=100-bills-savings;
+ el('practice-bills').max=String(100-savings);el('practice-savings').max=String(100-bills);
+ el('practice-bills-percent').textContent=bills+'%';el('practice-savings-percent').textContent=savings+'%';el('practice-personal-percent').textContent=personal+'%';
+ const raw=el('practice-amount').value,cents=Math.round(Number(raw)*100);
+ const valid=/^\\d+(?:\\.\\d{1,2})?$/.test(raw)&&Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000;
+ el('practice-error').hidden=valid;el('practice-values').hidden=!valid;
+ el('practice-amount').setAttribute('aria-invalid',String(!valid));
+ if(!valid)return;
+ const amounts=practiceAmounts(cents,bills,savings);
+ for(const [i,key] of ['bills','savings','personal'].entries()){
+  el('practice-bar-'+key).style.width=[bills,savings,personal][i]+'%';
+  el('practice-'+key+'-money').textContent=money(amounts[i]);
+ }
+ el('practice-total').textContent=money(cents);
+}
+function resetPractice(){
+ el('practice-amount').value='250';el('practice-bills').max='100';el('practice-savings').max='100';el('practice-bills').value='60';el('practice-savings').value='15';renderPractice();
+}
+function openPractice(){
+ if(!ready||!cloudUser)return;
+ hideLearningTip();resetPractice();
+ if(!el('practice-modal').open)el('practice-modal').showModal();
+}
+for(const id of ['practice-amount','practice-bills','practice-savings'])el(id).addEventListener('input',renderPractice);
+for(const id of ['practice-open','learning-practice-open'])el(id).addEventListener('click',openPractice);
+el('practice-reset').addEventListener('click',resetPractice);
+for(const id of ['practice-close','practice-done'])el(id).addEventListener('click',()=>el('practice-modal').close());
+el('practice-modal').addEventListener('close',resetPractice);
 function renderGettingStarted(){
  const panel=el('getting-started'),content=el('getting-started-content');
  if(!ready||!cloudUser){panel.hidden=true;panel.open=false;el('getting-started-count').textContent='';content.replaceChildren();return;}
