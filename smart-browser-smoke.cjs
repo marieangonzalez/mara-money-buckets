@@ -75,6 +75,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
+    assert.equal(await page.locator('#income-business-options').evaluate(e=>e.hidden),false,'Independent profile retains business classification');
+    assert.equal(await page.locator('#income-business-options').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('#expense-business-options').evaluate(e=>e.open),false);
+    await page.evaluate(()=>{const snapshot=state;state={...state,smartFinance:{...state.smartFinance,profiles:['employee']}};refreshOptionalTools();window.optionalFixture=snapshot;});
+    assert.equal(await page.locator('#mobile-more-links a[href="#smart-business"]').evaluate(e=>e.hidden),true);
+    assert.equal(await page.locator('#income-business-options').evaluate(e=>e.hidden),true);
+    await page.evaluate(()=>{state=window.optionalFixture;delete window.optionalFixture;refreshOptionalTools();});
+    assert.equal(await page.locator('#mobile-more-links a[href="#smart-business"]').evaluate(e=>e.hidden),false);
     assert.equal(await page.locator('#home-alerts').evaluate(e=>e.open),false);
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     if(width===1280){

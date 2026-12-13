@@ -279,3 +279,11 @@ body.focused-operations:not(.cloud-locked)[data-mobile-pane=moves] main .workspa
 body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title] .entry-grid{grid-template-columns:minmax(0,1fr)}
 .workspace-back{margin:0 0 10px}
 @media(max-width:700px){.workspace-subnav{gap:5px;margin-bottom:8px}.workspace-subnav a{font-size:.82rem;min-height:44px;padding:6px 9px;flex:1 1 auto}}
+
+/* Optional classifications remain in the original form; show only applicable controls. */
+.assessment-dashboard:not(.cloud-locked) .form-options{flex:1 0 100%;width:100%;min-width:0;padding:10px 12px;border:1px solid #e7d8eb;background:#faf5fc;border-radius:10px}
+.form-options>summary{font-weight:700;font-size:.9rem;color:#542762}
+.form-options[open]>summary{margin-bottom:8px}
+.form-options label{margin:6px 0}
+.form-options:has(input:checked)>summary::after{content:" · Clasificación activa";color:#713b83;font-size:.78rem}
+#mobile-more-links [hidden],.form-options[hidden]{display:none!important}
