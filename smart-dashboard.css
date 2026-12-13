@@ -230,3 +230,35 @@ body.assessment-dashboard:not(.cloud-locked){font-size:15px;line-height:1.5}
  body.assessment-dashboard:not(.cloud-locked) #status{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
  body.assessment-dashboard:not(.cloud-locked) .assessment-footer{display:none}
 }
+
+/* Quiet, grouped navigation and bank actions that remain visible across tabs. */
+#desktop-more{font:700 .9rem/1.3 var(--body-font);border:1px solid #dcc8e4;border-radius:9px;padding:8px 12px;min-height:36px}
+#mobile-menu-sheet[open]{width:min(520px,calc(100% - 24px));max-height:85dvh;border:1px solid #e7d8eb;border-radius:16px;padding:16px;color:#402c48;background:#fff;overflow:auto}
+#mobile-menu-sheet .mobile-sheet-head{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;background:#fff;padding:0 0 8px;z-index:1}
+#mobile-menu-sheet .mobile-sheet-head h2{font-size:1.2rem;margin:0}
+#mobile-menu-sheet .mobile-sheet-links{display:grid;gap:6px}
+#mobile-menu-sheet .menu-category{margin:0;border:1px solid #e7d8eb;border-radius:10px;padding:0;background:#fff}
+#mobile-menu-sheet .menu-category>summary{padding:12px;color:#542762;font-size:.95rem;font-weight:700;cursor:pointer}
+#mobile-menu-sheet .category-links{display:grid;gap:4px;padding:0 8px 8px}
+#mobile-menu-sheet .category-links a{display:block;padding:10px 12px;min-height:44px;background:#faf5fc;color:#542762;border-radius:8px;text-decoration:none;font-weight:600}
+.bank-top{border:1px solid #e7d8eb;border-radius:12px;padding:10px 12px;background:#fff;margin:0 0 10px}
+.bank-top .bank-actions{margin:0 0 6px}.bank-top p{margin:0!important;font-size:.85rem}
+.bank-short-note{font-size:.82rem!important}
+.smart-home .smart-panel>summary{font-size:1rem;color:#4b285a;font-weight:700;cursor:pointer}
+.smart-home .smart-panel[open]>summary{margin-bottom:8px}
+.smart-home .home-details{margin:8px 0}
+.smart-home #home-alert-count{display:inline-block;margin-left:6px;font-size:.85rem;color:#713b83}
+.smart-home .smart-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.smart-home .smart-balance>p{margin:0 0 8px}
+.assessment-dashboard:not(.cloud-locked) .module-help{padding:4px 0!important;border:0!important;border-radius:0!important;background:transparent!important;margin:4px 0 10px}
+.module-help summary{font-size:.85rem;color:#665171}.module-help p{margin:6px 0!important}
+body.focused-tool:not(.cloud-locked) main .workspace-group[aria-labelledby=operations-title]{display:none!important}
+body.focused-tool:not(.cloud-locked) main .workspace-group[aria-labelledby=special-accounts-title] .workspace-grid>section:not(.mobile-pane-active){display:none!important}
+body.focused-tool:not(.cloud-locked) main .workspace-group[aria-labelledby=special-accounts-title] .workspace-grid{grid-template-columns:minmax(0,1fr)}
+@media(max-width:700px){
+ #mobile-menu-sheet[open]{width:100%;max-width:none;border:0;border-radius:20px 20px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+ #mobile-menu-sheet .menu-category>summary{min-height:44px}
+ .bank-top .bank-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bank-top .bank-actions button{min-width:0;overflow-wrap:anywhere}
+ .smart-home .smart-actions{display:none}
+}

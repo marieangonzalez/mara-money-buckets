@@ -40,6 +40,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       assert.equal(await page.locator('#spending').isHidden(),true);
       assert.equal(await page.locator('#account-balances').isHidden(),true);
       await page.locator('#mobile-more').click();
+      assert.equal(await page.locator('#mobile-more-links details').count(),7);
+      assert.equal(await page.locator('#mobile-more-links details[open]').count(),0);
+      await page.locator('#mobile-more-links details').filter({hasText:'Crédito y deudas'}).locator('summary').click();
       await page.locator('#mobile-more-links a[href="#smart-debt"]').click();
       await page.locator('#smart-debt').waitFor({state:'visible'});
       assert.equal(await page.locator('#smart-debt').isVisible(),true);
@@ -52,6 +55,21 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document horizontal overflow');
     assert.equal(await page.locator('#bank-connect').isDisabled(),true);
     assert.equal(await page.locator('#bank-refresh').isDisabled(),true);
+    assert.equal(await page.locator('#home-alerts').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
+    if(width===1280){
+      await page.locator('#desktop-more').click();
+      assert.equal(await page.locator('#mobile-more-links details').count(),7);
+      await page.locator('#mobile-sheet-close').click();
+    }
+    await page.evaluate(()=>{location.hash='banking-title';showView();setBankView('summary');});
+    assert.equal(await page.locator('#bank-connect').isVisible(),true);
+    assert.equal(await page.locator('#bank-refresh').isVisible(),true);
+    assert.equal(await page.locator('[data-bank-panel=accounts]').isHidden(),true);
+    await page.locator('#bank-manage-link').click();
+    await page.locator('#bank-accounts-panel').waitFor({state:'visible'});
+    assert.equal(await page.locator('#bank-connect').isVisible(),true);
+    await page.evaluate(()=>{location.hash='inicio';showView();});
     await page.evaluate(()=>{
       bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:false};updateBankAccess();
     });
