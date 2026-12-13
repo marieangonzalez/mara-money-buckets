@@ -493,3 +493,14 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .smart-home .home-diagnosis[data-status=covered] strong{color:#27694e}
 .smart-home .home-diagnosis p{font-size:.85rem;line-height:1.4;margin:4px 0;color:#67596e}
 .smart-home .home-diagnosis small{display:block;font-size:.75rem;line-height:1.4;color:#67596e}
+
+/* Read-only proposals, collapsed by default. */
+#home-redistribution[hidden]{display:none!important}
+#home-redistribution{margin:8px 0;overflow-wrap:anywhere}
+.redistribution-totals{display:grid;gap:6px;margin:8px 0}
+.redistribution-totals>div{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:.85rem}
+.redistribution-totals dd{margin:0;font-weight:700;white-space:nowrap}
+.redistribution-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.redistribution-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px;border:1px solid #e7d8eb;border-radius:8px;font-size:.85rem}
+.redistribution-list small{grid-column:1/-1;color:#67596e;line-height:1.4}
+#home-redistribution-content>a{min-height:44px;display:flex;align-items:center;width:fit-content}
