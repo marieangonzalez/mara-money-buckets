@@ -59,6 +59,22 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       assert.ok(layout,'Profile checkbox and label share a row');
       assert.ok(await page.locator('#smart-modal').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'Smart Setup horizontal overflow');
       assert.equal(await page.locator('#smart-modal > .bucket-modal-header').evaluate(e=>getComputedStyle(e).position),'sticky');
+      const saved=await page.evaluate(()=>JSON.stringify(state));
+      await page.locator('#smart-jurisdiction').fill('Fixture editing only');
+      for(const key of ['accounts','tax','simulation','profile']){
+       await page.locator('#smart-sections button[data-smart-section="'+key+'"]').click();
+       assert.equal(await page.locator('#smart-section-'+key).isVisible(),true);
+       assert.equal(await page.locator('#smart-modal [data-smart-panel]:visible').count(),1);
+       assert.equal(await page.locator('#smart-modal button[form=smart-form]').isVisible(),true);
+      }
+      assert.equal(await page.locator('#smart-jurisdiction').inputValue(),'Fixture editing only');
+      assert.equal(await page.evaluate(()=>JSON.stringify(state)),saved,'Switching sections cannot save or alter data');
+      await page.locator('#smart-horizon').fill('0');
+      await page.locator('#smart-sections button[data-smart-section="tax"]').click();
+      await page.locator('#smart-modal button[form=smart-form]').click();
+      assert.equal(await page.locator('#smart-section-profile').isVisible(),true,'Invalid field reveals its section');
+      assert.equal(await page.evaluate(()=>JSON.stringify(state)),saved,'Invalid save must not change data');
+
      }
      await page.locator('#'+close).click();
      assert.equal(await page.locator('#'+modal).evaluate(e=>e.open),false,modal);

@@ -897,13 +897,19 @@ body.cloud-locked #home-overview { display:none; }
 <dialog id="smart-modal" class="goal-plan-modal" aria-labelledby="smart-title">
 <div class="bucket-modal-header"><h2 id="smart-title">Smart Setup</h2><button id="smart-close" type="button" class="secondary" aria-label="Cerrar planificación inteligente">×</button></div>
 <p>Personaliza la aplicación. No se crearán cuentas ni se cambiarán porcentajes o balances automáticamente.</p>
+<nav id="smart-sections" aria-label="Secciones de Smart Setup">
+<button type="button" data-smart-section="profile" aria-pressed="true">Perfil</button><button type="button" data-smart-section="accounts" aria-pressed="false">Cuentas</button><button type="button" data-smart-section="tax" aria-pressed="false">Contribuciones</button><button type="button" data-smart-section="simulation" aria-pressed="false">Simulación</button>
+</nav>
 <form id="smart-form">
+<div id="smart-section-profile" data-smart-panel="profile">
 <fieldset><legend>¿Para qué quieres organizar tu dinero?</legend><div id="smart-profiles"></div></fieldset>
 <label>Jurisdicción contributiva (opcional)<input id="smart-jurisdiction" maxlength="80" placeholder="Puerto Rico, por ejemplo"></label>
 <label>Horizonte de responsabilidades (días)<input id="smart-horizon" type="number" min="1" max="90" required value="30"></label><label>Distribución habitual<select id="smart-default-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label>
+</div><div id="smart-section-accounts" data-smart-panel="accounts" hidden>
 <h3>Metas y propósitos de tus cuentas</h3><p class="muted">Las cuentas de terceros deben tener 0% en el reparto habitual. La reserva adicional no debe repetir gastos del calendario. Las metas son límites para nuevas aportaciones, no instrucciones para retirar saldos.</p>
 <div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
 <label>Destino del excedente<select id="smart-overflow"></select></label>
+</div><div id="smart-section-tax" data-smart-panel="tax" hidden>
 <h3>Smart Tax · Reserva contributiva anual</h3><p class="muted">Disponible para todos los perfiles. Introduce estimaciones de obligaciones propias y pagos o retenciones que correspondan a esas mismas obligaciones. No incluye impuestos patronales automáticamente. No duplica el calendario.</p>
 <div class="goal-plan-income">
 <label>Año fiscal<input id="smart-year" type="number" min="2000" max="2199" required></label>
@@ -957,10 +963,12 @@ body.cloud-locked #home-overview { display:none; }
 </div><p id="st-plan-result" role="status"></p><p class="muted">Los periodos de ahorro se toman del campo anual de arriba. Los importes separados de esta simulación no se guardan ni se suman a los totales pagados/reservados. Solo se guarda la preferencia de modalidad. Registra vencimientos confirmados en el calendario. El IRS usa fechas específicas, no intervalos exactos de tres meses.</p><a href="https://www.irs.gov/faqs/estimated-tax/individuals" target="_blank" rel="noopener noreferrer">IRS · pagos estimados</a></details>
 <h4>Conectar la reserva con la distribución</h4><p class="muted">Puedes establecer la obligación anual aún no pagada como meta de una cuenta dedicada exclusivamente a contribuciones. El saldo de esa cuenta se descuenta al calcular aportaciones; no añadas otra reserva protegida por el mismo importe. Si existen cuotas fiscales en el calendario, el objetivo y las cuotas no se suman automáticamente entre sí.</p>
 <label>Cuenta contributiva<select id="st-goal-account"></select></label><button id="st-apply-goal" type="button" class="secondary">Proponer meta contributiva</button><p id="st-goal-message" role="status"></p>
-<div class="actions"><button type="submit">Guardar configuración</button><button id="smart-cancel" type="button" class="secondary">Cancelar</button></div></form>
+</div></form>
+<div id="smart-section-simulation" data-smart-panel="simulation" hidden>
 <h3>Probar próximo ingreso</h3><p class="muted">Usa saldos registrados menos transferencias salientes pendientes y el calendario actual. No incluye depósitos pendientes ni mueve dinero. Guarda la configuración antes de probarla.</p>
 <label>Ingreso a simular ($)<input id="smart-test-income" type="text" inputmode="decimal" value="0.00"></label><button id="smart-calculate" type="button">Calcular propuesta</button>
-<p id="smart-message" role="status" aria-live="polite"></p><div id="smart-result"></div>
+<div id="smart-result"></div></div>
+<div class="smart-setup-footer"><p id="smart-message" role="status" aria-live="polite"></p><div class="actions"><button type="submit" form="smart-form">Guardar configuración</button><button id="smart-cancel" type="button" class="secondary">Cancelar</button></div></div>
 </dialog>
 <dialog id="smart-forecast-modal" class="goal-plan-modal" aria-labelledby="smart-forecast-title">
 <div class="bucket-modal-header"><h2 id="smart-forecast-title">Smart Protection · Proyección financiera</h2><button id="smart-forecast-close" type="button" class="secondary" aria-label="Cerrar proyección">×</button></div>
@@ -4479,6 +4487,23 @@ el('welcome-form').addEventListener('submit',event=>{
   }catch(e){el('welcome-message').textContent=e.message;}
 });
 let smartEpoch=-1;
+function smartSection(key){
+  const modal=el('smart-modal');
+  if(!modal.querySelector('[data-smart-panel="'+key+'"]'))return;
+  for(const panel of modal.querySelectorAll('[data-smart-panel]'))panel.hidden=panel.dataset.smartPanel!==key;
+  for(const button of el('smart-sections').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.smartSection===key));
+  modal.scrollTop=0;
+}
+el('smart-sections').addEventListener('click',event=>{const button=event.target.closest('[data-smart-section]');if(button)smartSection(button.dataset.smartSection);});
+// Native required/range validation must reveal the first invalid field's section.
+let smartInvalidField=null;
+el('smart-form').addEventListener('invalid',event=>{
+  if(smartInvalidField)return;
+  smartInvalidField=event.target;
+  const panel=event.target.closest('[data-smart-panel]');
+  if(panel)smartSection(panel.dataset.smartPanel);
+  queueMicrotask(()=>{const field=smartInvalidField;smartInvalidField=null;if(el('smart-modal').open)field?.focus();});
+},true);
 function smartRead(){
   const rules=activeIndices().map(i=>({account:i,role:el('smart-role-'+i).value,target:el('smart-target-'+i).value.trim()===''?null:units(el('smart-target-'+i).value),protected:units(el('smart-protected-'+i).value),priority:Number(el('smart-priority-'+i).value)}));
   const tax={year:Number(el('smart-year').value),periods:Number(el('smart-tax-periods').value)};
@@ -4487,7 +4512,7 @@ function smartRead(){
   return validateSmartConfig({version:1,profiles:Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k).checked),jurisdiction:el('smart-jurisdiction').value,horizon:Number(el('smart-horizon').value),rules,overflow:el('smart-overflow').value===''?null:Number(el('smart-overflow').value),allocationMode:el('smart-default-allocation').value,tax},state.accounts,state.removedAccounts||[]);
 }
 function smartOpen(){
-  if(!ready)return;smartEpoch=cloudEpoch;
+  if(!ready)return;smartEpoch=cloudEpoch;smartSection('profile');
   const p=state.smartFinance;
   el('smart-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="smart-profile-'+k+'"'+(p?.profiles.includes(k)?' checked':'')+'><span>'+safe(label)+'</span></label>').join('');
   el('smart-jurisdiction').value=p?.jurisdiction||'';el('smart-horizon').value=p?.horizon||30;el('smart-default-allocation').value=p?.allocationMode||'split';
