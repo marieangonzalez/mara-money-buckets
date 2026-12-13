@@ -457,12 +457,12 @@ body.cloud-locked #home-overview { display:none; }
 <p id="bank-draft-status" class="note" role="status" hidden></p><div id="bank-draft-actions" class="actions" hidden><button id="bank-draft-link" type="button" disabled>Conciliar movimiento guardado</button><button id="bank-draft-cancel" type="button" class="secondary">Cerrar revisión bancaria</button></div>
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
-<h3 id="balances-title">Gestionar mis buckets</h3>
-<p class="muted" id="bank-accounts-help">Tus buckets son cuentas de organización. <a href="#bank-connections">Administrar bancos conectados</a>.</p>
-<form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form">
-<label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" maxlength="60" required=""/></label>
-<button id="bank-account-add" type="submit">+ Añadir bucket</button>
-</form>
+<h3 id="balances-title">Mis buckets</h3>
+<p class="muted" id="bank-accounts-help"><a href="#bank-connections">Ver bancos conectados</a></p>
+<details id="add-bucket-panel"><summary>+ Añadir bucket</summary><form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form" autocomplete="off">
+<label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" name="bucket-display-name" autocomplete="off" autocapitalize="words" maxlength="60" required=""/></label>
+<button id="bank-account-add" type="submit">Guardar bucket</button>
+</form></details>
 <dialog id="bucket-modal" class="bucket-modal" aria-labelledby="bucket-modal-title" aria-describedby="bucket-modal-description">
   <form id="close-buckets-form" method="dialog" novalidate hidden></form>
   <div class="bucket-modal-header">
@@ -538,7 +538,7 @@ body.cloud-locked #home-overview { display:none; }
 </dialog>
 <p class="muted" id="bank-account-status" role="status"></p>
 
-<p id="bank-account-sync" class="muted" role="status" hidden></p><h4 class="my-buckets-heading">Mis buckets</h4><div id="bucket-distribution"></div><p class="muted">El saldo registrado suma los ingresos, resta los gastos y refleja las transferencias completadas. El saldo previsto incluye también las pendientes.</p>
+<p id="bank-account-sync" class="muted" role="status" hidden></p><div id="bucket-distribution"></div><details id="balance-explanation" class="module-help"><summary>Cómo se calculan los saldos</summary><p>El saldo registrado suma ingresos, resta gastos y refleja transferencias completadas. El previsto incluye también las pendientes.</p></details>
 <details id="bucket-balance-details" class="spaced"><summary>Ver tabla de saldos</summary><div id="balances"></div></details>
 <button type="button" class="secondary spaced" id="reset-balances" disabled>Restablecer balances a $0</button>
 <details class="spaced">
@@ -551,7 +551,7 @@ body.cloud-locked #home-overview { display:none; }
 <section id="income" aria-labelledby="entry-title">
 <h3 id="entry-title">Registrar ingreso</h3>
 <p id="plan" class="note"></p>
-<p><a id="income-plan-settings" href="#settings">Configurar el reparto de ingresos</a></p>
+<p class="income-settings-link"><a id="income-plan-settings" href="#settings">Editar reparto</a></p>
 <form id="entry">
 <label>Fecha <input id="day" type="date" required></label>
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
@@ -575,9 +575,9 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 <section id="moves" aria-labelledby="transfers-title">
 <h3 id="transfers-title" tabindex="-1">Registrar transferencias</h3>
-<p class="muted">Después de mover el dinero en tu banco, pulsa <strong>Marcar completada</strong>. Puedes revisar o corregir el estado en el historial.</p>
+<p class="muted">Marca completada una transferencia pendiente solo después de mover el dinero en tu banco.</p>
 <h4>Transferencia manual</h4>
-<p class="muted">Registra aquí dinero que ya moviste entre tus cuentas. Si la transferencia aparece entre las pendientes, márcala como completada allí.</p>
+<p class="muted">Solo movimientos ya realizados que no estén pendientes.</p>
 <form id="manual-transfer">
 <label>Fecha <input id="manual-day" type="date" required></label>
 <label>Desde <select id="manual-source" required></select></label>
@@ -2196,13 +2196,18 @@ function showCloudDrafts() {
   select.value = ids.includes(cloudDraftKey) ? cloudDraftKey : '';
   el('cloud-draft-picker').hidden = !ids.some(id=>id!==cloudDraftKey);
 }
+let cloudStatusTimer=null;
 function cloudMessage(message,error=false,detail='') {
   const status = el(ready ? 'cloud-sync-state' : 'cloud-state');
   status.textContent = message;
   status.classList.toggle('error',error);
   if (ready) {
+    clearTimeout(cloudStatusTimer);
+    const bar=el('cloud-status-bar'),saved=!error&&message==='Guardado en la nube ✓',idle=!error&&message==='Sin cambios pendientes';
+    bar.hidden=idle;bar.classList.toggle('cloud-success-toast',saved);
     el('cloud-sync-link').hidden = !error;
-    el('cloud-sync-detail').textContent = detail;
+    el('cloud-sync-detail').textContent = detail?message+' · '+detail:message;
+    if(saved){const epoch=cloudEpoch;cloudStatusTimer=setTimeout(()=>{if(epoch===cloudEpoch&&ready&&el('cloud-sync-state').textContent===message){bar.hidden=true;if(bankAccountSync)bankAccountSync.hidden=true;}},3500);}
   }
   if (ready && bankAccountSync) {
     bankAccountSync.hidden = false;
@@ -2259,7 +2264,8 @@ function cloudLock() {
   el('cloud-access').hidden = false;
   el('backup-section').open = false;
   el('cloud-user').textContent = '';
-  el('cloud-status-bar').hidden = true;
+  clearTimeout(cloudStatusTimer);el('cloud-status-bar').hidden = true;el('cloud-status-bar').classList.remove('cloud-success-toast');
+  el('cloud-sync-state').textContent='';el('cloud-sync-detail').textContent='';
   el('cloud-logged').hidden = true;
   say('');
   el('cloud-retry').hidden = true;
@@ -2270,7 +2276,7 @@ function cloudLock() {
   resetCardForms();
   el('couple-form').reset();
   el('couple-savings-form').reset();
-  el('bank-account-form').reset();
+  el('bank-account-form').reset();el('add-bucket-panel').open=false;
   el('bank-account-status').textContent = '';
   el('couple-day').value = localDay();
   el('couple-month').value = '';
@@ -2282,9 +2288,10 @@ function cloudUnlock() {
   document.body.classList.remove('cloud-locked');
   el('cloud-access').hidden = true;
   el('cloud-logged').hidden = false;
-  el('cloud-status-bar').hidden = false;
+  el('cloud-status-bar').hidden = true;
   el('cloud-user').textContent = 'Sesión: ' + cloudUser.email;
   ready = true;
+  el('add-bucket-panel').open=!activeIndices().length;
   el('income-allocation').value=state.smartFinance?.allocationMode||'split';
   renderSettings(); renderOpening(); render();
   void bankCheckAccess();
@@ -2525,7 +2532,7 @@ function renderPreview() {
   const day = el('day').value;
   const rates = selectedIncomeRates(day,el('source').value===''?-1:Number(el('source').value));
   const hasNextPlan = day >= nextPlanStart && state.nextRates !== null;
-el('plan').textContent = isManaged(state,Number(el('source').value))&&el('source').value!=='' ? 'Aportación externa: no se repartirá entre tus buckets propios.' : el('income-allocation').value==='direct' ? 'Este aporte se registra completo en la cuenta elegida; no se reparte entre tus otras metas.' : state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'El ingreso se distribuirá según los porcentajes de tus buckets. Puedes ajustarlos en Configuración.';
+el('plan').textContent = isManaged(state,Number(el('source').value))&&el('source').value!=='' ? 'Aportación externa: no se repartirá entre tus buckets propios.' : el('income-allocation').value==='direct' ? 'Este aporte se registra completo en la cuenta elegida; no se reparte entre tus otras metas.' : state.nextRates && day < nextPlanStart ? 'Se usa el reparto histórico guardado para esta fecha.' : 'Se aplicarán tus porcentajes de reparto.';
   const amount = units(el('amount').value);
   if (!boundedInt(amount,1,maxIncome)) {
     el('preview').textContent = '';
@@ -3070,6 +3077,7 @@ function render(openEntryIndex) {
   const balanceTable = indices => table(['Bucket','Saldo registrado','Saldo previsto'],indices.map(i =>
     row([bucketLabel(i),balanceChip(posted[i],'posted'),balanceChip(expected[i],'forecast')])).concat(
     row(['<strong>Total</strong>',cash(sum(indices.map(i => posted[i]))),cash(sum(indices.map(i => expected[i])))])));
+  if(ready&&!activeIndices().length)el('add-bucket-panel').open=true;
   el('bucket-distribution').innerHTML = activeIndices().length ? bucketCardsMarkup(posted,expected) : '<div class="bucket-empty"><p><strong>Todavía no tienes ningún bucket registrado.</strong></p><p>Crea uno utilizando el formulario de arriba.</p></div>';
   el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
@@ -3683,10 +3691,11 @@ el('bank-account-form').addEventListener('submit',event => {
     return;
   }
   field.value = '';
+  el('add-bucket-panel').open=false;
   renderSettings();
   renderOpening();
   render();
-  status.textContent = '«'+name+'» se añadió a la tabla de saldos y a los selectores de cuentas.';
+  status.textContent = '«'+name+'» añadido.';
 });
 
 el('day').value = localDay();
@@ -4516,7 +4525,8 @@ function showView(event) {
     requestAnimationFrame(() => {
       if (!ready || !target.getClientRects().length) return;
       target.focus({preventScroll:true});
-      target.scrollIntoView({block:'start'});
+      if(matchMedia('(max-width:700px)').matches&&target.closest('.workspace-group')&&(target.matches('.workspace-grid > section,.entry-grid > section,.workspace-grid > details,.workspace-group > h2')||['moves','account-balances','bank-connections','bank-accounts-panel'].includes(target.id)))window.scrollTo({top:0,behavior:'instant'});
+      else target.scrollIntoView({block:'start'});
     });
   }
 }

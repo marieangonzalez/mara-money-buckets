@@ -52,6 +52,25 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     assert.match(await page.locator('#home-summary').innerText(),/Saldo propio registrado/);
+    await page.evaluate(()=>cloudMessage('Guardado en la nube ✓'));
+    assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);
+    assert.equal(await page.locator('#cloud-status-bar').evaluate(e=>getComputedStyle(e).position),'fixed');
+    await page.locator('#cloud-status-bar').waitFor({state:'hidden',timeout:6000});
+    await page.evaluate(()=>cloudMessage('Pendiente de sincronización…'));
+    assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);
+    await page.evaluate(()=>cloudMessage('Error de sincronización',true,'Fixture'));
+    assert.equal(await page.locator('#cloud-sync-link').isVisible(),true);
+    await page.evaluate(()=>cloudMessage('Sin cambios pendientes'));
+    assert.equal(await page.locator('#cloud-status-bar').isHidden(),true);
+    await page.evaluate(()=>{location.hash='account-balances';showView();});
+    assert.equal(await page.locator('#add-bucket-panel').evaluate(e=>e.open),false);
+    await page.locator('#add-bucket-panel summary').click();
+    assert.equal(await page.locator('#bank-account-name').isVisible(),true);
+    await page.locator('#add-bucket-panel summary').click();
+    await page.evaluate(()=>{location.hash='income';showView();});
+    assert.ok(await page.locator('#day').evaluate(e=>e.getBoundingClientRect().right<=e.parentElement.getBoundingClientRect().right+1));
+    await page.evaluate(()=>{location.hash='inicio';showView();});
+
     // Inspect every applicable grouped navigation route at both screen widths.
     const routes=await page.locator('#mobile-more-links a').evaluateAll(as=>as.filter(a=>!a.hidden&&!a.closest('details').hidden).map(a=>a.hash.slice(1)));
     assert.ok(routes.includes('bank-connections'));

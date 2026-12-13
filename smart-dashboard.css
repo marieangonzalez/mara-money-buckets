@@ -302,3 +302,32 @@ body.focused-operations:not(.cloud-locked) main .workspace-group[aria-labelledby
 .bank-connected-row strong,.bank-connected-row small{display:block}
 .bank-connected-row small{font-size:.82rem;color:#665171}
 .bank-connected-state{font-size:.8rem;color:#27694e;font-weight:700;flex-shrink:0}
+
+/* Physical iPhone feedback: compact accounts, no persistent successful-sync banner. */
+#cloud-status-bar[hidden]{display:none!important}
+#cloud-status-bar.cloud-success-toast:not([hidden]){position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:12px;left:auto;z-index:50;border:1px solid #d9c1e4;border-radius:10px;background:#faf4fc;box-shadow:0 3px 10px #32174120;padding:8px 12px;max-width:calc(100% - 24px)}
+.assessment-dashboard:not(.cloud-locked) :is(main,dialog) :is(input[type=date],input[type=month],input[type=time]){box-sizing:border-box;min-width:0;max-width:100%;width:100%;-webkit-min-logical-width:0}
+.assessment-dashboard:not(.cloud-locked) :is(main,dialog) :is(input[type=date],input[type=month],input[type=time])::-webkit-date-and-time-value{min-width:0;text-align:left}
+.assessment-dashboard:not(.cloud-locked) :is(main,dialog) label{min-width:0}
+.assessment-dashboard:not(.cloud-locked) main :is(section,h2,h3,h4,details)[tabindex="-1"]:focus{outline:none}
+.assessment-dashboard:not(.cloud-locked) main a:not(.smart-action):not(.workspace-subnav a){color:#713b83;text-underline-offset:2px}
+#add-bucket-panel{margin:6px 0 10px}
+#add-bucket-panel>summary{font-weight:700;color:#713b83;cursor:pointer}
+#add-bucket-panel[open] form{margin-top:8px}
+#mobile-menu-sheet #mobile-sheet-close{width:44px;height:44px;min-width:44px;padding:0;border:1px solid #e7d8eb;border-radius:50%;font-size:1.15rem}
+#mobile-menu-sheet #mobile-sheet-close:focus-visible{outline-offset:1px;outline-width:2px}
+@media(max-width:700px){
+ .assessment-dashboard:not(.cloud-locked) .bucket-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px 12px;border-radius:11px;box-shadow:none}
+ .bucket-card-header,.bucket-purpose,.bucket-track{grid-column:1/-1}
+ .assessment-dashboard:not(.cloud-locked) .bucket-card .bucket-purpose{margin:0!important;font-size:.77rem;line-height:1.3}
+ .assessment-dashboard:not(.cloud-locked) .bucket-card-header h5{font-size:.9rem;overflow-wrap:anywhere}
+ .assessment-dashboard:not(.cloud-locked) .bucket-card-amount{font-size:1.22rem;text-align:right}
+ .bucket-card-label{align-self:center}
+ .bucket-expected,.bucket-caption{grid-column:1/-1;display:flex;justify-content:space-between}
+ .bucket-card .bucket-track{height:5px}
+ .assessment-dashboard:not(.cloud-locked) .bucket-card .bucket-manage{font-size:.75rem;padding:5px 8px;min-height:44px}
+ .assessment-dashboard:not(.cloud-locked) .bucket-summary{grid-template-columns:minmax(0,1fr) auto;gap:5px;font-size:.85rem}
+ .assessment-dashboard:not(.cloud-locked) .bucket-summary strong{text-align:right}
+ .assessment-dashboard:not(.cloud-locked) .workspace-grid section>h3:first-child{background:none;box-shadow:none;text-align:left;border:0;padding:0;display:block;margin:0 0 8px}
+ .assessment-dashboard:not(.cloud-locked) .workspace-grid :is(#income,#spending,#moves,#account-balances){box-shadow:none}
+}
