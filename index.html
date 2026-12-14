@@ -1717,6 +1717,42 @@ function linkedBucketEvidence(data,bucket,items,now){
  return {status:current===null?'missing':'fresh',current,available,stamp:bankBalanceStamp(item)};
 }
 // Draft only: use scheduled commitments, not bank balances, to determine a funding target.
+function redistributionBankLimit(data,account,items,now){
+ const links=items.flatMap(item=>(item.accounts||[]).filter(a=>a.bucket===account).map(a=>({item,a})));
+ if(!links.length)return {kind:'manual',limit:null};
+ if(links.length!==1)return {kind:'review',limit:0};
+ const {item,a}=links[0],stamp=Date.parse(bankBalanceStamp(item));
+ if(item.status!=='connected'||a.bucketName!==data.accounts[account]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {kind:'review',limit:0};
+ if(!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
+ const current=a.balances.current,available=a.balances.available;
+ if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
+ const cents=Math.floor(Math.min(current,available)*100);
+ if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
+ return {kind:'bank',limit:cents}; // A negative balance is a deficit, not zero.
+}
+// Compare bank and ledger without treating unrecorded balances as spendable.
+function bucketLiquidityGuidance(data,day,bank,d=smartDashboard(data,day)){
+ if(!bank||!data.smartFinance)return [];
+ const rows=billForecast(data.bills,[],data.removedAccounts||[],day,d.horizon).rows;
+ const coupled=coupleLedger(data.coupleFinances||[]).locations;
+ const future=[data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day));
+ const goalAccounts=new Set((data.goalPlan?.items||[]).filter(g=>g.amount>0||g.funded>0).map(g=>g.account));
+ return data.accounts.flatMap((name,i)=>{
+  if(data.removedAccounts?.includes(i))return [];
+  const evidence=redistributionBankLimit(data,i,bank.items,bank.now);
+  if(evidence.kind==='manual')return [];
+  const a=d.accounts.find(a=>a.account===i),rule=data.smartFinance.rules.find(r=>r.account===i);
+  if(!a||isManaged(data,i)||isIvu(data,i))return [{account:i,status:'protected'}];
+  const extra=Math.max(0,(coupled.get(i)?.balance||0)-subBucketCoupleReserve(data,i))+Math.max(0,subBucketExtra(data,i,rows,true)-subBucketExtra(data,i,rows));
+  const required=Math.max(a.required+extra,rule?.target||0);
+  if(evidence.kind!=='bank'||future)return [{account:i,status:future?'future':evidence.kind,required}];
+  const bankAdjusted=evidence.limit-a.pendingOut,confirmed=Math.min(a.adjusted,bankAdjusted);
+  const gap=Math.max(0,required-confirmed),bankGap=Math.max(0,required-bankAdjusted);
+  const eligible=['income','personal','responsibilities'].includes(rule?.role)&&!goalAccounts.has(i);
+  const restricted=d.unassigned>0||d.taxNeeded>0||d.ivuOutstanding>0||(coupled.get(null)?.balance||0)>0;
+  return [{account:i,status:'confirmed',required,covered:Math.min(required,Math.max(0,confirmed)),gap,bankGap,bankAdjusted,registeredAdjusted:a.adjusted,unreconciled:bankAdjusted-a.adjusted,confirmedSurplus:eligible&&!restricted?Math.max(0,confirmed-required):0}];
+ });
+}
 function profileReserveGuidance(data,config,day){
  const cfg=validateSmartConfig(config,data.accounts,data.removedAccounts||[]);
  if(!cfg||!billDay(day))throw Error('Revisa tu perfil y la fecha.');
@@ -3355,19 +3391,6 @@ function smartFinancialHealth(data,d,redistribution,flow){
 }
 /* Bank data can only reduce the registered surplus, never increase it.
    A linked account with uncertain evidence is not an eligible donor. */
-function redistributionBankLimit(data,account,items,now){
- const links=items.flatMap(item=>(item.accounts||[]).filter(a=>a.bucket===account).map(a=>({item,a})));
- if(!links.length)return {kind:'manual',limit:null};
- if(links.length!==1)return {kind:'review',limit:0};
- const {item,a}=links[0],stamp=Date.parse(bankBalanceStamp(item));
- if(item.status!=='connected'||a.bucketName!==data.accounts[account]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {kind:'review',limit:0};
- if(!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
- const current=a.balances.current,available=a.balances.available;
- if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
- const cents=Math.floor(Math.min(current,available)*100);
- if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
- return {kind:'bank',limit:cents}; // A negative balance is a deficit, not zero.
-}
 function redistributionBankContext(){
  if(!ready||!cloudUser)return null;
  if(bankCanRead()&&(bankLocal()||bankAuthorized()))return {items:bankData.items,now:Date.now()};
@@ -3659,10 +3682,13 @@ function renderSmartDashboard(){
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const bank=redistributionBankContext();preventiveLastKey=preventiveFreshnessKey(day,bank);
   const redistribution=smartRedistributionPlan(state,day,d,bank);
+  const liquidity=bucketLiquidityGuidance(state,day,bank,d);
   renderRedistribution(state,day,d,redistribution);
   const flow=renderPrePayday();
   renderSpendingProtection();
   const health=smartFinancialHealth(state,d,redistribution,flow),diagnosis=health.diagnosis;
+  const liquidityReview=liquidity.some(g=>g.status!=='protected'&&(g.status!=='confirmed'||g.unreconciled!==0));
+  if(liquidityReview){diagnosis.personalMargin=null;if(diagnosis.status==='covered')diagnosis.status='review';}
   const diagnosisMessages={
    risk:['Hay compromisos que requieren atención','Revisa los pagos atrasados, faltantes o facturas sin cuenta antes de gastar.'],
    incomplete:['Todavía faltan datos','Completa tus registros: '+diagnosis.missing.join(', ')+'.'],
@@ -3680,6 +3706,13 @@ function renderSmartDashboard(){
     '<div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall))+'</div>'+
     '<div id="home-diagnosis" class="home-diagnosis" data-status="'+diagnosis.status+'"><strong>'+safe(diagnosisTitle)+'</strong><p>'+safe(diagnosisDetail)+'</p><small>Evaluación de '+d.horizon+' días · no incluye obligaciones que aún no registraste.</small></div>'+
     '<details class="smart-panel home-details"><summary>Más detalles de tus pagos, ahorros e ingresos</summary><p class="smart-muted">Tu dinero registrado no incluye dinero ajeno, pero sí el IVU que hayas reservado. El estimado para gastos personales no cuenta depósitos pendientes ni ingresos futuros.</p><div class="smart-coverage"><div><strong>Qué parte está cubierta según registros hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">El dinero que falta reservar incluye pagos sin cuenta asignada y cantidades que faltan en cada cuenta. Revisa los gastos que aún no has registrado antes de usar el dinero.</p></div><div class="smart-tiles">'+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile('Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
+  if(liquidity.length){
+    const detail=document.createElement('details');detail.className='smart-panel home-details';
+    const summary=document.createElement('summary');summary.textContent='Cobertura de buckets vinculados';detail.append(summary);
+    const note=document.createElement('p');note.className='smart-muted';note.textContent='Compara banco y registros sin sumar ambos. El saldo bancario no conciliado no aumenta el dinero elegible para redistribuir.';detail.append(note);
+    for(const g of liquidity){const p=document.createElement('p');p.textContent=state.accounts[g.account]+': '+(g.status==='protected'?'Fondos protegidos.':g.status!=='confirmed'?'Saldo por verificar.':'Reserva '+money(g.required)+' · Falta según banco '+money(g.bankGap)+' · Falta según criterio conservador '+money(g.gap)+' · Excedente elegible '+money(g.confirmedSurplus)+'.'+(g.unreconciled!==0?' Revisa la diferencia con tus registros.':''));detail.append(p);}
+    el('home-summary').append(detail);
+  }
   const messages={cashRisk:n=>['Podrías quedarte sin dinero antes de tu próximo cobro','Primer faltante: '+n.day+' · hasta '+amt(n.amount)+' por cubrir. Revisa la proyección.','#home-cash-flow'],bankShortfall:n=>['El banco muestra un faltante adicional',amt(n.amount)+' más de lo que indican tus registros. Revisa los saldos y la propuesta.','#home-redistribution'],bankReview:()=>['Revisa tus saldos bancarios','Hay cuentas vinculadas cuya información no permite confirmar la cobertura.','#bank-connections'],flowReview:()=>['Revisa tu flujo de dinero','La evaluación tiene información incompleta o saldos bancarios inferiores a los registrados. Confirma antes de gastar.','#home-cash-flow'],overdue:n=>['Tienes pagos atrasados',amt(n.amount)+' siguen pendientes. Revisa cuáles pagaste y registra los pagos realizados en el calendario.','#calendar-title'],ivu:n=>['IVU pendiente de remitir',amt(n.amount)+' registrados como obligación; no es ingreso propio. Completa las transferencias y confirma la planilla.','#smart-ivu-section'],setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Elige de dónde pagar tus facturas',amt(n.amount)+' corresponden a pagos sin cuenta asignada. Abre el calendario y selecciona la cuenta que usarás.','#calendar-title'],shortfall:n=>['Te falta dinero por reservar',amt(n.amount)+' faltan para los pagos y reservas registrados. Revisa los próximos vencimientos antes de hacer otros gastos.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Separa dinero para impuestos',amt(n.amount)+' pendientes según tu propia estimación. Añade las cantidades a tus pagos o reservas para tenerlas en cuenta al repartir ingresos.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
   const action=health.action;
   const showRedistribution=(redistribution.proposed>0&&['shortfall','overdue','cashRisk','bankShortfall'].includes(action.kind))||redistribution.bankExtra>0||redistribution.destinationNotes.some(n=>n.uncertain);
@@ -4973,6 +5006,7 @@ el('bank-compare-bucket').addEventListener('change',renderBankComparison);
 function renderBucketBankEvidence(){
  const context=redistributionBankContext();
  const today=localDay();
+ const guidance=new Map(ready&&cloudUser?bucketLiquidityGuidance(state,today,context).map(r=>[r.account,r]):[]);
  for(const node of document.querySelectorAll('[data-bucket-bank]')){
   node.hidden=true;node.replaceChildren();
   if(!context||!ready||!cloudUser)continue;
@@ -4986,6 +5020,10 @@ function renderBucketBankEvidence(){
   const detail=document.createElement('small');detail.textContent=e.status==='stale'?'Saldo desactualizado; no confirma dinero disponible.':e.status==='missing'?'Falta información bancaria.':'Diferencia con registro hasta hoy: '+money(e.current-ledger)+'.';
   const date=document.createElement('small');date.textContent='Consulta: '+(Number.isFinite(Date.parse(e.stamp))?bankDate(e.stamp):'Sin sincronizar')+'.';
   node.append(line,detail,document.createTextNode(' '),date);
+  const g=guidance.get(i);if(!g)continue;
+  const summary=document.createElement('p');summary.className='bucket-purpose';
+  summary.textContent=g.status==='protected'?'Fondos protegidos: excluidos del reparto propio.':g.status!=='confirmed'?'Cobertura por verificar; no se propone usar este saldo.':'Reserva objetivo: '+money(g.required)+' · Falta según banco: '+money(g.bankGap)+' · Falta según criterio conservador: '+money(g.gap)+'.'+(g.unreconciled!==0?' Revisa la diferencia con el registro.':'')+' Excedente elegible para evaluar: '+money(g.confirmedSurplus)+'.';
+  node.append(summary);
  }
 }
 function renderBankOverview(data){
