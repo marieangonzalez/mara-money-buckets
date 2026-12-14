@@ -9,7 +9,9 @@ const realFetch=globalThis.fetch,remote='https://fixture.supabase.co',origin='ht
 const signup=async()=>{const r=await realFetch(local+'/auth/v1/signup',{method:'POST',headers:{apikey:cfg.ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:randomUUID()+'@example.invalid',password:randomUUID()+'aA7!'})});const u=await r.json();assert.ok(u.access_token);return u;};
 const a=await signup(),b=await signup();
 const env={SUPABASE_URL:remote,SUPABASE_ANON_KEY:cfg.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:cfg.SERVICE_ROLE_KEY,PLAID_ENV:'production',PLAID_PRODUCTION_USER_ID:a.user.id,PLAID_PRODUCTION_ORIGIN:origin,PLAID_PRODUCTION_RETURN_PATH:'/index.html',PLAID_PRODUCTION_REDIRECT_URI:origin+'/index.html',PLAID_CLIENT_ID:'fixture',PLAID_PRODUCTION_SECRET:'fixture',PLAID_PRODUCTION_TOKEN_KEY:randomBytes(32).toString('base64')};
-let handler,calls=[],checks=0,exchanges=0,removes=0,institution='ins_1',failCleanup=false,failInfo=false,failBalance=false,failTransactions=false,balanceValue=100;
+let handler,calls=[],checks=0,exchanges=0,removes=0,institution='ins_1',failCleanup=false,failInfo=false,failBalance=false,failTransactions=false,balanceValue=100,timeoutBalance=false;
+const deadlineBySignal=new WeakMap(),nativeTimeout=AbortSignal.timeout.bind(AbortSignal);
+AbortSignal.timeout=ms=>{const signal=nativeTimeout(ms);deadlineBySignal.set(signal,ms);return signal;};
 const token='access-production-FIXTURE-'+randomUUID();
 globalThis.Deno={env:{get:n=>env[n]},serve:fn=>handler=fn};
 globalThis.fetch=async(url,options)=>{
@@ -18,13 +20,14 @@ globalThis.fetch=async(url,options)=>{
  // Any unmocked network call aborts the suite, including Sandbox.
  assert.equal(u.origin,'https://production.plaid.com');calls.push(u.pathname);
  const body=JSON.parse(options.body);assert.equal(body.secret,'fixture');
+ assert.equal(deadlineBySignal.get(options.signal),u.pathname==='/accounts/balance/get'?90000:25000,'Provider-specific deadline');
  let data;
  switch(u.pathname){
  case '/link/token/create':assert.deepEqual(body.products,['transactions']);assert.equal(body.redirect_uri,env.PLAID_PRODUCTION_REDIRECT_URI);data={link_token:'link-production-FIXTURE'};break;
  case '/item/public_token/exchange':exchanges++;data={access_token:token,item_id:'item-'+exchanges};break;
  case '/item/get':data={item:{institution_id:institution}};break;
  case '/institutions/get_by_id':if(failInfo)return Response.json({error_code:'FIXTURE_FAILURE'},{status:400});data={institution:{name:'Banco ficticio'}};break;
- case '/accounts/balance/get':assert.equal(body.access_token,token);if(failBalance)return Response.json({error_code:'FIXTURE_BALANCE_FAILURE'},{status:400});data={accounts:[{account_id:'a',name:'Ficticia',mask:'0000',type:'depository',balances:{current:balanceValue,available:null,iso_currency_code:'USD'}}]};break;
+ case '/accounts/balance/get':assert.equal(body.access_token,token);if(timeoutBalance)throw new DOMException('fixture timed out','TimeoutError');if(failBalance)return Response.json({error_code:'FIXTURE_BALANCE_FAILURE'},{status:400});data={accounts:[{account_id:'a',name:'Ficticia',mask:'0000',type:'depository',balances:{current:balanceValue,available:null,iso_currency_code:'USD'}}]};break;
  case '/transactions/sync':if(failTransactions)return Response.json({error_code:'FIXTURE_TRANSACTIONS_FAILURE'},{status:400});data={added:[{transaction_id:'t',account_id:'a',amount:5,date:'2026-12-10',iso_currency_code:'USD',pending:false}],modified:[],removed:[],has_more:false,next_cursor:'private-cursor'};break;
  case '/item/remove':removes++;if(failCleanup)return Response.json({error_code:'FIXTURE_CLEANUP_FAILURE'},{status:400});data={};break;
  default:throw Error('Unexpected provider endpoint '+u.pathname);
@@ -84,6 +87,14 @@ assert.equal((await call({action:'sync_balance',item_id:firstId})).status,400);
 assert.deepEqual(await getFirst(),transactionOnly);
 assert.equal((await call({action:'sync_balance',item_id:firstId},b.access_token)).status,403);
 failBalance=false;balanceValue=100;
+timeoutBalance=true;
+const callsBeforeTimeout=calls.length;
+const timeoutResult=await call({action:'sync_balance',item_id:firstId});
+assert.equal(timeoutResult.status,400);
+assert.equal(timeoutResult.data.error,'Plaid Production: BALANCE_TIMEOUT');
+assert.deepEqual(calls.slice(callsBeforeTimeout),['/accounts/balance/get'],'No automatic provider retry');
+assert.deepEqual(await getFirst(),transactionOnly,'Timed-out balance refresh preserves previous records');
+timeoutBalance=false;
 const admin=async(path,method='GET',body)=>realFetch(local+'/rest/v1/'+path,{method,headers:{apikey:cfg.SERVICE_ROLE_KEY,Authorization:'Bearer '+cfg.SERVICE_ROLE_KEY,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
 const money={version:1,accounts:['Manual','VegaCoop'],rates:[5000,5000],purposes:['',''],buckets:Array(8).fill(-1),entries:[],expenses:[],opening:[1234,5678],manualTransfers:[],creditCards:[],coupleFinances:[],coupleSavings:null,goalPlan:null,bills:[],billHistory:[],nextRates:null,provisional:false};
 assert.ok((await admin('mara_money_data','POST',{user_id:a.user.id,data:money})).ok);
