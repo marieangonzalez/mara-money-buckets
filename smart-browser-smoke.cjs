@@ -798,6 +798,23 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),quickBefore);
     await page.evaluate(()=>{bankAccess.quick=false;renderBank(bankData);});
     assert.equal(await page.locator('#bank-quick-toolbar').isHidden(),true);
+    await page.evaluate(async()=>{
+      const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
+      const day=localDay(),item=bankData.items[0],account=item.accounts[0];
+      const tx=(id,when,amount)=>({transaction_id:id,account_id:account.account_id,name:'Comercio ficticio',merchant_name:'Comercio ficticio',amount,date:when,iso_currency_code:'USD',pending:false});
+      const doc={items:[{...item,transactions:[tx('prior1',shiftBillDay(day,-15),12),tx('prior2',shiftBillDay(day,-7),15),tx('suggested',day,20)]}]};
+      const plan=bankQuickPlan(doc,state,['prior1','prior2'].map(transaction_id=>({item_id:item.id,transaction_id,kind:'expense',category:'Transporte'})),day,bankQuickPreviewIds(state));
+      state=validate(plan.money);bankAccess.quick=true;renderBank(plan.doc);
+    });
+    await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
+    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Transporte · 2 confirmados/);
+    const learnedBefore=await page.evaluate(()=>JSON.stringify(state));
+    assert.equal(await page.locator('.bank-quick-kind').inputValue(),'');
+    await page.locator('#bank-quick-suggested').click();
+    assert.equal(await page.locator('.bank-quick-kind').inputValue(),'expense');
+    assert.equal(await page.locator('.bank-quick-category').inputValue(),'Transporte');
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Selecting suggested category must not save records');
+    await page.evaluate(()=>{bankAccess.quick=false;});
     await page.evaluate(()=>{state=window.__quickFixture.state;renderBank(window.__quickFixture.bankData);delete window.__quickFixture;});
 
 
