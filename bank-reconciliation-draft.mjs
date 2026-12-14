@@ -221,3 +221,21 @@ export function bankLearnedSuggestion(doc,itemId,transactionId,money,today){
  if(days.size<2||choices.some(c=>JSON.stringify(c)!==JSON.stringify(choices[0])))return null;
  return {...choices[0],count:choices.length};
 }
+
+
+// Explicit user rules are suggestions, not bank instructions. Scope a rule
+// to the exact institution item, account, bucket, direction and merchant.
+export function bankMerchantRuleKey(item,transactionId,money,items,today){
+ const tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
+ if(!tx||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
+ const draft=bankDraft(item,transactionId,money);
+ const merchant=typeof tx.merchant_name==='string'?tx.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
+ if(merchant.length<3||merchant.length>100||/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(merchant))return null;
+ if(['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))return null;
+ const hints=bankPlanningHints(item,transactionId,money,items,today);
+ if(hints.bills.length||hints.paid.length||hints.transfers.length)return null;
+ if(!['income','responsibilities','personal','other'].includes(money.smartFinance?.rules?.find(r=>r.account===draft.account)?.role))return null;
+ if(items.flatMap(i=>(i.accounts||[]).filter(a=>a.bucket===draft.account)).length!==1)return null;
+ if(typeof item.id!=='string'||typeof tx.account_id!=='string')return null;
+ return JSON.stringify([item.id,tx.account_id,draft.account,money.accounts[draft.account],draft.direction,merchant]);
+}
