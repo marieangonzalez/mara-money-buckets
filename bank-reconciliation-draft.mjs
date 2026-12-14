@@ -128,3 +128,55 @@ export function bankPlanningHints(item,transactionId,money,items,today){
  const categories={FOOD_AND_DRINK:'Comida y restaurantes',TRANSPORTATION:'Transporte',GENERAL_MERCHANDISE:'Compras',RENT_AND_UTILITIES:'Vivienda y servicios',MEDICAL:'Salud',ENTERTAINMENT:'Entretenimiento',TRANSFER_IN:'Posible transferencia entrante',TRANSFER_OUT:'Posible transferencia saliente',LOAN_PAYMENTS:'Pago de préstamo o tarjeta'};
  return {bills:bills.slice(0,10),paid:paid.slice(0,10),transfers,category:categories[tx.personal_finance_category?.primary]||null};
 }
+
+// Atomic, user-approved quick review. Input is a list of explicit bank IDs;
+// the server reconstructs every financial record from its own documents.
+// Known same-value payments may coexist only when earlier records retain
+// a valid receipt for a DIFFERENT bank transaction.
+export function bankQuickPlan(doc,money,selections,today,makeId){
+ if(![2,3].includes(money.smartSchema)||!money.smartFinance||!Array.isArray(selections)||selections.length<1||selections.length>25)throw Error('Configura tu perfil y selecciona entre 1 y 25 movimientos.');
+ const clone=v=>JSON.parse(JSON.stringify(v)),next=clone(money),bank=clone(doc),seen=new Set(),rows=[];
+ const eligibleRoles=['income','responsibilities','personal','other'];
+ const validReceipt=(t,record,kind)=>t.decision==='linked'&&!t.removed&&!t.pending&&t.reconciliation?.kind===kind&&t.reconciliation.movementId===record.bankMovementId&&bankLinkCurrent(t.reconciliation,next);
+ for(const request of selections){
+  if(!request||!['sale','income','expense'].includes(request.kind)||typeof request.item_id!=='string'||typeof request.transaction_id!=='string')throw Error('Clasificación inválida.');
+  const key=JSON.stringify([request.item_id,request.transaction_id]);if(seen.has(key))throw Error('Movimiento repetido en la selección.');seen.add(key);
+  const item=bank.items.find(i=>i.id===request.item_id),tx=item?.transactions?.find(t=>t.transaction_id===request.transaction_id);
+  const draft=bankDraft(item,request.transaction_id,next),a=item.accounts.find(a=>a.account_id===tx.account_id);
+  if(a.type!=='depository'||a.balances?.iso_currency_code!=='USD'||bank.items.flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===draft.account)).length!==1||draft.day>today)throw Error('Vínculo o fecha bancaria requiere revisión.');
+  const role=next.smartFinance.rules.find(r=>r.account===draft.account)?.role;
+  if(!eligibleRoles.includes(role)||request.kind==='sale'&&role!=='income'||(request.kind==='expense')!==(draft.direction==='outflow'))throw Error('El propósito de esta cuenta requiere un formulario especializado.');
+  const kind=request.kind==='expense'?'expense':'income',collection=kind==='expense'?'expenses':'entries';
+  if(next[collection].length>=100000)throw Error('Límite de movimientos alcanzado.');
+  // Exclude only amounts of already verified same-direction records; keep
+  // all split-transfer legs, unrelated expenses and manual transfers intact.
+  const receipts=bank.items.flatMap(i=>i.transactions||[]);
+  const comparison={...next,[collection]:next[collection].map(r=>r.bankMovementId&&receipts.some(t=>t.transaction_id!==tx.transaction_id&&validReceipt(t,r,kind))?{...r,amount:0}:r)};
+  const evidence=bankDraft(item,request.transaction_id,comparison);
+  const hints=bankPlanningHints(item,request.transaction_id,comparison,bank.items,today);
+  if(evidence.possibleDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||tx.personal_finance_category?.primary==='LOAN_PAYMENTS')throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
+  // Refuse an orphaned/changed receipt for the same financial facts. Valid
+  // receipts for separate, explicitly selected bank IDs are not duplicates.
+  if(receipts.some(t=>t.reconciliation&&t.reconciliation.account===draft.account&&t.reconciliation.day===draft.day&&t.reconciliation.amount===draft.amount&&t.reconciliation.direction===draft.direction&&!next[collection].some(r=>r.bankMovementId===t.reconciliation.movementId&&validReceipt(t,r,kind))))throw Error('Existe un vínculo anterior que requiere revisión.');
+  let record,parts=null;
+  if(kind==='income'){
+   const rates=draft.day>='2026-11-28'&&next.nextRates?next.nextRates:next.rates;
+   if(!Array.isArray(rates)||rates.length!==next.accounts.length||rates.some((v,i)=>!Number.isInteger(v)||v<0||v>10000||v>0&&(next.removedAccounts?.includes(i)||next.smartFinance.rules.some(r=>r.account===i&&['managed','ivu'].includes(r.role))))||rates.reduce((a,b)=>a+b,0)!==10000)throw Error('Revisa tus porcentajes antes de repartir.');
+   const scaled=rates.map(r=>r*draft.amount);parts=scaled.map(v=>Math.floor(v/10000));
+   const order=parts.map((_,i)=>i).sort((a,b)=>scaled[b]%10000-scaled[a]%10000||a-b);
+   for(const i of order.slice(0,draft.amount-parts.reduce((a,b)=>a+b,0)))parts[i]++;
+   record={day:draft.day,amount:draft.amount,source:draft.account,rates:[...rates],parts,done:rates.map(()=>false),...(request.kind==='sale'?{businessSale:true}:{})};
+  }else{
+   const categories=['Comida y supermercado','Transporte','Vivienda y servicios','Salud','Compras personales','Suscripciones y entretenimiento','Negocio y materiales','Viajes','Deudas y quiebra','Contribuciones','Otros'];
+   if(!categories.includes(request.category))throw Error('Selecciona una categoría de gasto.');
+   record={day:draft.day,amount:draft.amount,account:draft.account,note:String(tx.merchant_name||tx.name||'Movimiento bancario').slice(0,120),category:request.category};
+  }
+  const preview={account:draft.account,day:draft.day,amount:draft.amount,kind:request.kind,category:request.category??null,parts};
+  if(request.expected&&JSON.stringify(request.expected)!==JSON.stringify(preview))throw Error('Los datos del movimiento o reparto cambiaron.');
+  const id=makeId();if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)||[...next.entries,...next.expenses,...next.manualTransfers].some(r=>r.bankMovementId===id))throw Error('Identificador de movimiento inválido.');
+  record.bankMovementId=id;next[collection].push(record);next.smartSchema=3;
+  tx.reconciliation={movementId:id,kind,account:draft.account,bucketName:next.accounts[draft.account],day:draft.day,amount:draft.amount,direction:draft.direction};tx.decision='linked';
+  rows.push(preview);
+ }
+ return {money:next,doc:bank,rows};
+}
