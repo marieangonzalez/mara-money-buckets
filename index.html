@@ -4917,7 +4917,7 @@ async function renderBankReviewHints(rows){
  const owner=cloudUser.id,epoch=cloudEpoch,source=bankData,revision=cloudRevision,financial=state;
  const nodes=[...el('bank-review').querySelectorAll('.bank-review-hint')];
  try{
-  const {bankReviewHint}=await import('./bank-reconciliation-draft.mjs');
+  const {bankReviewHint,bankPlanningHints}=await import('./bank-reconciliation-draft.mjs');
   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||bankData!==source||cloudRevision!==revision||state!==financial||!bankCanRead())return;
   const messages={
    exact:'Posible coincidencia exacta en tu historial. Verifica el movimiento antes de registrarlo.',
@@ -4932,7 +4932,13 @@ async function renderBankReviewHints(rows){
    const node=nodes[i];if(!node?.isConnected)return;
    const hint=bankReviewHint(item,t.transaction_id,state,localDay());
    if(!messages[hint.kind])return;
-   node.textContent=messages[hint.kind];node.dataset.kind=hint.kind;node.hidden=false;
+   const planning=bankPlanningHints(item,t.transaction_id,state,source.items,localDay());
+   const lines=[messages[hint.kind]];
+   if(planning.category)lines.push('Categoría sugerida por el banco: '+planning.category+'.');
+   if(planning.paid.length)lines.push('Posible pago ya registrado en el calendario: '+planning.paid.map(b=>b.name+' ('+b.day+')').join('; ')+'. No vuelvas a marcarlo pagado sin verificar.');
+   if(planning.bills.length)lines.push((planning.bills.length===1?'Posible responsabilidad pendiente: ':'Varias responsabilidades posibles: ')+planning.bills.map(b=>b.name+' · vence '+b.day).join('; ')+'. Confirma el comercio y el importe en Calendario antes de registrar.');
+   if(planning.transfers.length)lines.push((planning.transfers.length===1?'Posible transferencia entre tus cuentas: ':'Varias contrapartes posibles de transferencia: ')+planning.transfers.map(b=>state.accounts[b.account]+' ('+b.day+')').join('; ')+'. Verifica ambos lados; no lo cuentes como ingreso o gasto nuevo sin confirmar.');
+   node.textContent=lines.join(' ');node.dataset.kind=hint.kind;node.hidden=false;
   });
  }catch{/* Comparison is optional; banking remains available. */}
 }
