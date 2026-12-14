@@ -243,3 +243,12 @@ export function bankSpendingInsights(doc,money,today,now=Date.now()){
  recurring.sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name));
  return {month,prior,matchedEnd,current,previous,stale,linkedAccounts,unlinkedAccounts,connected:connected.length,recurring:recurring.slice(0,5),recurringCount:recurring.length,delta:current.classified-previous.classified};
 }
+
+// Transaction-only refresh never claims a new live balance. Shared server/browser cooldown.
+export const bankTransactionInterval=3600000;
+export function bankTransactionDue(item,now=Date.now()){
+ if(item?.status!=='connected'||!Number.isFinite(now))return false;
+ const stamps=[item.synced_at,item.transactions_synced_at,item.transactions_attempt_at].filter(x=>x!==null&&x!==undefined);
+ if(stamps.some(x=>typeof x!=='string'||!Number.isFinite(Date.parse(x))||Date.parse(x)>now))return false;
+ return !stamps.length||now-Math.max(...stamps.map(x=>Date.parse(x)))>=bankTransactionInterval;
+}

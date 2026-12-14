@@ -1,5 +1,5 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
-import {linkBankExisting,bankCategoryContext,classifyBankCategory,confirmBankTransfer} from '../_shared/bank-reconciliation.mjs';
+import {linkBankExisting,bankCategoryContext,classifyBankCategory,confirmBankTransfer,bankTransactionDue} from '../_shared/bank-reconciliation.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 // Second institution is disabled until an operator verifies its exact Plaid ID and Trial capacity.
@@ -62,14 +62,15 @@ Deno.serve(async req=>{
   const pilotMap=env('PLAID_PILOT_MAP_ENABLED')==='true';
   const pilotCategory=env('PLAID_PILOT_CATEGORY_ENABLED')==='true';
   const pilotTransfer=env('PLAID_PILOT_TRANSFER_MATCH_ENABLED')==='true';
+  const pilotAuto=env('PLAID_PILOT_AUTO_TRANSACTIONS_ENABLED')==='true'&&pilotConnect;
   // No financial writes, even if a client bypasses the interface.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_category:pilotCategory,pilot_transfer:pilotTransfer,bank_revision:rows[0]?.revision??null});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_category:pilotCategory,pilot_transfer:pilotTransfer,pilot_auto_transactions:pilotAuto,bank_revision:rows[0]?.revision??null});
   }
-  if(body.action==='confirm_transfer'?!pilotTransfer:body.action==='classify'?!pilotCategory:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='sync_transactions'?!pilotAuto:body.action==='confirm_transfer'?!pilotTransfer:body.action==='classify'?!pilotCategory:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
-  if(!rows.length&&['classify','confirm_transfer'].includes(body.action))return reply({error:'Connection not found'},404);
+  if(!rows.length&&['classify','confirm_transfer','sync_transactions'].includes(body.action))return reply({error:'Connection not found'},404);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0];let doc=row.document;
   if(body.action==='cancel_link') {
@@ -120,7 +121,17 @@ Deno.serve(async req=>{
     const balances=await plaid('/accounts/balance/get',{access_token});
     const result=await collectSync(plaid,access_token,item.cursor);
     item.accounts=balances.accounts.map((a:any)=>{const old=item.accounts.find((x:any)=>x.account_id===a.account_id);return {account_id:a.account_id,name:a.name,mask:a.mask,type:a.type,subtype:a.subtype,balances:a.balances,bucket:old?.bucket ?? null,bucketName:old?.bucketName ?? null};});
-    applySync(item,result);item.synced_at=new Date().toISOString();
+    applySync(item,result);item.synced_at=new Date().toISOString();item.transactions_synced_at=item.synced_at;
+   } else if(body.action==='sync_transactions') {
+    if(body.consent!=='foreground-v1')return reply({error:'Foreground transaction consent required'},400);
+    if(!bankTransactionDue(item))return reply({...sanitized(doc),money_changed:false,bank_revision:row.revision,pilot_auto_transactions:pilotAuto,transaction_sync_skipped:true});
+    // Reserve this hour before contacting Plaid. Concurrent tabs and failures cannot create repeated paid calls.
+    item.transactions_attempt_at=new Date().toISOString();
+    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});row.revision++;
+    const access_token=await crypt(item.token,true);
+    const result=await collectSync(plaid,access_token,item.cursor);
+    applySync(item,result);item.transactions_synced_at=new Date().toISOString();
+    // Do not update item.synced_at or live balances using transaction data.
    } else if(body.action==='confirm_transfer') {
     if(body.bank_revision!==row.revision)throw Error('Reload banking data before matching');
     const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
@@ -168,6 +179,6 @@ Deno.serve(async req=>{
    // Outer catch cleans up the new Item.
    throw e;
   }
-  return reply({...sanitized(doc),money_changed:financial!==null,bank_revision:row.revision+1,pilot_category:pilotCategory,pilot_transfer:pilotTransfer});
+  return reply({...sanitized(doc),money_changed:financial!==null,bank_revision:row.revision+1,pilot_category:pilotCategory,pilot_transfer:pilotTransfer,pilot_auto_transactions:pilotAuto});
  }catch(e){if(exchangedToken){try{await plaid('/item/remove',{access_token:exchangedToken});}catch{return reply({error:'Provider cleanup requires private operator review'},503);}}return reply({error:e instanceof Error?e.message:'Request failed'},400);}
 });

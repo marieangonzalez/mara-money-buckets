@@ -755,6 +755,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.deepEqual(suggestions.matched,{kind:'transfer',account:1});
     assert.match(suggestions.rendered,/No se ha marcado como pagado/);
     assert.equal(suggestions.unchanged,true);
+    const autoChecks=await page.evaluate(async()=>{
+      const {bankTransactionDue}=await import('./bank-reconciliation-draft.mjs'),now=Date.parse('2026-12-14T18:00:00Z');
+      return [bankTransactionDue({status:'connected',synced_at:'2026-12-14T17:00:00Z'},now),bankTransactionDue({status:'connected',synced_at:'2026-12-14T17:00:01Z'},now),bankTransactionDue({status:'connected',transactions_attempt_at:'2026-12-14T17:30:00Z'},now),bankTransactionDue({status:'disconnected'},now),bankTransactionDue({status:'connected',synced_at:'invalid'},now),bankTransactionDue({status:'connected',synced_at:'2026-12-14T19:00:00Z'},now),!!bankAutoConsent];
+    });
+    assert.deepEqual(autoChecks,[true,false,false,false,false,false,false]);
     const payments=await page.evaluate(async()=>{
       const helpers=await import('./bank-reconciliation-draft.mjs'),day='2026-12-13',now=Date.parse('2026-12-13T18:00:00Z');
       let data=extendAccounts(initial(),['Responsabilidades','Ahorros']);
