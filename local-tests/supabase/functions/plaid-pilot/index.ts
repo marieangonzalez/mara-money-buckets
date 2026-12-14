@@ -1,5 +1,6 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
 import {linkBankExisting,bankQuickPlan} from '../_shared/bank-reconciliation.mjs';
+import {quickAdaptiveEntry,validateQuickMoney} from '../_shared/smart-quick-model.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 // Second institution is disabled until an operator verifies its exact Plaid ID and Trial capacity.
@@ -102,7 +103,9 @@ Deno.serve(async req=>{
    const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
    if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
    const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10); // Authorized Puerto Rico pilot.
-   const result=bankQuickPlan(doc,moneyRow.data,body.selections,today,()=>crypto.randomUUID());
+   validateQuickMoney(moneyRow.data);
+   const result=bankQuickPlan(doc,moneyRow.data,body.selections,today,()=>crypto.randomUUID(),quickAdaptiveEntry);
+   validateQuickMoney(result.money);
    doc.items=result.doc.items;financial=result.money;financialRevision=moneyRow.updated_at;
   } else if(body.action==='exchange') {
    if(typeof body.public_token!=='string' || !body.public_token.startsWith('public-production-'))throw Error('Production public token required');
