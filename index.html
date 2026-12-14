@@ -873,7 +873,7 @@ body.cloud-locked #home-overview { display:none; }
 <section id="goal-plan-section" aria-labelledby="goal-plan-title">
 <h3 id="goal-plan-title">Un reparto según tus metas</h3>
 <details class="module-help"><summary>Cómo funciona</summary><p>Indica tus ingresos, los aportes que necesitas y tus metas de ahorro. Revisa una propuesta de porcentajes antes de aplicarla a tus próximos ingresos.</p></details>
-<p id="goal-plan-summary" class="muted"></p>
+<p id="goal-plan-summary" class="muted"></p><p id="goal-review-summary" class="note" role="status" hidden></p><button id="open-profile-goals" type="button" class="secondary" hidden>Revisar propuesta inteligente</button>
 <button id="open-goal-plan" type="button">Planear mis porcentajes</button>
 </section>
 <details id="settings" open>
@@ -1650,8 +1650,8 @@ function profileGoalDraft(data){
   const active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
   const role=i=>cfg.rules.find(r=>r.account===i)?.role||'other';
   const protectedRole=i=>['managed','ivu'].includes(role(i));
-  const annual=active.map(()=>0), totals=data.accounts.map(()=>0);
-  let unassigned=0,oneTime=0;
+  const totals=data.accounts.map(()=>0);
+  let unassigned=0,oneTime=0,conflicts=0,raised=0;
   for(const b of data.bills||[]){
     if(!b.due)continue;
     if(b.account===null||!active.includes(b.account)||protectedRole(b.account)){unassigned++;continue;}
@@ -1663,12 +1663,42 @@ function profileGoalDraft(data){
     const old=data.goalPlan?.items.find(x=>x.account===i);
     const base={account:i,purpose:old?.purpose||data.purposes[i]||purpose[role(i)],kind:'recurring',amount:0,cadence:'monthly',funded:0,months:12};
     if(protectedRole(i))return {...base,externalAmount:old?.externalAmount||0,externalCadence:old?.externalCadence||'monthly',budgetAmount:old?.budgetAmount??null,budgetCadence:old?.budgetCadence||'monthly'};
-    if(old&&(old.amount>0||old.kind==='goal'))return {...old,purpose:base.purpose};
+    if(old?.kind==='goal'){
+      if(totals[i]>0)conflicts++;
+      return {...old,purpose:base.purpose};
+    }
+    if(old&&old.amount>0){
+      const minimum=Math.ceil(totals[i]/fundingPeriods[old.cadence]);
+      if(minimum>old.amount)raised++;
+      return {...old,purpose:base.purpose,amount:Math.max(old.amount,minimum)};
+    }
     return {...base,amount:Math.ceil(totals[i]/12)};
   });
   const eligible=active.filter(i=>!protectedRole(i));
   const remainder=eligible.includes(data.goalPlan?.remainderAccount)?data.goalPlan.remainderAccount:eligible.includes(cfg.overflow)?cfg.overflow:eligible.find(i=>role(i)==='personal')??eligible.find(i=>role(i)==='savings')??-1;
-  return {items,remainderAccount:remainder,income:data.goalPlan?.income||0,cadence:data.goalPlan?.cadence||'monthly',unassigned,oneTime};
+  return {items,remainderAccount:remainder,income:data.goalPlan?.income||0,cadence:data.goalPlan?.cadence||'monthly',unassigned,oneTime,conflicts,raised};
+}
+// Read-only review; never changes approved rates or financial records.
+function profilePlanReview(data,day){
+  if(!data.smartFinance||!data.accounts.length)return null;
+  const draft=profileGoalDraft(data),plan=data.goalPlan;
+  if(!plan)return {kind:'missing',draft};
+  if(draft.remainderAccount<0||draft.conflicts||draft.unassigned)return {kind:'review',draft};
+  let proposal;
+  try{proposal=proposeGoalRates(data,draft);}catch{return {kind:'review',draft};}
+  if(!proposal.feasible)return {kind:'deficit',draft,shortfall:proposal.shortfall};
+  const rates=day>=nextPlanStart&&data.nextRates?data.nextRates:data.rates;
+  const changed=proposal.rates.some((r,i)=>r!==rates[i]);
+  const newAccount=draft.items.some(i=>!plan.items.some(p=>p.account===i.account));
+  return {kind:changed||newAccount||draft.raised||data.provisional?'changed':'current',draft,proposal};
+}
+function profilePlanMessage(review){
+  if(!review)return '';
+  if(review.kind==='missing')return 'Prepara una propuesta con tus ingresos y responsabilidades. Recibir dinero en una cuenta no significa que deba quedarse allí.';
+  if(review.kind==='deficit')return 'Tus compromisos y metas superan el ingreso indicado por '+money(review.shortfall)+' al mes. Revisa el plan antes de gastar.';
+  if(review.kind==='review')return 'Revisa pagos sin cuenta asignada, cuentas protegidas y metas de ahorro que también cubren pagos. No se aplicó ningún cambio.';
+  if(review.kind==='changed')return 'Tus cuentas, compromisos o porcentajes requieren revisión. Calcula una nueva propuesta y apruébala antes de aplicarla.';
+  return 'Tu reparto coincide con la propuesta basada en los datos registrados. Verifica si faltan gastos o metas.';
 }
 function smartProposalInput(data,amount,day,config) {
   const plan=validateSmartConfig(config,data.accounts,data.removedAccounts||[]);
@@ -3558,6 +3588,10 @@ function render(openEntryIndex) {
   el('smart-forecast-open').disabled=!ready||!state.smartFinance||!activeIndices().length;
   el('smart-open').disabled=!ready;el('smart-setup-summary').textContent=state.smartFinance?'Perfil guardado. Puedes revisar tus metas, reservas y propuestas.':'Configura tu perfil y anticipa tus compromisos.';
   el('open-goal-plan').disabled=!ready || !activeIndices().length;
+  const planReview=ready?profilePlanReview(state,localDay()):null;
+  el('goal-review-summary').hidden=!planReview||planReview.kind==='current';
+  el('goal-review-summary').textContent=profilePlanMessage(planReview);
+  el('open-profile-goals').hidden=!planReview||planReview.kind==='current';
   el('goal-plan-summary').textContent=!activeIndices().length?'Crea tus buckets para preparar el reparto.':state.goalPlan?'Tienes un plan personal guardado. Puedes revisar sus importes, plazos y porcentajes.':'Cada persona puede definir sus propios gastos y metas.';
   renderSmartDashboard();
   renderGettingStarted();
@@ -4344,7 +4378,7 @@ function renderAdaptivePreview(){
   const select=el('adaptive-overflow'),previous=select.value;
   select.innerHTML='<option value="default">Usar mi regla guardada</option><option value="retain">Dejar excedente en origen</option>'+options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
   select.value=[...select.options].some(o=>o.value===previous)?previous:'default';
-  el('plan').textContent='Distribución adaptativa según tus metas, reservas y vencimientos. El saldo de origen no incluye este ingreso hasta registrarlo.';
+  el('plan').textContent='Distribución adaptativa según tus metas, reservas y vencimientos. El saldo de origen no incluye este ingreso hasta registrarlo.'+(state.provisional?' Tu reparto habitual es provisional; revisa Planificación > Metas para calcular porcentajes personalizados.':'');
   el('save-entry').textContent='Registrar distribución aprobada';el('save-entry').disabled=true;
   try{
     if(!ready||!cloudUser||cloudConflict)throw Error('Inicia sesión y revisa la sincronización.');
@@ -5583,7 +5617,7 @@ function readGoalForm(){
 function openGoalPlanner(draft=null){
   if(!ready || !cloudUser || !activeIndices().length)return;
   if(cloudWriting || cloudPending || cloudInFlight || cloudFailed)return say('Espera a que tus cambios estén guardados antes de preparar el plan.',true);
-  const plan=draft || state.goalPlan;
+  const plan=draft || state.goalPlan || (state.smartFinance?profileGoalDraft(state):null);
   el('goal-income').value=plan?.income?(plan.income/100).toFixed(2):'';el('goal-profile-hint').textContent='';
   el('goal-income-cadence').value=plan?.cadence || 'monthly';
   el('goal-remainder').innerHTML='<option value="">Selecciona un bucket</option>'+options(activeIndices().filter(i=>!state.smartFinance?.rules.some(r=>r.account===i&&['managed','ivu'].includes(r.role))));
@@ -5602,16 +5636,22 @@ function openGoalPlanner(draft=null){
       +'<label>En cuántos meses quieres completarla<input id="goal-months-'+index+'" type="number" min="1" max="600" step="1" value="'+item.months+'"></label></div></section>';
   }).join('');
   for(const section of el('goal-plan-items').children)updateGoalItemFields(section);
-  invalidateGoalProposal();if(!el('goal-plan-modal').open)el('goal-plan-modal').showModal();el('goal-income').focus();
+  invalidateGoalProposal();if(plan?.conflicts||plan?.unassigned||plan?.oneTime||plan?.raised)el('goal-profile-hint').textContent=profileDraftWarnings(plan);if(!el('goal-plan-modal').open)el('goal-plan-modal').showModal();el('goal-income').focus();
+}
+function profileDraftWarnings(draft){
+ return (draft.raised?'Se elevaron '+draft.raised+' aportes para cubrir el calendario actual. ':'')+(draft.conflicts?'Hay '+draft.conflicts+' metas de ahorro que comparten cuenta con pagos; verifica ambos importes para no omitirlos. ':'')+(draft.unassigned?'Pagos sin cuenta propia asignada: '+draft.unassigned+'. ':'')+(draft.oneTime?'Pagos únicos pendientes: '+draft.oneTime+'. Revísalos en el calendario. ':'');
 }
 el('open-goal-plan').addEventListener('click',()=>openGoalPlanner());
+el('open-profile-goals').addEventListener('click',()=>{
+ try{openGoalPlanner(profileGoalDraft(state));}catch(e){say(e.message,true);}
+});
 el('goal-use-profile').addEventListener('click',()=>{
   try{
     if(!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Guarda tus cambios antes de generar una propuesta.');
     const draft=profileGoalDraft(state),income=el('goal-income').value,cadence=el('goal-income-cadence').value;
     if(!confirm('Preparar un borrador desde tu perfil y calendario. Reemplazará los cambios sin guardar de este formulario, no tus datos guardados. ¿Continuar?'))return;
     openGoalPlanner(draft);if(income.trim()){el('goal-income').value=income;el('goal-income-cadence').value=cadence;}
-    el('goal-profile-hint').textContent='Se conservaron las metas guardadas y se estimaron gastos recurrentes para las cuentas sin metas. Confirma ingresos, importes, contribuciones y ahorros antes de calcular. '+(draft.unassigned?'Pagos sin cuenta propia asignada: '+draft.unassigned+'. ':'')+(draft.oneTime?'Pagos únicos pendientes: '+draft.oneTime+'. Revísalos en el calendario.':'');
+    el('goal-profile-hint').textContent='Se conservaron las metas guardadas y se estimaron gastos recurrentes según el calendario. Confirma ingresos, importes, contribuciones y ahorros antes de calcular. '+profileDraftWarnings(draft);
   }catch(e){el('goal-profile-hint').textContent=e.message;}
 });
 el('goal-plan-import').addEventListener('change',async event=>{
