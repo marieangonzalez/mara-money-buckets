@@ -1,5 +1,5 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
-import {linkBankExisting} from '../_shared/bank-reconciliation.mjs';
+import {linkBankExisting,bankQuickPlan} from '../_shared/bank-reconciliation.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 // Second institution is disabled until an operator verifies its exact Plaid ID and Trial capacity.
@@ -70,10 +70,11 @@ Deno.serve(async req=>{
   const policy=pilotPolicy();
   const pilotMap=env('PLAID_PILOT_MAP_ENABLED')==='true';
   const pilotReview=env('PLAID_PILOT_REVIEW_ENABLED')==='true';
-  // Explicit capabilities; review is off by default and never imports a financial movement.
+  const pilotQuick=pilotReview&&env('PLAID_PILOT_QUICK_REVIEW_ENABLED')==='true';
+  // Financial import needs its own explicit capability in addition to review.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_split_sync:true});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_split_sync:true});
   }
   if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
@@ -95,7 +96,15 @@ Deno.serve(async req=>{
    return reply({link_token:link.link_token,session_id,redirect_uri:redirect});
   }
   let financial=null,financialRevision=null;
-  if(body.action==='exchange') {
+  if(body.action==='review'&&body.kind==='quick_batch'){
+   if(!pilotQuick)return reply({error:'Quick review disabled'},403);
+   if(!Array.isArray(body.selections)||body.selections.some((s:any)=>!s?.expected))throw Error('Approved preview required');
+   const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+   if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
+   const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10); // Authorized Puerto Rico pilot.
+   const result=bankQuickPlan(doc,moneyRow.data,body.selections,today,()=>crypto.randomUUID());
+   doc.items=result.doc.items;financial=result.money;financialRevision=moneyRow.updated_at;
+  } else if(body.action==='exchange') {
    if(typeof body.public_token!=='string' || !body.public_token.startsWith('public-production-'))throw Error('Production public token required');
    if(!doc.link || body.session_id!==doc.link.session_id || Date.now()>doc.link.expires)throw Error('Link expired or consumed');
    const institution=body.institution_id;
