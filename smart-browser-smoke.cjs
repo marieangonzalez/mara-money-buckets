@@ -735,6 +735,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),compareStorage);
     await page.evaluate(()=>{bankAccess=null;renderBank(bankData);});
     assert.equal(await page.locator('#bank-compare-result').textContent(),'');
+    assert.equal(await page.evaluate(()=>bankCanReview()),false,'No review capability without authenticated access');
+    assert.equal(await page.locator('#bank-review select[name=kind]').count(),0,'No review controls when access is missing');
+    await page.evaluate(()=>{bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:true,maxItems:2,map:true,review:false};renderBank(bankData);});
+    assert.equal(await page.locator('#bank-review select[name=kind]').count(),0,'Explicit review capability is required');
+    await page.evaluate(()=>{bankAccess.review=true;renderBank(bankData);});
+    assert.equal(await page.evaluate(()=>bankCanReview()),true);
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
     await page.evaluate(()=>{
       location.hash='banking-title';showView();setBankView('transactions');
@@ -773,6 +779,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-draft-link').isDisabled(),true,'Pending cloud write');
     await page.evaluate(()=>{cloudPending=null;refreshBankDraft();});
     assert.equal(await page.locator('#bank-draft-link').isDisabled(),false,'Unique confirmed match');
+    await page.evaluate(()=>{bankAccess.review=false;refreshBankDraft();});
+    assert.equal(await page.locator('#bank-draft-link').isDisabled(),true,'Revoked review capability blocks the saved draft');
+    await page.evaluate(()=>{bankAccess.review=true;refreshBankDraft();});
+    assert.equal(await page.locator('#bank-draft-link').isDisabled(),false,'Explicit review capability restored');
     await page.evaluate(()=>{bankDraftTicket=null;refreshBankDraft();el('expense').reset();});
     assert.equal(await page.locator('#bank-draft-status').isHidden(),true);
     for(const [anchor,button,modal,close] of [['smart-subbuckets','sub-open','sub-modal','sub-cancel'],['smart-recovery','recovery-open','recovery-modal','recovery-cancel'],['smart-debt','debt-open','debt-modal','debt-cancel'],['smart-payroll','payroll-open','payroll-modal','payroll-cancel'],['smart-business','business-open','business-modal','business-cancel'],['smart-setup-section','smart-open','smart-modal','smart-cancel']]){
