@@ -5106,7 +5106,7 @@ async function renderBankReviewHints(rows){
     const choices=t.amount<0?['sale','income']:['expense'];
     const categoryMap={FOOD_AND_DRINK:'Comida y supermercado',TRANSPORTATION:'Transporte',RENT_AND_UTILITIES:'Vivienda y servicios',MEDICAL:'Salud',ENTERTAINMENT:'Suscripciones y entretenimiento'};
     const suggested=categoryMap[t.personal_finance_category?.primary]||'Otros';
-    const allowed=choices.filter(kind=>{try{bankQuickPlan({items:source.items},financial,[{item_id:item.id,transaction_id:t.transaction_id,kind,category:kind==='expense'?suggested:undefined}],localDay(),()=>crypto.randomUUID());return true;}catch{return false;}});
+    const allowed=choices.filter(kind=>{try{bankQuickPlan({items:source.items},financial,[{item_id:item.id,transaction_id:t.transaction_id,kind,category:kind==='expense'?suggested:undefined}],localDay(),bankQuickPreviewIds(financial));return true;}catch{return false;}});
     if(allowed.length){
      const panel=document.createElement('div');panel.className='bank-quick-row';panel.dataset.item=item.id;panel.dataset.tx=t.transaction_id;panel.dataset.amount=String(Math.round(Math.abs(t.amount)*100));
      const label=document.createElement('label');label.textContent='Registro rápido';
@@ -5237,6 +5237,12 @@ el('bank-items').addEventListener('change',event=>{
   renderBank(result);
  });
 });
+// Temporary IDs are never persisted; the server generates authoritative IDs.
+function bankQuickPreviewIds(data){
+ const used=new Set([...data.entries,...data.expenses,...data.manualTransfers].map(r=>r.bankMovementId).filter(Boolean));
+ let counter=0;
+ return ()=>{let id;do{id='00000000-0000-4000-8000-'+String(++counter).padStart(12,'0');}while(used.has(id));used.add(id);return id;};
+}
 function bankQuickSelection(){
  return [...el('bank-review').querySelectorAll('.bank-quick-row')].flatMap(node=>{
   const kind=node.querySelector('.bank-quick-kind').value;
@@ -5258,7 +5264,7 @@ function confirmBankQuick(single=null){void bankTask(async()=>{
  const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
  const current=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanQuick()&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
  if(!current())throw Error('Los datos cambiaron. Revisa nuevamente.');
- const plan=bankQuickPlan({items:source.items},financial,selections,localDay(),()=>crypto.randomUUID());
+ const plan=bankQuickPlan({items:source.items},financial,selections,localDay(),bankQuickPreviewIds(financial));
  validate(plan.money);
  const totals=financial.accounts.map((_,i)=>sum(plan.rows.map(r=>r.parts?.[i]||0)));
  const detail=plan.rows.map(r=>(r.kind==='expense'?'Gasto: ':'Ingreso: ')+money(r.amount)+' · '+financial.accounts[r.account]+' · '+r.day).join('\n');
