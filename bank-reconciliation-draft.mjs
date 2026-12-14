@@ -134,3 +134,56 @@ export function classifyBankCategory(doc,context,body){
  if(labels.length>5000||rules.length>500)throw Error('Category capacity reached; remove an old label or preference');
  doc.category_labels=labels;doc.category_rules=rules;
 }
+
+// Both posted legs must uniquely match on the same day. Multi-day transfers remain suggestions.
+export function bankTransferPlan(doc,money,itemId,txId,today,now=Date.now()){
+ if(!['2','3'].includes(String(money.smartSchema))||!Array.isArray(doc.items))return null;
+ const permitted=new Set(['income','responsibilities','personal','savings','other']);
+ const candidate=(item,t)=>{
+  if(item.status!=='connected'||!t||!Number.isFinite(Date.parse(item.synced_at))||Date.parse(item.synced_at)>now||now-Date.parse(item.synced_at)>86400000)return null;
+  if(!/\b(transfer|transferencia|traspaso|xfer)\b/i.test(String(t.name||'').normalize('NFKC'))||t.date>today)return null;
+  let d;try{d=bankDraft(item,t.transaction_id,money);}catch{return null;}
+  const a=item.accounts.find(a=>a.account_id===t.account_id);
+  if(a?.type!=='depository'||a.balances?.iso_currency_code!=='USD'||!permitted.has(money.smartFinance?.rules?.find(r=>r.account===d.account)?.role))return null;
+  if(doc.items.flatMap(x=>(x.accounts||[]).filter(a=>a.bucket===d.account)).length!==1)return null;
+  if(doc.items.some(x=>x.transactions?.some(r=>r.reconciliation&&r.transaction_id===t.transaction_id)))return null;
+  if((money.bills||[]).some(b=>b.account===d.account&&b.amount===d.amount&&b.due&&Math.abs(Date.parse(b.due)-Date.parse(d.day))<=3*86400000))return null;
+  if((money.billHistory||[]).some(b=>b.account===d.account&&b.amount===d.amount&&Math.abs(Date.parse(b.day)-Date.parse(d.day))<=3*86400000))return null;
+  if(bankCategoryView(doc,bankCategoryContext(item,t,money)).category)return null;
+  return {item,t,d};
+ };
+ const item=doc.items.find(x=>x.id===itemId),tx=item?.transactions?.find(t=>t.transaction_id===txId);
+ if(!item||!tx)return null;
+ const selected=candidate(item,tx);if(!selected)return null;
+ const opposites=x=>doc.items.flatMap(i=>(i.transactions||[]).map(t=>candidate(i,t)).filter(y=>y&&y.d.account!==x.d.account&&y.d.direction!==x.d.direction&&y.d.amount===x.d.amount&&y.d.day===x.d.day));
+ const matches=opposites(selected);if(matches.length!==1)return null;
+ const other=matches[0],reverse=opposites(other);
+ if(reverse.length!==1||reverse[0].item.id!==selected.item.id||reverse[0].t.transaction_id!==selected.t.transaction_id)return null;
+ const out=selected.d.direction==='outflow'?selected:other,inc=selected.d.direction==='inflow'?selected:other;
+ const om=bankMatches(out.d,money),im=bankMatches(inc.d,money);
+ let index=null;
+ if(om.length||im.length){
+  if(om.length!==1||im.length!==1||om[0].kind!=='transfer'||im[0].kind!=='transfer'||om[0].index!==im[0].index)return null;
+  index=om[0].index;const r=money.manualTransfers[index];
+  if(r.bankMovementId||r.sharedId||r.archived)return null;
+  const remaining={...money,manualTransfers:money.manualTransfers.filter((_,n)=>n!==index)};
+  try{if(bankDraft(out.item,out.t.transaction_id,remaining).possibleDuplicate||bankDraft(inc.item,inc.t.transaction_id,remaining).possibleDuplicate)return null;}catch{return null;}
+ }else if(out.d.possibleDuplicate||inc.d.possibleDuplicate)return null;
+ const plan={kind:index===null?'new':'existing',index,source:out.d.account,destination:inc.d.account,day:out.d.day,amount:out.d.amount,outItem:out.item.id,outTx:out.t.transaction_id,inItem:inc.item.id,inTx:inc.t.transaction_id};
+ return {...plan,signature:JSON.stringify(plan)};
+}
+export function confirmBankTransfer(doc,money,body,today,makeId,now=Date.now()){
+ const plan=bankTransferPlan(doc,money,body.item_id,body.transaction_id,today,now);
+ if(!plan||body.signature!==plan.signature)throw Error('Transfer match changed or ambiguous');
+ const nextDoc=structuredClone(doc),nextMoney=structuredClone(money);
+ let index=plan.index;
+ if(index===null){
+  if(nextMoney.manualTransfers.length>=100000)throw Error('Movement capacity reached');
+  index=nextMoney.manualTransfers.length;
+  nextMoney.manualTransfers.push({source:plan.source,destination:plan.destination,day:plan.day,amount:plan.amount,note:'Transferencia bancaria confirmada'});
+ }
+ for(const [itemId,transaction_id] of [[plan.outItem,plan.outTx],[plan.inItem,plan.inTx]]){
+  linkBankExisting(nextDoc,nextDoc.items.find(x=>x.id===itemId),{transaction_id,match:{kind:'transfer',index}},nextMoney,makeId);
+ }
+ return {doc:nextDoc,money:nextMoney};
+}

@@ -106,6 +106,12 @@ assert.equal((await call({...map,bucket:null,bucket_name:null})).status,200);
 assert.equal((await call({action:'list'})).data.items[0].accounts[0].bucket,null);
 assert.deepEqual(await readMoney(),before);
 env.PLAID_PILOT_CONNECT_ENABLED='true';
+assert.equal((await call({action:'list'})).data.pilot_transfer,false);
+assert.equal((await call({action:'confirm_transfer',item_id:map.item_id})).status,403);
+env.PLAID_PILOT_TRANSFER_MATCH_ENABLED='true';
+assert.equal((await call({action:'confirm_transfer',item_id:map.item_id},b.access_token)).status,403);
+assert.equal((await call({action:'confirm_transfer',item_id:map.item_id,bank_revision:-1})).status,400);
+assert.deepEqual(await readMoney(),before);
 
 assert.equal((await call({action:'disconnect',item_id:done.data.items[1].id})).status,200);
 assert.equal((await call({action:'link'})).status,400,'Revocation does not restore capacity');
