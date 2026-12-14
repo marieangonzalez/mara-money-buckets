@@ -10,7 +10,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await configureAssets(page);
-    await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
+    await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8'),true),true);
+    assert.equal(await page.evaluate(()=>isSecureContext&&!!crypto.subtle),true,'Secure context for bank payment identifier');
     assert.deepEqual(errors,[],'startup');
     await page.evaluate(()=>{
       let d=extendAccounts(initial(),['Origen de prueba','Reserva de prueba']);

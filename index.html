@@ -4859,7 +4859,7 @@ async function bankPaymentMovementId(transactionId){
  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
 }
 async function bankPaymentPlan(data,items,item,t,day,helpers,now=Date.now()){
- if(!item||!t||!helpers||!billDay(day)||t.amount<=0||item.status!=='connected')return null;
+ if(!globalThis.crypto?.subtle||!item||!t||!helpers||!billDay(day)||t.amount<=0||item.status!=='connected')return null;
  const stamp=Date.parse(item.synced_at);
  if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return null;
  let draft;try{draft=helpers.bankDraft(item,t.transaction_id,data);}catch{return null;}
