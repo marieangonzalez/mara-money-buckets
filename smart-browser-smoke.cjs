@@ -730,6 +730,28 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(syncAudit.manualKind,'manual');
     assert.equal(syncAudit.linkedSnapshot,true);
     assert.equal(syncAudit.unchanged,true);
+    const suggestions=await page.evaluate(()=>{
+      const day='2026-12-13',data={accounts:['REG','Ahorros'],removedAccounts:[],smartFinance:{rules:[{account:0,role:'responsibilities'},{account:1,role:'savings'}]},bills:[{id:'phone',name:'T-Mobile',amount:27200,account:0,due:'2026-12-14',category:'Celular'}],billHistory:[]};
+      const a={account_id:'a',type:'depository',bucket:0,bucketName:'REG',balances:{iso_currency_code:'USD'}},b={...a,account_id:'b',bucket:1,bucketName:'Ahorros'};
+      const tx={transaction_id:'tx',account_id:'a',name:'T MOBILE PAYMENT',date:day,amount:272,iso_currency_code:'USD'},item={status:'connected',accounts:[a,b],transactions:[tx]};
+      const before=JSON.stringify([data,item]),suggest=(d=data,x=tx,h={kind:'none'},items=[item])=>bankTransactionSuggestion(d,items,item,x,day,h);
+      const bill=suggest(),ambiguous=suggest({...data,bills:[...data.bills,{...data.bills[0],id:'other'}]}),paid=suggest({...data,billHistory:[{account:0,amount:27200,day}]}),duplicate=suggest(data,tx,{kind:'exact'}),pending=suggest(data,{...tx,pending:true}),different=suggest(data,{...tx,amount:12}),future=suggest(data,{...tx,date:'2026-12-15'}),managed=suggest({...data,bills:[],smartFinance:{rules:[{account:0,role:'managed'}]}});
+      const transfer={...tx,name:'TRANSFER',amount:100},other={...transfer,transaction_id:'other',account_id:'b',amount:-100},matched=suggest({...data,bills:[]},transfer,{kind:'none'},[{...item,transactions:[transfer,other]}]);
+      const panel=document.createElement('div');renderBankSuggestion(panel,bill);
+      return {bill,ambiguous,paid,duplicate,pending,different,future,managed,matched,rendered:panel.textContent,unchanged:before===JSON.stringify([data,item])};
+    });
+    assert.equal(suggestions.bill.kind,'bill');
+    assert.equal(suggestions.bill.nameMatch,true);
+    assert.equal(suggestions.ambiguous.kind,'billMultiple');
+    assert.equal(suggestions.paid.kind,'paidReview');
+    assert.equal(suggestions.duplicate.kind,'ledgerReview');
+    assert.equal(suggestions.pending.kind,'none');
+    assert.equal(suggestions.future.kind,'none');
+    assert.equal(suggestions.different.kind,'category');
+    assert.equal(suggestions.managed.kind,'restricted');
+    assert.deepEqual(suggestions.matched,{kind:'transfer',account:1});
+    assert.match(suggestions.rendered,/No se ha marcado como pagado/);
+    assert.equal(suggestions.unchanged,true);
     assert.equal(await page.evaluate(()=>bankCanConnect()),false);
     assert.equal(await page.locator('[data-bank-map]').isDisabled(),false);
     assert.equal(await page.locator('#bank-compare-bucket').inputValue(),'0');

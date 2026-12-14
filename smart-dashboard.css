@@ -555,3 +555,5 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .bucket-health-mini .bucket-health-warning{color:#94323e}
 .bucket-health-mini small{color:#62556b;font-size:.75rem}
 .bucket-health-mini span{font-weight:600}
+
+.bank-suggestion{padding:9px 10px;border-radius:9px;background:#f6eff9;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}.bank-suggestion[hidden]{display:none!important}.bank-suggestion p{margin:0 0 4px}.bank-suggestion a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
