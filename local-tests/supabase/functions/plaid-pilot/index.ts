@@ -64,9 +64,9 @@ Deno.serve(async req=>{
   // Explicit capabilities; review is off by default and never imports a financial movement.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_split_sync:true});
   }
-  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0],doc=row.document;
@@ -113,12 +113,25 @@ Deno.serve(async req=>{
    if(!item) return reply({error:'Connection not found'},404);
    // A saved encrypted token must remain revocable after partial exchange failure.
    if(item.status!=='connected' && !(body.action==='disconnect' && item.token))throw Error('Institution disconnected; private operator review required');
-   if(body.action==='sync') {
+   if(['sync','sync_balance','sync_transactions'].includes(body.action)) {
     const access_token=await crypt(item.token,true);
-    const balances=await plaid('/accounts/balance/get',{access_token});
-    const result=await collectSync(plaid,access_token,item.cursor);
-    item.accounts=balances.accounts.map((a:any)=>{const old=item.accounts.find((x:any)=>x.account_id===a.account_id);return {account_id:a.account_id,name:a.name,mask:a.mask,type:a.type,subtype:a.subtype,balances:a.balances,bucket:old?.bucket ?? null,bucketName:old?.bucketName ?? null};});
-    applySync(item,result);item.synced_at=new Date().toISOString();
+    // Legacy timestamps are copied once before either independent refresh.
+    // A transaction-only refresh must never make cached bank balances appear fresh.
+    if(!Object.hasOwn(item,'balance_synced_at'))item.balance_synced_at=item.synced_at??null;
+    if(!Object.hasOwn(item,'transactions_synced_at'))item.transactions_synced_at=item.synced_at??null;
+    if(body.action!=='sync_transactions'){
+     const balances=await plaid('/accounts/balance/get',{access_token});
+     if(!Array.isArray(balances.accounts)||balances.accounts.some((a:any)=>typeof a.account_id!=='string'||!a.balances))throw Error('Incomplete bank balance response');
+     item.accounts=balances.accounts.map((a:any)=>{const old=item.accounts.find((x:any)=>x.account_id===a.account_id);return {account_id:a.account_id,name:a.name,mask:a.mask,type:a.type,subtype:a.subtype,balances:a.balances,bucket:old?.bucket ?? null,bucketName:old?.bucketName ?? null};});
+     item.balance_synced_at=new Date().toISOString();
+    }
+    if(body.action!=='sync_balance'){
+     const result=await collectSync(plaid,access_token,item.cursor);
+     applySync(item,result);item.transactions_synced_at=new Date().toISOString();
+    }
+    // Keep the combined timestamp compatible with older clients, but never
+    // advance it for a transaction-only call.
+    if(body.action!=='sync_transactions')item.synced_at=item.balance_synced_at;
    } else if(body.action==='map' || body.action==='review') {
     const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
     if(!moneyRow)throw Error('Create a bucket first');
