@@ -133,12 +133,19 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const fullyCovered=smartRedistributionPlan({...data,opening:[100000,25000,30000,100000,100000,100000,100000,100000]},day);
       renderRedistribution(data,day,d);
       const rendered=el('home-redistribution-content').textContent;
+      el('home-redistribution').open=true;el('recovery-target-details').open=true;
+      el('redistribution-destination-details').open=true;
+      el('recovery-next-pay').value=shiftBillDay(day,1);el('recovery-pay-cadence').value='14';
+      el('recovery-next-pay').dispatchEvent(new Event('change'));
+      el('recovery-next-pay').focus();
+      renderRedistribution(data,day,d);
+      const recoveryPreserved=el('recovery-target-details').open&&el('redistribution-destination-details').open&&el('recovery-next-pay').value===shiftBillDay(day,1)&&el('recovery-pay-cadence').value==='14'&&el('recovery-pay-target').textContent.includes('Reserva orientativa por cobro');
       const shown=!el('home-redistribution').hidden;
       const summary=el('home-redistribution-summary').textContent;
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destNegative,negativeFlow,lostAccess,expiryChanged,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,healthRisk,healthReview,healthBoth,healthUnchanged,spendSafe,spendRisk,spendProtected,spendBank,spendGoal,spendExisting,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destNegative,negativeFlow,lostAccess,expiryChanged,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,healthRisk,healthReview,healthBoth,healthUnchanged,spendSafe,spendRisk,spendProtected,spendBank,spendGoal,spendExisting,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,recoveryPreserved,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -227,6 +234,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.shown,true);
     assert.match(redistribution.rendered,/Ingreso disponible → Pago temprano/);
     assert.equal(redistribution.unchanged,true);
+    assert.equal(redistribution.recoveryPreserved,true);
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
@@ -801,6 +809,24 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }
     await page.evaluate(()=>{location.hash='banking-title';showView();setBankView('transactions');el('bank-filter-details').open=true;});
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
+    // Use the actual browser at the smallest supported viewport, with independent synthetic data.
+    await page.setViewportSize({width:320,height:844});
+    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];location.hash='inicio';let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-cash-flow').open=true;el('home-redistribution').open=true;el('recovery-target-details').open=true;return JSON.stringify(state);});
+    await page.locator('#home-cash-flow-payday').fill(await page.evaluate(()=>shiftBillDay(localDay(),5)));
+    await page.locator('#recovery-next-pay').fill(await page.evaluate(()=>shiftBillDay(localDay(),1)));
+    await page.locator('#recovery-pay-cadence').selectOption('14');
+    for(const id of ['home-cash-flow','home-redistribution']){
+     assert.equal(await page.locator('#'+id).evaluate(e=>e.scrollWidth<=e.clientWidth+2),true,id+' at 320px');
+    }
+    assert.equal(await page.locator('#recovery-pay-cadence').evaluate(e=>e.getBoundingClientRect().height>=44),true);
+    await page.evaluate(()=>{location.hash='spending';showView();el('spending-protection').open=true;});
+    await page.locator('#spending-protection-account').selectOption('0');
+    await page.locator('#spending-protection-amount').fill('100.00');
+    assert.equal(await page.locator('#spending-protection').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true,'purchase panel at 320px');
+    assert.equal(await page.locator('#spending-protection-amount').evaluate(e=>e.getBoundingClientRect().height>=44),true);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeMobile,'simulations do not save');
+    await page.evaluate(()=>{state=window.mobileAuditState;delete window.mobileAuditState;clearPrePayday();clearRedistribution();clearSpendingProtection();location.hash='inicio';render();showView();});
+    await page.setViewportSize({width,height:844});
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
     assert.equal(await page.locator('#home-summary').innerText(),'');
     assert.equal(await page.locator('#home-diagnosis').count(),0);
