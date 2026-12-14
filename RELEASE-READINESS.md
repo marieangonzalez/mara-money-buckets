@@ -35,3 +35,20 @@ Orden de migración de producción (solo tras respaldo privado verificado): prim
 ## Revisión móvil y accesibilidad de las funciones preventivas
 - PR #53 y la integración anterior aprobaron los cuatro jobs. #53 integrado en 1ae2ddd9fc6a318e961b87c1a754fb6f4a4070ef.
 - Auditoría del código de paneles de flujo, redistribución, recuperación y compras: conservación de fecha, frecuencia, panel abierto y foco durante una actualización del diagnóstico; selector nativo de cuentas sin reconstrucción innecesaria; limpieza al cerrar sesión; controles de 44 px, foco visible y diseño adaptable para 320 px. Nuevos casos sintéticos Chromium/WebKit pendientes de CI. No se declara conformidad WCAG ni se sustituye una prueba de dispositivo físico.
+
+## Candidato final: ensayo reproducible, sin despliegue
+- PR #54: lógica, guard y Supabase local aprobados en la primera ejecución; el test de navegador alcanzó las verificaciones móviles, pero la navegación de la prueba alteró las preferencias del tutorial antes de su prueba de regresión. Se aisló el ensayo móvil al final de la suite en b856693eb9d25acfc023ea6e7064a20f9711d34c. Su nueva ejecución 49191493167 sigue pendiente; no fusionar #54 hasta verificarla.
+- El workflow de ensayo se ejecutará también para esta rama candidata y los merges en integración. Verifica identidad de migraciones, respaldo/restauración sintéticos, aislamiento RLS, privilegios de RPC y hash de registros antes/después de las pruebas. El paquete debe contener exactamente los 19 archivos públicos permitidos y su manifiesto de checksums; verifica también manifest PWA e iconos. No contiene exportaciones ni archivos de servidor. No se publica ningún artefacto al sitio.
+
+### Puertas finales (no marcar completadas por inferencia)
+| Puerta | Evidencia necesaria |
+|---|---|
+| Revisión móvil integrada | PR #54 aprobado y fusionado en desarrollo |
+| CI del candidato exacto | 4 jobs aprobados y 2 del ensayo de publicación, después del merge final |
+| Producción: respaldo | Confirmación privada de respaldo recuperable y ensayo aislado del proyecto real |
+| Producción: catálogo | Verificar migraciones realmente instaladas, RLS, guard y RPC; no leer saldos ni movimientos |
+| Prueba de usuario | Cuenta propia de prueba, sin usar cuentas de familiares; Safari iPhone y Android, login, guardado, restauración de respaldo, navegación y cierre de sesión |
+| Banca piloto | Confirmar autorización de servidor, disponibilidad de instituciones, OAuth de móvil y actualización efectiva de balances; mantener acceso general deshabilitado |
+| Publicación | Aprobación expresa, revisión de paquete y orden de migración; sin reset ni cambios en cuentas de terceros |
+
+El ensayo en CI no constituye respaldo de producción. Si el respaldo, compatibilidad o autorización no se confirman, mantener PR #11 en borrador. No ejecutar db push ni fusionar main como parte de la preparación.
