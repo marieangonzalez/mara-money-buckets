@@ -178,3 +178,19 @@ console.log('Learned suggestions require consistent, independently confirmed mer
   assert.equal(JSON.stringify(quickMoney),JSON.stringify(JSON.parse(quickBefore).quickMoney));
  }
  console.log('Unpaired provider transfer and loan quick-review guards passed');
+
+
+import {bankMerchantRuleKey} from './bank-reconciliation-draft.mjs';
+const ruleKey=(i=learnedDoc.items[0],m=quickMoney,items=[i])=>bankMerchantRuleKey(i,'l3',m,items,'2026-12-14');
+const key=ruleKey();
+assert.deepEqual(JSON.parse(key),['quick','a',0,'Negocio','outflow','tienda de prueba']);
+const rulePatch=p=>({...learnedDoc.items[0],transactions:learnedDoc.items[0].transactions.map(t=>t.transaction_id==='l3'?{...t,...p}:t)});
+assert.equal(ruleKey(rulePatch({merchant_name:'  TIENDA   DE PRUEBA '})),key);
+assert.notEqual(ruleKey(rulePatch({amount:-20})),key);
+assert.notEqual(ruleKey({...learnedDoc.items[0],id:'other'}),key);
+for(const p of [{pending:true},{removed:true},{merchant_name:'ATH Móvil'},{merchant_name:'Deposit'},{merchant_name:null},{personal_finance_category:{primary:'TRANSFER_IN'}},{personal_finance_category:{primary:'LOAN_PAYMENTS'}}])assert.equal(ruleKey(rulePatch(p)),null);
+assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,smartFinance:{rules:[{account:0,role:'managed'}]}}),null);
+assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,bills:[{id:'r',name:'Pago',account:0,amount:2000,due:'2026-12-14'}]}),null);
+assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,expenses:[{day:'2026-12-14',amount:2000,account:0}]}),null);
+assert.equal(ruleKey(learnedDoc.items[0],quickMoney,[learnedDoc.items[0],{...learnedDoc.items[0],id:'duplicate'}]),null);
+console.log('Merchant rule scope and protected/ambiguous movement guards passed');
