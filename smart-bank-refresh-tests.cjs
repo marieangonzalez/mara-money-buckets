@@ -1,0 +1,27 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const code=fs.readFileSync(__dirname+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const model=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\nreturn {refreshConnectedBanks,linkedBucketEvidence};')();
+(async()=>{
+ const calls=[],renders=[],fixture={items:[{id:'A',status:'connected'},{id:'B',status:'connected'},{id:'C',status:'disconnected'}]};
+ const result=await model.refreshConnectedBanks({request:async b=>{calls.push(b.action+':'+(b.item_id||''));if(b.item_id==='A')throw Error('fixture');return fixture;},canSync:()=>true,isCurrent:()=>true,onData:d=>renders.push(d)});
+ assert.deepEqual(result,{mode:'complete',updated:1,failed:1,total:2});
+ assert.deepEqual(calls,['list:','sync:A','sync:B']);assert.equal(renders.length,2);
+ calls.length=0;
+ const ro=await model.refreshConnectedBanks({request:async b=>{calls.push(b.action);return fixture;},canSync:()=>false,isCurrent:()=>true,onData:()=>{}});
+ assert.equal(ro.mode,'readOnly');assert.deepEqual(calls,['list']);
+ let current=true;
+ await assert.rejects(model.refreshConnectedBanks({request:async()=>{current=false;return fixture;},canSync:()=>true,isCurrent:()=>current,onData:()=>assert.fail('stale session rendered')}),/sesión cambió/);
+ const data={accounts:['Personal','Responsabilidades'],removedAccounts:[]},stamp='2026-12-14T00:00:00Z',now=Date.parse(stamp)+1000;
+ const a={bucket:0,bucketName:'Personal',type:'depository',balances:{iso_currency_code:'USD',current:200.25,available:125.5}};
+ const items=[{status:'connected',synced_at:stamp,accounts:[a]}],snapshot=JSON.stringify(items);
+ assert.deepEqual(model.linkedBucketEvidence(data,0,items,now),{status:'fresh',current:20025,available:12550,stamp});
+ assert.equal(model.linkedBucketEvidence(data,0,items,now+86400001).status,'stale');
+ assert.equal(model.linkedBucketEvidence(data,1,items,now),null);
+ assert.equal(model.linkedBucketEvidence({...data,accounts:['Nuevo nombre','Responsabilidades']},0,items,now).status,'review');
+ assert.equal(model.linkedBucketEvidence(data,0,[...items,...items],now).status,'review');
+ assert.equal(model.linkedBucketEvidence({...data,removedAccounts:[0]},0,items,now),null);
+ assert.equal(model.linkedBucketEvidence(data,0,[{...items[0],accounts:[{...a,balances:{...a.balances,current:null}}]}],now).status,'missing');
+ assert.equal(JSON.stringify(items),snapshot);
+ console.log('14 comprobaciones de actualización bancaria y evidencia superadas');
+})().catch(e=>{console.error(e);process.exitCode=1;});
