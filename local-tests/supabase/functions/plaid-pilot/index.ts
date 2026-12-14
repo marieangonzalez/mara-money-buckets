@@ -60,12 +60,13 @@ Deno.serve(async req=>{
   const pilotConnect=env('PLAID_PILOT_CONNECT_ENABLED')==='true';
   const policy=pilotPolicy();
   const pilotMap=env('PLAID_PILOT_MAP_ENABLED')==='true';
-  // No financial writes, even if a client bypasses the interface.
+  const pilotReview=env('PLAID_PILOT_REVIEW_ENABLED')==='true';
+  // Explicit capabilities; review is off by default and never imports a financial movement.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview});
   }
-  if(body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0],doc=row.document;
