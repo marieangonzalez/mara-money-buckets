@@ -382,6 +382,11 @@ main :is(h2,h3,h4) { -webkit-text-stroke:0; text-shadow:none; text-transform:non
 body.cloud-locked main > #inicio { display:block !important; }
 body.cloud-locked #home-overview { display:none; }
 .bucket-modal [hidden] { display:none !important; }
+  .bank-quick-row{display:grid;gap:6px;margin:-6px 0 10px;padding:10px;border:1px solid currentColor;border-radius:12px;}
+  .bank-quick-row[hidden],#bank-quick-toolbar[hidden]{display:none!important;}
+  .bank-quick-row label{margin:0;font-size:.86rem;}
+  .bank-quick-row select{margin:4px 0 0;width:100%;}
+  #bank-quick-toolbar{position:sticky;top:0;z-index:2;background:var(--surface,#fff);padding:8px;border-radius:10px;}
 </style>
 <link rel="stylesheet" href="academic.css">
 <link rel="stylesheet" href="smart-dashboard.css">
@@ -5104,7 +5109,8 @@ async function renderBankReviewHints(rows){
      const select=document.createElement('select');select.className='bank-quick-kind';select.append(new Option('Selecciona el tipo',''),...allowed.map(k=>new Option({sale:'Venta sin IVU · repartir',income:'Ingreso propio · repartir',expense:'Gasto personal ordinario'}[k],k)));
      label.append(select);panel.append(label);
      if(allowed.includes('expense')){const cat=document.createElement('label');cat.textContent='Categoría';const field=document.createElement('select');field.className='bank-quick-category';field.append(...expenseCategories.map(c=>new Option(c,c)));field.value=suggested;cat.append(field);panel.append(cat);}
-     node.after(panel);
+     const single=document.createElement('button');single.type='button';single.className='secondary bank-quick-single';single.textContent='Confirmar este movimiento';single.disabled=true;panel.append(single);
+     node.closest('.bank-transaction').after(panel);
     }
    }
    if(bankCanReview()&&planning.bills.length===1){
@@ -5235,15 +5241,16 @@ function bankQuickSelection(){
 }
 function updateBankQuickToolbar(){
  const rows=bankQuickSelection(),enabled=bankCanQuick()&&el('bank-review').querySelector('.bank-quick-row');
+ for(const panel of el('bank-review').querySelectorAll('.bank-quick-row')){panel.hidden=!enabled;panel.querySelector('.bank-quick-single').disabled=!enabled||bankBusy||!panel.querySelector('.bank-quick-kind').value;}
  el('bank-quick-toolbar').hidden=!enabled;
  el('bank-quick-confirm').disabled=!enabled||!rows.length||bankBusy;
  el('bank-quick-count').textContent=rows.length?rows.length+' movimientos seleccionados · '+money(sum(rows.map(r=>r.amount))):'Clasifica los movimientos que deseas registrar juntos. No se guardarán hasta que confirmes.';
 }
 el('bank-review').addEventListener('change',event=>{if(event.target.closest('.bank-quick-row'))updateBankQuickToolbar();});
-el('bank-quick-confirm').addEventListener('click',()=>void bankTask(async()=>{
+function confirmBankQuick(single=null){void bankTask(async()=>{
  if(!bankCanQuick()||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa tus permisos y la sincronización.');
  const owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state,attempt=bankAccessAttempt;
- const selections=bankQuickSelection().map(({amount,...r})=>r);
+ const selections=bankQuickSelection().filter(r=>!single||r.item_id===single.dataset.item&&r.transaction_id===single.dataset.tx).map(({amount,...r})=>r);
  const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
  const current=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanQuick()&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
  if(!current())throw Error('Los datos cambiaron. Revisa nuevamente.');
@@ -5266,8 +5273,10 @@ el('bank-quick-confirm').addEventListener('click',()=>void bankTask(async()=>{
   if(ready&&cloudUser?.id===owner)await cloudLoad(cloudUser,null);
   throw Error('Revisa los movimientos actualizados antes de volver a intentar. '+e.message);
  }finally{bankReviewWriting=false;updateBankQuickToolbar();}
-}));
+});}
+el('bank-quick-confirm').addEventListener('click',()=>confirmBankQuick());
 el('bank-review').addEventListener('click',event=>{
+ const single=event.target.closest('.bank-quick-single');if(single){confirmBankQuick(single.closest('.bank-quick-row'));return;}
  const button=event.target.closest('[data-bank-calendar]');if(!button)return;
  void bankTask(async()=>{
   if(!bankCanReview()||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa el permiso y el guardado antes de conciliar.');
