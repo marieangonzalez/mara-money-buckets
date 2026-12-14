@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: |
+          node local-tests/generate-quick-model.cjs --check
           for file in smart-*-tests.cjs; do node "$file" || exit 1; done
           node local-tests/plaid-core-tests.mjs
           node local-tests/package-release.cjs "$RUNNER_TEMP/release-check"
