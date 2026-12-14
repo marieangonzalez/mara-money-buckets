@@ -185,3 +185,39 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
  }
  return {money:next,doc:bank,rows};
 }
+
+// Learn suggestions only from still-valid, user-confirmed records on the same
+// mapped bank account. Never infer a payer from generic deposit descriptions.
+export function bankLearnedSuggestion(doc,itemId,transactionId,money,today){
+ const item=doc.items.find(i=>i.id===itemId),tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
+ if(!tx||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
+ const draft=bankDraft(item,transactionId,money);
+ const merchant=t=>typeof t.merchant_name==='string'?t.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
+ const name=merchant(tx);
+ if(name.length<3||name.length>100||/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(name))return null;
+ const hints=bankPlanningHints(item,transactionId,money,doc.items,today);
+ if(hints.bills.length||hints.paid.length||hints.transfers.length||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))return null;
+ const candidates=item.transactions.filter(t=>t.transaction_id!==transactionId&&t.account_id===tx.account_id&&merchant(t)===name&&Math.sign(t.amount)===Math.sign(tx.amount)&&t.iso_currency_code==='USD'&&!t.pending&&!t.removed&&typeof t.date==='string'&&t.date<draft.day&&Date.parse(draft.day)-Date.parse(t.date)<=90*86400000);
+ const choices=[],ids=new Set(),days=new Set();
+ for(const t of candidates){
+  if(t.decision==='ignore'||t.decision==='changed'||t.reconciliationHistory?.length)return null;
+  if(t.decision!=='linked')continue;
+  const receipt=t.reconciliation;
+  if(!receipt||receipt.account!==draft.account||receipt.direction!==draft.direction||receipt.day!==t.date||receipt.amount!==Math.round(Math.abs(t.amount)*100)||!bankLinkCurrent(receipt,money))return null;
+  if(ids.has(receipt.movementId))return null;
+  ids.add(receipt.movementId);
+  let choice;
+  if(receipt.kind==='income'){
+   const record=money.entries.find(r=>r.bankMovementId===receipt.movementId);
+   if(record.external||record.ivu||record.invoiceId)return null;
+   choice={kind:record.businessSale?'sale':'income'};
+  }else if(receipt.kind==='expense'){
+   const record=money.expenses.find(r=>r.bankMovementId===receipt.movementId);
+   if(record.shared||record.ivuPayment||record.stock||record.businessExpense||!record.category||['Deudas y quiebra','Contribuciones'].includes(record.category))return null;
+   choice={kind:'expense',category:record.category};
+  }else return null;
+  days.add(t.date);choices.push(choice);
+ }
+ if(days.size<2||choices.some(c=>JSON.stringify(c)!==JSON.stringify(choices[0])))return null;
+ return {...choices[0],count:choices.length};
+}
