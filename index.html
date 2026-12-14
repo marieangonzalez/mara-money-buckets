@@ -861,7 +861,7 @@ body.cloud-locked #home-overview { display:none; }
 <div id="bank-accounts-panel" data-bank-panel="accounts" hidden><details id="bank-compare-panel" class="smart-panel bank-compare-panel" hidden><summary>Comparar saldo bancario con un bucket</summary><p class="muted">Consulta de solo lectura. Selecciona la cuenta y el bucket que deseas comparar. No guarda vínculos ni cambia saldos.</p><div class="bank-compare-fields"><label>Cuenta bancaria<select id="bank-compare-account"><option value="">Selecciona una cuenta</option></select></label><label>Bucket<select id="bank-compare-bucket"><option value="">Selecciona un bucket</option></select></label></div><div id="bank-compare-result" role="status" aria-live="polite"></div></details><div id="bank-items"></div></div>
 <div data-bank-panel="transactions" hidden><div class="bank-search"><label>Buscar<input id="bank-search" type="search" placeholder="Comercio, descripción o importe" autocomplete="off"></label><label>Mostrar<select id="bank-page-size"><option value="10">10 por página</option><option value="25">25 por página</option></select></label></div>
 <details id="bank-filter-details"><summary>Filtros avanzados</summary><div class="bank-filters"><label>Institución<select id="bank-filter-institution"><option value="">Todas</option></select></label><label>Cuenta<select id="bank-filter-account"><option value="">Todas</option></select></label><label>Desde<input type="date" id="bank-filter-from"></label><label>Hasta<input type="date" id="bank-filter-to"></label><label>Estado<select id="bank-filter-status"><option value="">Todos</option><option value="review">Por revisar</option><option value="pending">Pendiente</option><option value="recorded">Registrada</option><option value="changed">Modificada</option><option value="removed">Eliminada</option><option value="existing">Ya existente</option><option value="linked">Conciliada con vínculo</option><option value="ignore">Ignorada</option></select></label><label>Tipo<select id="bank-filter-direction"><option value="">Todos</option><option value="in">Entradas / créditos</option><option value="out">Salidas / débitos</option></select></label></div><button id="bank-clear-filters" type="button" class="secondary">Limpiar filtros</button></details>
-<p id="bank-review-mode" class="muted">Los movimientos recibidos no se registran automáticamente.</p><p id="bank-result-count" role="status" aria-live="polite"></p><div id="bank-quick-toolbar" hidden><p id="bank-quick-count" role="status">Selecciona los movimientos que deseas registrar.</p><button type="button" id="bank-quick-suggested" class="secondary" hidden>Seleccionar sugeridos</button><button type="button" id="bank-quick-confirm" disabled>Revisar selección</button></div><div id="bank-review"></div>
+<p id="bank-review-mode" class="muted">Los movimientos recibidos no se registran automáticamente.</p><p id="bank-result-count" role="status" aria-live="polite"></p><div id="bank-quick-toolbar" hidden><p id="bank-quick-count" role="status">Selecciona los movimientos que deseas registrar.</p><label class="muted"><input type="checkbox" id="bank-quick-learning" checked> Mostrar sugerencias de mi historial</label><button type="button" id="bank-quick-suggested" class="secondary" hidden>Seleccionar sugeridos</button><button type="button" id="bank-quick-confirm" disabled>Revisar selección</button></div><div id="bank-review"></div>
 <div class="bank-pagination"><button id="bank-prev" type="button" class="secondary">Anterior</button><span id="bank-page-label" aria-live="polite"></span><button id="bank-next" type="button" class="secondary">Siguiente</button></div></div>
 </section></section>
 <section class="workspace-group" aria-labelledby="preferences-title">
@@ -5263,12 +5263,18 @@ function bankQuickSelection(){
   return kind?[{item_id:node.dataset.item,transaction_id:node.dataset.tx,kind,...(kind==='expense'?{category:node.querySelector('.bank-quick-category').value}:node.querySelector('.bank-quick-mode')?{mode:node.querySelector('.bank-quick-mode').value}:{}),amount:Number(node.dataset.amount)}]:[];
  });
 }
+function bankLearningEnabled(){
+ if(!cloudUser?.id)return false;
+ try{return localStorage.getItem('msb-bank-learning:'+cloudUser.id)!=='off';}catch{return true;}
+}
 function updateBankQuickToolbar(){
  const rows=bankQuickSelection(),enabled=bankCanQuick()&&el('bank-review').querySelector('.bank-quick-row');
  for(const panel of el('bank-review').querySelectorAll('.bank-quick-row')){panel.hidden=!enabled;panel.querySelector('.bank-quick-single').disabled=!enabled||bankBusy||!panel.querySelector('.bank-quick-kind').value;}
  el('bank-quick-toolbar').hidden=!enabled;
  const suggested=[...el('bank-review').querySelectorAll('.bank-quick-row[data-suggested-kind]')].filter(p=>!p.querySelector('.bank-quick-kind').value);
- el('bank-quick-suggested').hidden=!enabled||!suggested.length;
+ const learning=bankLearningEnabled();el('bank-quick-learning').checked=learning;
+ for(const button of el('bank-review').querySelectorAll('.bank-quick-suggestion'))button.hidden=!learning;
+ el('bank-quick-suggested').hidden=!enabled||!learning||!suggested.length;
  el('bank-quick-suggested').disabled=bankBusy;
  el('bank-quick-suggested').textContent='Seleccionar '+suggested.length+' sugeridos';
  el('bank-quick-confirm').disabled=!enabled||!rows.length||bankBusy;
@@ -5303,12 +5309,17 @@ function confirmBankQuick(single=null){void bankTask(async()=>{
  }finally{bankReviewWriting=false;updateBankQuickToolbar();}
 });}
 function applyBankLearnedSuggestion(panel){
- if(!bankCanQuick()||bankBusy||!panel?.isConnected)return;
+ if(!bankCanQuick()||!bankLearningEnabled()||bankBusy||!panel?.isConnected)return;
  const kind=panel.querySelector('.bank-quick-kind'),category=panel.querySelector('.bank-quick-category');
  if(!panel.dataset.suggestedKind||kind.value||![...kind.options].some(o=>o.value===panel.dataset.suggestedKind))return;
  if(category&&panel.dataset.suggestedCategory)category.value=panel.dataset.suggestedCategory;
  kind.value=panel.dataset.suggestedKind;
 }
+el('bank-quick-learning').addEventListener('change',()=>{
+ if(!bankCanQuick())return;
+ try{localStorage.setItem('msb-bank-learning:'+cloudUser.id,el('bank-quick-learning').checked?'on':'off');}catch{el('bank-message').textContent='No se pudo guardar esta preferencia en el dispositivo.';}
+ updateBankQuickToolbar();
+});
 el('bank-quick-suggested').addEventListener('click',()=>{
  for(const panel of el('bank-review').querySelectorAll('.bank-quick-row[data-suggested-kind]'))applyBankLearnedSuggestion(panel);
  updateBankQuickToolbar();
