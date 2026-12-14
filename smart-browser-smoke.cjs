@@ -822,6 +822,26 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'expense');
     assert.equal(await page.locator('.bank-quick-category').inputValue(),'Transporte');
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Selecting suggested category must not save records');
+
+    await page.locator('.bank-quick-category').selectOption('Salud');
+    await page.locator('.bank-quick-rule-save').click();
+    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Usar mi regla: Salud/);
+    assert.equal(await page.evaluate(()=>readBankRules().length),1);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Saving a rule must not register the transaction');
+    await page.locator('#bank-rule-manager summary').click();
+    await page.locator('#bank-rule-list select').selectOption('Compras personales');
+    await page.locator('#bank-rule-list').getByRole('button',{name:'Guardar cambio'}).click();
+    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Usar mi regla: Compras personales/);
+    await page.evaluate(()=>renderBank(bankData));
+    await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
+    assert.equal(await page.locator('.bank-quick-kind').inputValue(),'','Rules never select transactions automatically');
+    await page.locator('.bank-quick-suggestion').click();
+    assert.equal(await page.locator('.bank-quick-category').inputValue(),'Compras personales');
+    if(!await page.locator('#bank-rule-list select').isVisible())await page.locator('#bank-rule-manager summary').click();
+    await page.locator('#bank-rule-list').getByRole('button',{name:'Eliminar regla'}).click();
+    assert.equal(await page.evaluate(()=>readBankRules().length),0);
+    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Transporte · 2 confirmados/);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Editing and deleting preferences must not change financial data');
     await page.evaluate(()=>{bankAccess.quick=false;});
     await page.evaluate(()=>{state=window.__quickFixture.state;renderBank(window.__quickFixture.bankData);delete window.__quickFixture;});
 
