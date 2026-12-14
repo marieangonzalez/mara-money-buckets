@@ -561,3 +561,5 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .bank-payment-confirm{display:block;width:100%;min-height:44px;white-space:normal;margin-top:6px}.bank-suggestion .bank-payment-confirm{font-size:.85rem}
 
 .bank-category{display:grid;gap:6px;padding:10px;border-radius:9px;background:#f6eff9;font-size:.8rem;min-width:0}.bank-category[hidden]{display:none!important}.bank-category select,.bank-category button{width:100%;min-height:44px}.bank-category small{overflow-wrap:anywhere}
+
+.bank-spending-panel{margin:8px 0}.bank-spending-panel>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.bank-spending-panel #bank-spending-content{padding:8px 0;display:grid;gap:7px;font-size:.82rem}.bank-spending-panel p{margin:0;overflow-wrap:anywhere}.bank-spending-list{list-style:none;padding:0;margin:0;display:grid;gap:4px}.bank-spending-list li{display:flex;justify-content:space-between;gap:12px;padding:7px 5px;border-bottom:1px solid #e8dfeb}.bank-spending-list b{white-space:nowrap}

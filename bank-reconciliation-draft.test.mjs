@@ -130,3 +130,17 @@ console.log('Bank category and scoped merchant learning tests passed');
  assert.equal(JSON.stringify([bank,finance]),original);
  console.log('Transfer matching tests passed');
 }
+
+{
+ const {bankSpendingInsights,bankCategoryContext,classifyBankCategory}=await import('./bank-reconciliation-draft.mjs');
+ const day='2026-12-14',now=Date.parse(day+'T18:00:00Z'),m={accounts:['Own','Protected'],smartFinance:{rules:[{account:0,role:'personal'},{account:1,role:'managed'}]}};
+ const a=(id,bucket)=>({account_id:id,bucket,bucketName:m.accounts[bucket],type:'depository',balances:{iso_currency_code:'USD'}});
+ const tx=(id,date,amount=20,patch={})=>({transaction_id:id,account_id:'own',date,amount,iso_currency_code:'USD',name:'EXAMPLE SHOP',merchant_name:'Example Shop',...patch});
+ const item={id:'bank',status:'connected',synced_at:day+'T17:00:00Z',accounts:[a('own',0),a('protected',1)],transactions:[tx('oct','2026-10-12'),tx('nov','2026-11-12'),tx('dec','2026-12-12'),tx('unclassified','2026-12-13',15),tx('pending','2026-12-13',10,{pending:true}),tx('transfer','2026-12-13',150,{name:'TRANSFER'}),tx('protected','2026-12-13',25,{account_id:'protected'}),tx('removed','2026-12-13',10,{removed:true}),tx('future','2026-12-15',10),tx('income','2026-12-13',-100)]};
+ const doc={items:[item]};for(const r of item.transactions.slice(0,3)){const x=bankCategoryContext(item,r,m);classifyBankCategory(doc,x,{fingerprint:x.fingerprint,category:'Compras personales',preference:'once'});}
+ const before=JSON.stringify([doc,m]),r=bankSpendingInsights(doc,m,day,now);
+ assert.equal(r.current.classified,2000);assert.equal(r.previous.classified,2000);assert.equal(r.current.unclassified,1500);assert.equal(r.current.excluded,17500);assert.equal(r.recurringCount,1);assert.equal(r.delta,0);assert.equal(r.stale,0);assert.equal(r.linkedAccounts,1);assert.equal(r.unlinkedAccounts,1);assert.equal(JSON.stringify([doc,m]),before);
+ const changed=structuredClone(doc);changed.items[0].transactions.find(t=>t.transaction_id==='dec').amount=21;assert.equal(bankSpendingInsights(changed,m,day,now).current.classified,0);
+ const expired=structuredClone(doc);expired.items[0].synced_at='2026-12-10T10:00:00Z';assert.equal(bankSpendingInsights(expired,m,day,now).stale,1);
+ console.log('Bank spending insights tests passed');
+}
