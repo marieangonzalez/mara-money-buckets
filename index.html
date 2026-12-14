@@ -3733,6 +3733,10 @@ function renderSmartDashboard(){
     '<div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall))+'</div>'+
     '<div id="home-diagnosis" class="home-diagnosis" data-status="'+diagnosis.status+'"><strong>'+safe(diagnosisTitle)+'</strong><p>'+safe(diagnosisDetail)+'</p><small>Evaluación de '+d.horizon+' días · no incluye obligaciones que aún no registraste.</small></div>'+
     '<details class="smart-panel home-details"><summary>Más detalles de tus pagos, ahorros e ingresos</summary><p class="smart-muted">Tu dinero registrado no incluye dinero ajeno, pero sí el IVU que hayas reservado. El estimado para gastos personales no cuenta depósitos pendientes ni ingresos futuros.</p><div class="smart-coverage"><div><strong>Qué parte está cubierta según registros hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress><p class="smart-muted">El dinero que falta reservar incluye pagos sin cuenta asignada y cantidades que faltan en cada cuenta. Revisa los gastos que aún no has registrado antes de usar el dinero.</p></div><div class="smart-tiles">'+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile('Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
+  if(bank&&bankCanRead()){
+    const pending=bank.items.filter(i=>i.status==='connected').flatMap(i=>i.transactions||[]).filter(t=>!t.pending&&!t.removed&&!t.recorded&&!t.reconciliation&&bankStatus(t)==='review');
+    if(pending.length){const panel=document.createElement('section');panel.className='smart-panel';const heading=document.createElement('strong');heading.textContent=pending.length+' movimientos bancarios por revisar';const link=document.createElement('a');link.href='#bank-review';link.className='secondary';link.textContent='Revisar movimientos';panel.append(heading,document.createElement('br'),link);el('home-summary').append(panel);}
+  }
   if(liquidity.length){
     const detail=document.createElement('details');detail.className='smart-panel home-details';
     const summary=document.createElement('summary');summary.textContent='Cobertura de buckets vinculados';detail.append(summary);
@@ -5868,7 +5872,7 @@ function showView(event) {
   const view=heading==='calendar-title'?'calendar':heading==='preferences-title'?'settings':heading==='banking-title'?'banking':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
   if(view!=='calendar'&&el('bill-history-modal').open)closeBillHistoryEditor();
   el('inicio').hidden=view!=='home';
-  if(view==='banking'&&ready){renderBank(bankData);if(id==='bank-connections'||id==='bank-accounts-panel')setBankView('accounts');}
+  if(view==='banking'&&ready){renderBank(bankData);if(id==='bank-connections'||id==='bank-accounts-panel')setBankView('accounts');else if(id==='bank-review'){setBankView('transactions');el('bank-filter-status').value='review';bankPage=1;renderBankTransactions();}}
   document.body.classList.toggle('assessment-settings',view==='settings');
   document.body.classList.toggle('assessment-reports',view==='reports');
   document.body.classList.toggle('assessment-calendar',view==='calendar');
