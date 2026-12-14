@@ -777,6 +777,29 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{bankAccess.review=false;renderBank(bankData);});
     assert.equal(await calendarButton.count(),0,'Payment action requires review authorization');
     await page.evaluate(()=>{state=window.__calendarFixture.state;bankAccess.review=true;renderBank(window.__calendarFixture.bankData);delete window.__calendarFixture;});
+    await page.evaluate(()=>{
+      window.__quickFixture={state,bankData};
+      const day=localDay(),item=bankData.items[0],a=item.accounts[0];
+      state=validate({...state,entries:[],expenses:[],manualTransfers:[],billHistory:[],bills:[],smartFinance:{...state.smartFinance,rules:[{account:0,role:'income',target:null,protected:0,priority:0},...state.smartFinance.rules.filter(r=>r.account!==0)]}});
+      bankAccess.quick=true;
+      renderBank({items:[{...item,accounts:[a],transactions:['q1','q2'].map(transaction_id=>({...item.transactions[0],transaction_id,amount:-65,date:day,pending:false}))}]});
+      history.replaceState(null,'','#banking-title');showView();setBankView('transactions');
+    });
+    await page.locator('.bank-quick-row').first().waitFor({state:'visible'});
+    assert.equal(await page.locator('.bank-quick-row').count(),2);
+    await page.locator('.bank-quick-kind').nth(0).selectOption('sale');
+    await page.locator('.bank-quick-kind').nth(1).selectOption('sale');
+    assert.match(await page.locator('#bank-quick-count').innerText(),/2 movimientos seleccionados/);
+    assert.equal(await page.locator('#bank-quick-confirm').isDisabled(),false);
+    const quickBefore=await page.evaluate(()=>JSON.stringify(state));
+    page.once('dialog',d=>d.dismiss());
+    await page.locator('#bank-quick-confirm').click();
+    await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelado'));
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),quickBefore);
+    await page.evaluate(()=>{bankAccess.quick=false;renderBank(bankData);});
+    assert.equal(await page.locator('#bank-quick-toolbar').isHidden(),true);
+    await page.evaluate(()=>{state=window.__quickFixture.state;renderBank(window.__quickFixture.bankData);delete window.__quickFixture;});
+
 
     await page.evaluate(()=>{
       location.hash='banking-title';showView();setBankView('transactions');
