@@ -94,6 +94,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const destLow=destCalc([destItem]),destHigh=destCalc([{...destItem,accounts:[{...destItem.accounts[0],balances:{current:1000,available:1000,iso_currency_code:'USD'}}]}],data);
       const destStale=destCalc([{...destItem,synced_at:'2026-12-11T14:00:00Z'}],data);
       const destCoveredStale=destCalc([{...destItem,synced_at:'2026-12-11T14:00:00Z'}]);
+      const overdrawn={...destItem,accounts:[{...destItem.accounts[0],balances:{current:-50,available:-75,iso_currency_code:'USD'}}]};
+      const destNegative=destCalc([overdrawn]);
+      const negativeFlow=prePaydayCashFlow(coveredData,day,shiftBillDay(day,2),{items:[overdrawn],now});
+      const lostAccess=destCalc([{status:'unavailable',accounts:[{bucket:1}]}]);
+      const beforeExpiry=preventiveFreshnessKey(day,{items:[destItem],now});
+      const afterExpiry=preventiveFreshnessKey(day,{items:[destItem],now:now+86400000});
+      const expiryChanged=beforeExpiry!==afterExpiry;
       const prePay=prePaydayCashFlow(data,day,shiftBillDay(day,3));
       const prePayBank=prePaydayCashFlow(coveredData,day,shiftBillDay(day,2),{items:[destItem],now});
       const prePayStale=prePaydayCashFlow(coveredData,day,shiftBillDay(day,2),{items:[{...destItem,synced_at:'2026-12-11T14:00:00Z'}],now});
@@ -131,7 +138,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,healthRisk,healthReview,healthBoth,healthUnchanged,spendSafe,spendRisk,spendProtected,spendBank,spendGoal,spendExisting,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destNegative,negativeFlow,lostAccess,expiryChanged,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,healthRisk,healthReview,healthBoth,healthUnchanged,spendSafe,spendRisk,spendProtected,spendBank,spendGoal,spendExisting,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -175,6 +182,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.spendGoal.status,'goal');
     assert.equal(redistribution.spendExisting.baselineGap,55000);
     assert.equal(redistribution.destLow.bankExtra,15000);
+    assert.equal(redistribution.destNegative.bankExtra,32500);
+    assert.equal(redistribution.negativeFlow.gap,32500);
+    assert.equal(redistribution.lostAccess.destinationNotes[0].uncertain,true);
+    assert.equal(redistribution.expiryChanged,true);
     assert.equal(redistribution.destLow.before,15000);
     assert.equal(redistribution.destLow.proposed,15000);
     assert.equal(redistribution.destLow.after,0);

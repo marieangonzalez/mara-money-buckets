@@ -2283,7 +2283,7 @@ function cloudMessage(message,error=false,detail='') {
 function cloudLock() {
   resetLearningGuide();
   el('mobile-menu-sheet').close();el('home-alert-count').textContent='';el('home-alerts').open=false;
-  bankAccess=null;bankAccessAttempt++;bankData={items:[]};bankPage=1;updateBankAccess();clearBankComparison();
+  bankAccess=null;bankAccessAttempt++;bankUnavailableBuckets=[];preventiveLastKey='';bankData={items:[]};bankPage=1;updateBankAccess();clearBankComparison();
   el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-next-action-content'])el(id).replaceChildren();
@@ -3160,10 +3160,22 @@ function redistributionBankLimit(data,account,items,now){
  if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
  const cents=Math.floor(Math.min(current,available)*100);
  if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
- return {kind:'bank',limit:Math.max(0,cents)};
+ return {kind:'bank',limit:cents}; // A negative balance is a deficit, not zero.
 }
 function redistributionBankContext(){
- return ready&&cloudUser&&bankCanRead()&&(bankLocal()||bankAuthorized())?{items:bankData.items,now:Date.now()}:null;
+ if(!ready||!cloudUser)return null;
+ if(bankCanRead()&&(bankLocal()||bankAuthorized()))return {items:bankData.items,now:Date.now()};
+ // Keep only bucket indices previously known in this session; never trust cached balances after access loss.
+ return bankUnavailableBuckets.length?{items:[{status:'unavailable',accounts:bankUnavailableBuckets.map(bucket=>({bucket}))}],now:Date.now()}:null;
+}
+function preventiveFreshnessKey(day,bank){
+ return JSON.stringify([day,bank?bank.items.map(item=>[item.status,item.synced_at,Number.isFinite(Date.parse(item.synced_at))&&Date.parse(item.synced_at)<=bank.now&&bank.now-Date.parse(item.synced_at)<=86400000]):null]);
+}
+let preventiveLastKey='';
+function refreshPreventiveFreshness(){
+ if(!ready||document.hidden)return;
+ const key=preventiveFreshnessKey(localDay(),redistributionBankContext());
+ if(key!==preventiveLastKey){renderSmartDashboard();if(adaptiveSelected()&&el('adaptive-recovery').checked)renderPreview();}
 }
 /* Short-term cash-flow check: no future deposits or assumed transfers.
    Bank evidence can reduce starting balances, never increase them. */
@@ -3425,7 +3437,8 @@ function renderSmartDashboard(){
   const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
   if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
-  const redistribution=smartRedistributionPlan(state,day,d,redistributionBankContext());
+  const bank=redistributionBankContext();preventiveLastKey=preventiveFreshnessKey(day,bank);
+  const redistribution=smartRedistributionPlan(state,day,d,bank);
   renderRedistribution(state,day,d,redistribution);
   const flow=renderPrePayday();
   renderSpendingProtection();
@@ -4593,7 +4606,7 @@ updateNavHeight();
 // Global access remains disabled. Pilot capabilities come from authenticated server responses.
 const bankProductionEnabled=false;
 const bankPilotEnabled=true;
-let bankAccess=null,bankAccessAttempt=0;
+let bankAccess=null,bankAccessAttempt=0,bankUnavailableBuckets=[];
 let bankBusy=false, bankLink=null, bankReviewWriting=false,bankData={items:[]},bankDraftTicket=null,bankPage=1;
 const bankPilotReadOnly=()=>!bankLocal()&&bankAuthorized()&&bankPilotEnabled&&!bankProductionEnabled;
 const bankLocal=()=>['localhost','127.0.0.1'].includes(location.hostname) && cloudUrl==='http://127.0.0.1:54321';
@@ -4615,8 +4628,16 @@ function updateBankAccess(){
  el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotPending?'Hay una conexión pendiente de revisión.':pilotFull?'Límite del piloto alcanzado. Tus bancos se administran en Mis bancos.':bankCanConnect()?'Conexión bancaria disponible · '+pilotMax+' institución(es) autorizadas.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
 
 }
+function clearUnavailableBankData(){
+ if(bankLocal())return;
+ if(bankData.items.length)bankUnavailableBuckets=[...new Set(bankData.items.flatMap(i=>i.accounts||[]).map(a=>a.bucket).filter(Number.isInteger))];
+ bankDraftTicket=null;refreshBankDraft();
+ renderBank({items:[]});
+}
 async function bankCheckAccess(){
- const attempt=++bankAccessAttempt;bankAccess=null;updateBankAccess();if(ready)renderSmartDashboard();
+ const attempt=++bankAccessAttempt;bankAccess=null;
+ if(!bankLocal())clearUnavailableBankData();
+ updateBankAccess();if(ready)renderSmartDashboard();
  if(!bankPilotEnabled||!bankCanonical()||!ready||!cloudUser||!cloudClient?.functions)return;
  const epoch=cloudEpoch,user=cloudUser.id;
  try{
@@ -4647,10 +4668,10 @@ function bankReopenForm(item,t){
 const bankLabels={removed:'Eliminada por el banco',pending:'Pendiente',review:'Por revisar',recorded:'Registrada',changed:'Modificada',existing:'Ya existente',linked:'Conciliada con vínculo',ignore:'Ignorada'};
 async function bankRequest(body) {
  if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
- const epoch=cloudEpoch, user=cloudUser.id;
+ const epoch=cloudEpoch, user=cloudUser.id,accessAttempt=bankAccessAttempt;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
- if(epoch!==cloudEpoch || cloudUser?.id!==user)throw Error('La sesión cambió.');
- if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;updateBankAccess();if(ready)renderSmartDashboard();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
+ if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
+ if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;clearUnavailableBankData();updateBankAccess();if(ready)renderSmartDashboard();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
  return data;
 }
 function setBankView(view){
@@ -4773,6 +4794,7 @@ function renderBankTransactions(){
  void renderBankReviewHints(rows.slice(offset,offset+size));
 }
 function renderBank(data){
+ if(bankLocal()||bankAuthorized())bankUnavailableBuckets=[];
  bankData=data;updateBankAccess();
  bankFilterOptions('bank-filter-institution',data.items.map(i=>[i.id,i.institution_name||'Institución ficticia']));
  bankFilterOptions('bank-filter-account',data.items.flatMap(i=>i.accounts.map(a=>[i.id+':'+a.account_id,(i.institution_name||'Institución ficticia')+' · '+a.name])));
@@ -6114,6 +6136,9 @@ document.addEventListener('click',event=>{
   el('cloud-title').focus();
 });
 window.addEventListener('hashchange',showView);
+window.addEventListener('focus',refreshPreventiveFreshness);
+document.addEventListener('visibilitychange',refreshPreventiveFreshness);
+setInterval(refreshPreventiveFreshness,60000);
 showView();
 cloudLock();
 renderSettings();
