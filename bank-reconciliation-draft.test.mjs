@@ -161,3 +161,20 @@ assert.equal(changed(d=>d.doc.items[0].transactions[2].personal_finance_category
 assert.equal(changed(d=>d.money.bills=[{id:'bill',name:'Pago',account:0,amount:2000,due:'2026-12-15'}]),null);
 assert.equal(changed(d=>d.money.expenses.push({day:'2026-12-14',amount:2000,account:0})),null);
 console.log('Learned suggestions require consistent, independently confirmed merchant history');
+
+
+ // Provider-identified transfers must remain in specialized review even
+ // if the other leg is not visible in the connected bank accounts.
+ for(const [id,primary,request] of [
+  ['a1','TRANSFER_IN',selection[0]],
+  ['a3','TRANSFER_OUT',{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}],
+  ['a3','LOAN_PAYMENTS',{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}]
+ ]){
+  const candidate=JSON.parse(JSON.stringify(quickDoc));
+  candidate.items[0].transactions.find(t=>t.transaction_id===id).personal_finance_category={primary};
+  const before=JSON.stringify(candidate);
+  assert.throws(()=>quick(candidate,quickMoney,[request]),/transferencia o pago de responsabilidad/);
+  assert.equal(JSON.stringify(candidate),before);
+  assert.equal(JSON.stringify(quickMoney),JSON.stringify(JSON.parse(quickBefore).quickMoney));
+ }
+ console.log('Unpaired provider transfer and loan quick-review guards passed');
