@@ -82,3 +82,23 @@ assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,date:'2026-12-
 assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,iso_currency_code:'EUR'}]}),{kind:'unsupported'});
 assert.equal(JSON.stringify({hintItem,hintMoney}),hintBefore);
 console.log('Read-only bank review hints passed');
+
+import {bankCategoryContext,bankCategoryView,classifyBankCategory} from './bank-reconciliation-draft.mjs';
+const ca={account_id:'a',type:'depository',bucket:0,bucketName:'Test',balances:{iso_currency_code:'USD'}};
+const ct={...tx,amount:25.45,merchant_name:'Example Shop',name:'EXAMPLE SHOP'};
+const ci={...item,accounts:[ca],transactions:[ct]},cm={...money,smartFinance:{rules:[{account:0,role:'personal'}]}};
+const cx=bankCategoryContext(ci,ct,cm),cd={items:[ci]};assert.ok(cx);
+const cb={fingerprint:cx.fingerprint,category:'Compras personales',preference:'remember'};
+classifyBankCategory(cd,cx,cb);assert.deepEqual(bankCategoryView(cd,cx),{category:'Compras personales',suggested:'Compras personales'});
+const futureContext=bankCategoryContext(ci,{...ct,transaction_id:'next',date:'2026-12-13'},cm);
+assert.deepEqual(bankCategoryView(cd,futureContext),{category:null,suggested:'Compras personales'});
+const changed=bankCategoryContext(ci,{...ct,amount:30},cm);
+assert.deepEqual(bankCategoryView(cd,changed),{category:null,suggested:'Compras personales'});
+const otherCategoryScope=bankCategoryContext({...ci,id:'other'},ct,cm);assert.deepEqual(bankCategoryView(cd,otherCategoryScope),{category:null,suggested:null});
+for(const invalid of [{...ct,pending:true},{...ct,amount:-1},{...ct,removed:true},{...ct,iso_currency_code:'EUR'}])assert.equal(bankCategoryContext(ci,invalid,cm),null);
+assert.equal(bankCategoryContext(ci,ct,{...cm,smartFinance:{rules:[{account:0,role:'managed'}]}}),null);
+assert.throws(()=>classifyBankCategory(cd,cx,{...cb,category:'Invalid'}));
+assert.throws(()=>classifyBankCategory(cd,cx,{...cb,fingerprint:'changed'}));
+const noMerchant=bankCategoryContext(ci,{...ct,merchant_name:null},cm);assert.throws(()=>classifyBankCategory(cd,noMerchant,{...cb,fingerprint:noMerchant.fingerprint}));
+classifyBankCategory(cd,cx,{...cb,category:null,preference:'forget'});assert.deepEqual(bankCategoryView(cd,cx),{category:null,suggested:null});
+console.log('Bank category and scoped merchant learning tests passed');

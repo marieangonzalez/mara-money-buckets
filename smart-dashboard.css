@@ -559,3 +559,5 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .bank-suggestion{padding:9px 10px;border-radius:9px;background:#f6eff9;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}.bank-suggestion[hidden]{display:none!important}.bank-suggestion p{margin:0 0 4px}.bank-suggestion a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 
 .bank-payment-confirm{display:block;width:100%;min-height:44px;white-space:normal;margin-top:6px}.bank-suggestion .bank-payment-confirm{font-size:.85rem}
+
+.bank-category{display:grid;gap:6px;padding:10px;border-radius:9px;background:#f6eff9;font-size:.8rem;min-width:0}.bank-category[hidden]{display:none!important}.bank-category select,.bank-category button{width:100%;min-height:44px}.bank-category small{overflow-wrap:anywhere}

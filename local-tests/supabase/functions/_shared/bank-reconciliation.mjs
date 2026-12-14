@@ -93,3 +93,44 @@ export function bankReviewHint(item,transactionId,money,today){
  if(matches.length===1)return {kind:'exact',movementKind:matches[0].kind};
  return {kind:draft.possibleDuplicate?'near':'none'};
 }
+
+// User-confirmed labels remain separate from the financial ledger and Plaid's original records.
+// A remembered merchant is scoped to the same bank account and named bucket.
+export const bankExpenseCategories=Object.freeze(['Comida y supermercado','Transporte','Vivienda y servicios','Salud','Compras personales','Suscripciones y entretenimiento','Negocio y materiales','Viajes','Deudas y quiebra','Contribuciones','Otros']);
+const merchantKey=t=>typeof t?.merchant_name==='string'&&t.merchant_name.length<=160?t.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
+const categoryArray=(doc,key)=>Array.isArray(doc?.[key])?doc[key]:[];
+export function bankCategoryContext(item,t,money){
+ if(!item||!t||item.status!=='connected'||t.pending||t.removed||t.iso_currency_code!=='USD'||typeof t.amount!=='number'||!Number.isFinite(t.amount)||t.amount<=0||typeof t.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(t.date))return null;
+ const cents=Math.round(t.amount*100);
+ if(!Number.isSafeInteger(cents)||cents<1||cents>100000000||Math.abs(t.amount*100-cents)>0.000001)return null;
+ const date=new Date(t.date+'T00:00:00Z');
+ if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==t.date)return null;
+ const a=item.accounts?.find(x=>x.account_id===t.account_id),i=a?.bucket;
+ if(a?.type!=='depository'||a.balances?.iso_currency_code!=='USD'||!Number.isInteger(i)||i<0||i>=money.accounts.length||money.removedAccounts?.includes(i)||money.accounts[i]!==a.bucketName||['managed','ivu','tax'].includes(money.smartFinance?.rules?.find(r=>r.account===i)?.role))return null;
+ if([item.id,t.transaction_id,a.account_id].some(x=>typeof x!=='string'||!x||x.length>512))return null;
+ const merchant=merchantKey(t);
+ const scope=JSON.stringify([item.id,a.account_id,i,a.bucketName]);
+ const key=JSON.stringify([item.id,t.transaction_id]);
+ const fingerprint=JSON.stringify([scope,t.date,cents,merchant,String(t.name||'').slice(0,512)]);
+ return {scope,key,fingerprint,merchant};
+}
+export function bankCategoryView(doc,context){
+ if(!context)return {category:null,suggested:null};
+ const label=categoryArray(doc,'category_labels').find(r=>r.key===context.key&&r.fingerprint===context.fingerprint&&bankExpenseCategories.includes(r.category));
+ const rule=context.merchant?categoryArray(doc,'category_rules').find(r=>r.scope===context.scope&&r.merchant===context.merchant&&bankExpenseCategories.includes(r.category)):null;
+ return {category:label?.category||null,suggested:rule?.category||null};
+}
+export function classifyBankCategory(doc,context,body){
+ if(!context||body.fingerprint!==context.fingerprint||!(body.category===null||bankExpenseCategories.includes(body.category))||!['once','remember','forget'].includes(body.preference))throw Error('Invalid category or transaction changed');
+ if(body.preference!=='once'&&!context.merchant)throw Error('Merchant unavailable for recurring preference');
+ if(body.preference==='remember'&&body.category===null)throw Error('Choose a category to remember');
+ const labels=categoryArray(doc,'category_labels').filter(r=>r.key!==context.key);
+ let rules=categoryArray(doc,'category_rules');
+ if(body.category!==null)labels.push({key:context.key,fingerprint:context.fingerprint,category:body.category});
+ if(body.preference!=='once'){
+  rules=rules.filter(r=>r.scope!==context.scope||r.merchant!==context.merchant);
+  if(body.preference==='remember')rules.push({scope:context.scope,merchant:context.merchant,category:body.category});
+ }
+ if(labels.length>5000||rules.length>500)throw Error('Category capacity reached; remove an old label or preference');
+ doc.category_labels=labels;doc.category_rules=rules;
+}

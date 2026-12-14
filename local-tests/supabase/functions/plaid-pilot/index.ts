@@ -1,5 +1,5 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
-import {linkBankExisting} from '../_shared/bank-reconciliation.mjs';
+import {linkBankExisting,bankCategoryContext,classifyBankCategory} from '../_shared/bank-reconciliation.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 // Second institution is disabled until an operator verifies its exact Plaid ID and Trial capacity.
@@ -37,7 +37,7 @@ async function crypt(value:string,decrypt=false) {
  const iv=crypto.getRandomValues(new Uint8Array(12)), encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value)));
  return btoa(String.fromCharCode(...iv,...encrypted));
 }
-function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item)};}
+function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item),category_labels:Array.isArray(document.category_labels)?document.category_labels:[],category_rules:Array.isArray(document.category_rules)?document.category_rules:[]};}
 Deno.serve(async req=>{
  const origin=req.headers.get('origin') || '';
  const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:headers(origin)});
@@ -60,13 +60,15 @@ Deno.serve(async req=>{
   const pilotConnect=env('PLAID_PILOT_CONNECT_ENABLED')==='true';
   const policy=pilotPolicy();
   const pilotMap=env('PLAID_PILOT_MAP_ENABLED')==='true';
+  const pilotCategory=env('PLAID_PILOT_CATEGORY_ENABLED')==='true';
   // No financial writes, even if a client bypasses the interface.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_category:pilotCategory,bank_revision:rows[0]?.revision??null});
   }
-  if(body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='classify'?!pilotCategory:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
+  if(!rows.length&&body.action==='classify')return reply({error:'Connection not found'},404);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0],doc=row.document;
   if(body.action==='cancel_link') {
@@ -118,6 +120,12 @@ Deno.serve(async req=>{
     const result=await collectSync(plaid,access_token,item.cursor);
     item.accounts=balances.accounts.map((a:any)=>{const old=item.accounts.find((x:any)=>x.account_id===a.account_id);return {account_id:a.account_id,name:a.name,mask:a.mask,type:a.type,subtype:a.subtype,balances:a.balances,bucket:old?.bucket ?? null,bucketName:old?.bucketName ?? null};});
     applySync(item,result);item.synced_at=new Date().toISOString();
+   } else if(body.action==='classify') {
+    if(body.bank_revision!==row.revision)throw Error('Reload banking data before classifying');
+    const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+    if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before classifying');
+    const tx=item.transactions.find((t:any)=>t.transaction_id===body.transaction_id);
+    classifyBankCategory(doc,bankCategoryContext(item,tx,moneyRow.data),body);
    } else if(body.action==='map' || body.action==='review') {
     const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
     if(!moneyRow)throw Error('Create a bucket first');
@@ -153,6 +161,6 @@ Deno.serve(async req=>{
    // Outer catch cleans up the new Item.
    throw e;
   }
-  return reply({...sanitized(doc),money_changed:financial!==null});
+  return reply({...sanitized(doc),money_changed:financial!==null,bank_revision:row.revision+1,pilot_category:pilotCategory});
  }catch(e){if(exchangedToken){try{await plaid('/item/remove',{access_token:exchangedToken});}catch{return reply({error:'Provider cleanup requires private operator review'},503);}}return reply({error:e instanceof Error?e.message:'Request failed'},400);}
 });
