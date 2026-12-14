@@ -965,7 +965,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Horizonte de responsabilidades (días)<input id="smart-horizon" type="number" min="1" max="90" required value="30"></label><label>Distribución habitual<select id="smart-default-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label>
 </div><div id="smart-section-accounts" data-smart-panel="accounts" hidden>
 <h3>Metas y propósitos de tus cuentas</h3><p class="muted">Las cuentas de terceros deben tener 0% en el reparto habitual. La reserva adicional no debe repetir gastos del calendario. Las metas son límites para nuevas aportaciones, no instrucciones para retirar saldos.</p>
-<button id="smart-suggest-roles" type="button" class="secondary">Sugerir propósitos para mis cuentas</button><p id="smart-role-hint" class="muted" role="status"></p><div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
+<button id="smart-suggest-roles" type="button" class="secondary">Sugerir propósitos, metas y prioridades</button><p id="smart-role-hint" class="muted" role="status"></p><div id="smart-reserve-guidance" aria-live="polite"></div><div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
 <label>Destino del excedente<select id="smart-overflow"></select></label>
 </div><div id="smart-section-tax" data-smart-panel="tax" hidden>
 <h3>Smart Tax · Reserva contributiva anual</h3><p class="muted">Disponible para todos los perfiles. Introduce estimaciones de obligaciones propias y pagos o retenciones que correspondan a esas mismas obligaciones. No incluye impuestos patronales automáticamente. No duplica el calendario.</p>
@@ -1706,6 +1706,33 @@ function linkedBucketEvidence(data,bucket,items,now){
  const current=cents(a.balances.current),available=cents(a.balances.available);
  if(!Number.isFinite(stamp)||!Number.isFinite(now)||stamp>now||now-stamp>86400000)return {status:'stale',current,available,stamp:bankBalanceStamp(item)};
  return {status:current===null?'missing':'fresh',current,available,stamp:bankBalanceStamp(item)};
+}
+// Draft only: use scheduled commitments, not bank balances, to determine a funding target.
+function profileReserveGuidance(data,config,day){
+ const cfg=validateSmartConfig(config,data.accounts,data.removedAccounts||[]);
+ if(!cfg||!billDay(day))throw Error('Revisa tu perfil y la fecha.');
+ const active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
+ const forecast=billForecast(data.bills||[],data.accounts.map(()=>0),data.removedAccounts||[],day,cfg.horizon);
+ const soon=shiftBillDay(day,7);
+ return active.map(i=>{
+  const old=cfg.rules.find(r=>r.account===i)||{account:i,role:'other',target:null,protected:0,priority:0};
+  const suggested=suggestedAccountRole(data.accounts[i],cfg);
+  const role=old.role==='other'&&!['managed','ivu'].includes(suggested)?suggested:old.role;
+  const excluded=['managed','ivu'].includes(role)||['managed','ivu'].includes(suggested);
+  const rows=forecast.rows.filter(r=>r.bill.account===i&&r.count>0);
+  const calendar=sum(rows.map(r=>r.required));
+  const recurring=sum((data.bills||[]).filter(b=>b.account===i&&b.due&&b.frequency!=='once').map(b=>b.amount*(fundingPeriods[b.frequency]||0)));
+  const monthly=Math.ceil(recurring/12);
+  const extra=subBucketExtra(data,i,forecast.rows,true)+subBucketCoupleReserve(data,i);
+  const required=calendar+old.protected+extra;
+  const priority=excluded?old.priority:Math.max(old.priority,rows.some(r=>r.overdue)?90:rows.some(r=>r.bill.due<=soon)?80:calendar?60:monthly?40:role==='tax'?30:role==='personal'?30:role==='savings'?20:role==='income'?10:0);
+  // Preserve existing user limits. For recurring commitments, this is only a
+  // suggested buffer for the selected horizon, not a lifetime savings target.
+  const savedGoal=data.goalPlan?.items.find(g=>g.account===i&&g.kind==='goal');
+  const target=excluded||old.target!==null?old.target:required>0&&required<=maxIncome&&role!=='other'&&role!=='income'&&role!=='personal'&&role!=='savings'?required:!required&&role==='savings'&&savedGoal?savedGoal.amount:null;
+  const rule=excluded?old:{...old,role,target,priority};
+  return {account:i,rule,calendar,monthly,extra,required,overdue:rows.some(r=>r.overdue),soon:rows.some(r=>r.bill.due<=soon),excluded,review:excluded||role==='other'||old.target!==null&&old.target<required||required>maxIncome,changed:JSON.stringify(rule)!==JSON.stringify(old)};
+ });
 }
 function profileGoalDraft(data){
   const cfg=data.smartFinance;
@@ -5912,7 +5939,7 @@ function smartOpen(){
   const p=state.smartFinance;
   el('smart-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="smart-profile-'+k+'"'+(p?.profiles.includes(k)?' checked':'')+'><span>'+safe(label)+'</span></label>').join('');
   for(const k of profileDetailKeys)el('smart-detail-'+k).value=p?.details?.[k]||'unknown';
-  smartActivityVisibility();el('smart-role-hint').textContent='';
+  smartActivityVisibility();el('smart-role-hint').textContent='';el('smart-reserve-guidance').replaceChildren();
   el('smart-jurisdiction').value=p?.jurisdiction||'';el('smart-horizon').value=p?.horizon||30;el('smart-default-allocation').value=p?.allocationMode||'split';
   el('smart-rules').innerHTML=activeIndices().map(i=>{
     const r=p?.rules.find(r=>r.account===i);
@@ -6015,24 +6042,32 @@ el('st-apply-goal').addEventListener('click',()=>{
 
 el('smart-suggest-roles').addEventListener('click',()=>{
  try{
-  const cfg=smartRead();let count=0;
-  for(const i of activeIndices()){
-   const field=el('smart-role-'+i);if(field.value!=='other')continue;
-   const role=suggestedAccountRole(state.accounts[i],cfg);
-   if(role==='other'||['managed','ivu'].includes(role))continue;
-   field.value=role;count++;
+  if(!ready||smartEpoch!==cloudEpoch)return;
+  const cfg=smartRead(),rows=profileReserveGuidance(state,cfg,localDay());
+  const count=rows.filter(r=>r.changed).length;
+  for(const row of rows){
+   const i=row.account,r=row.rule;
+   el('smart-role-'+i).value=r.role;
+   el('smart-target-'+i).value=r.target===null?'':smartDollars(r.target);
+   el('smart-priority-'+i).value=String(r.priority);
   }
-  el('smart-role-hint').textContent=count+' sugerencias en el formulario. Revisa cuentas ambiguas, fondos ajenos e impuesto recaudado manualmente. Guarda para confirmar.';
-  smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Revisa los propósitos antes de guardar.';
- }catch(e){el('smart-role-hint').textContent=e.message;}
+  const panel=el('smart-reserve-guidance');panel.replaceChildren();
+  for(const row of rows){
+   const p=document.createElement('p');p.className='muted';
+   p.textContent=state.accounts[row.account]+': '+(row.excluded?'Fondos protegidos: no se proponen aportes propios.':('Calendario a '+cfg.horizon+' días '+money(row.calendar)+' · Promedio mensual recurrente '+money(row.monthly)+' · Meta '+(row.rule.target===null?'por definir':money(row.rule.target))+' · Prioridad '+row.rule.priority+(row.overdue?' (pagos vencidos)':row.soon?' (próximos 7 días)':'')+(row.review?' · Revisa el propósito o límite existente.':'')+(row.changed?' · Propuesta sin guardar.':'')));
+   panel.append(p);
+  }
+  el('smart-role-hint').textContent=(count?count+' cuentas con ajustes sugeridos.':'Tus cuentas no necesitan ajustes automáticos con los datos disponibles.')+' Las metas de compromisos cubren el horizonte elegido; no duplican la reserva adicional. Confirma los importes antes de guardar. Los porcentajes se calculan en Configurar > Metas.';
+  smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Revisa y guarda si estás de acuerdo. No se han cambiado saldos ni porcentajes.';
+ }catch(e){el('smart-reserve-guidance').replaceChildren();el('smart-role-hint').textContent=e.message;}
 });
 el('smart-open').addEventListener('click',smartOpen);
 for(const id of ['smart-close','smart-cancel'])el(id).addEventListener('click',()=>el('smart-modal').close());
-el('smart-form').addEventListener('input',()=>{smartActivityVisibility();smartStarterPreview();smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Hay cambios sin guardar.';});
+el('smart-form').addEventListener('input',()=>{el('smart-reserve-guidance').replaceChildren();el('smart-role-hint').textContent='';smartActivityVisibility();smartStarterPreview();smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Hay cambios sin guardar.';});
 el('smart-form').addEventListener('submit',event=>{
   event.preventDefault();if(!ready||smartEpoch!==cloudEpoch)return;
   try{const config=smartRead();const rates=incomeRates(localDay());if(config.rules.some(r=>r.role==='managed'&&rates[r.account]!==0))throw Error('Configura primero el reparto habitual en 0% para las cuentas de terceros.');
-    if(save({...state,smartFinance:config})){el('income-allocation').value=config.allocationMode||'split';render();el('smart-message').textContent='Configuración guardada. En Planificación > Metas, genera una propuesta desde tu perfil y calendario y confirma los porcentajes. Verifica la sincronización.';}else el('smart-message').textContent=el('status').textContent;
+    if(save({...state,smartFinance:config})){el('income-allocation').value=config.allocationMode||'split';render();el('smart-message').textContent='Configuración guardada. En Configurar > Metas, genera una propuesta desde tu perfil y calendario y confirma los porcentajes. Verifica la sincronización.';}else el('smart-message').textContent=el('status').textContent;
   }catch(e){el('smart-message').textContent=e.message;}
 });
 el('smart-calculate').addEventListener('click',()=>{
