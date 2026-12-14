@@ -924,7 +924,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Con qué frecuencia lo recibes<select id="goal-income-cadence"><option value="weekly">Cada semana</option><option value="biweekly">Cada dos semanas</option><option value="monthly" selected>Cada mes</option><option value="quarterly">Cada tres meses</option><option value="yearly">Cada año</option></select></label>
 </div>
 <p class="muted">Usa solo el dinero que tú repartirás. Un aporte de otra persona destinado al hogar se registra directamente en esa cuenta. El promedio usa 52 semanas o 26 aportes de cada dos semanas al año.</p>
-<div id="goal-plan-items" class="goal-plan-items"></div>
+<button id="goal-use-profile" type="button" class="secondary">Generar propuesta desde mi perfil y calendario</button><p id="goal-profile-hint" class="muted" role="status"></p><div id="goal-plan-items" class="goal-plan-items"></div>
 <label>Bucket que recibirá el dinero restante<select id="goal-remainder" required></select></label>
 <button type="submit">Calcular propuesta</button>
 </form>
@@ -938,7 +938,16 @@ body.cloud-locked #home-overview { display:none; }
 <p id="welcome-progress" aria-live="polite"></p>
 <form id="welcome-form" novalidate>
 <section id="welcome-step-0"><h3>¿Para qué quieres organizar tu dinero?</h3><details class="module-help"><summary>Cómo funciona</summary><p class="muted">Selecciona todos los perfiles que apliquen a ti.</p></details><div id="welcome-profiles"></div></section>
-<section id="welcome-step-1" hidden><h3>¿Cómo quieres organizar tus ingresos?</h3><label>Jurisdicción contributiva (opcional)<input id="welcome-jurisdiction" maxlength="80" placeholder="Puerto Rico, por ejemplo"></label><label>Horizonte de responsabilidades (días)<input id="welcome-horizon" type="number" min="1" max="90" value="30" required></label><label>Distribución habitual<select id="welcome-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label><p class="muted">Podrás cambiar estas preferencias en cualquier momento.</p></section>
+<section id="welcome-step-1" hidden><h3>¿Cómo quieres organizar tus ingresos?</h3><label>Jurisdicción contributiva (opcional)<input id="welcome-jurisdiction" maxlength="80" placeholder="Puerto Rico, por ejemplo"></label><fieldset id="smart-activity" hidden><legend>Tu actividad y obligaciones</legend><p class="muted">Responde según tu situación. «No sé» no significa que estés exento.</p>
+<label>¿Ofreces servicios?<select id="smart-detail-services"><option value="unknown">No sé / por definir</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<label>¿Vendes productos?<select id="smart-detail-products"><option value="unknown">No sé / por definir</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<label>¿Cobras impuesto sobre ventas (IVU en Puerto Rico)?<select id="smart-detail-salesTax"><option value="unknown">No sé / verificar</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<label>¿Tienes empleados con nómina?<select id="smart-detail-employees"><option value="unknown">No sé / por definir</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<label>¿Realizas pagos estimados de contribuciones?<select id="smart-detail-estimated"><option value="unknown">No sé / verificar</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<label>¿Realizas pagos de Seguro Social y Medicare por cuenta propia?<select id="smart-detail-selfEmployment"><option value="unknown">No sé / verificar</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<label id="smart-detail-payroll-label" hidden>¿Presentas planillas o depósitos de retenciones patronales?<select id="smart-detail-payroll"><option value="unknown">No sé / verificar</option><option value="yes">Sí</option><option value="no">No</option></select></label></fieldset>
+<label id="smart-detail-family-label" hidden>¿Administras dinero de otra persona por separado?<select id="smart-detail-family"><option value="unknown">No sé / por definir</option><option value="yes">Sí</option><option value="no">No</option></select></label>
+<p id="smart-detail-note" class="muted" role="status"></p><label>Horizonte de responsabilidades (días)<input id="welcome-horizon" type="number" min="1" max="90" value="30" required></label><label>Distribución habitual<select id="welcome-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label><p class="muted">Podrás cambiar estas preferencias en cualquier momento.</p></section>
 <section id="welcome-step-2" hidden><h3>Prepara tus cuentas</h3><p class="muted">Los buckets son cuentas virtuales. No se crean cuentas bancarias ni se mueve dinero.</p><label class="backup-check"><input type="radio" name="welcome-buckets" value="manual" checked><span>Crear mis propios buckets después</span></label><label class="backup-check"><input type="radio" name="welcome-buckets" value="suggested"><span>Usar una estructura sugerida</span></label><p id="welcome-preview" class="muted"></p><h3>Contribuciones y reservas</h3><p>Podrás establecer metas, calcular reservas contributivas y organizar tus obligaciones en Smart Setup. No necesitas tener los importes ahora.</p></section>
 <div class="actions welcome-actions"><button id="welcome-back" type="button" class="secondary" hidden>Atrás</button><button id="welcome-next" type="button">Continuar</button><button id="welcome-finish" type="submit" hidden>Guardar y comenzar</button><button id="welcome-skip" type="button" class="secondary">Ahora no</button></div>
 <p id="welcome-message" role="status" aria-live="polite"></p>
@@ -956,7 +965,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Horizonte de responsabilidades (días)<input id="smart-horizon" type="number" min="1" max="90" required value="30"></label><label>Distribución habitual<select id="smart-default-allocation"><option value="split">Fija por porcentajes</option><option value="adaptive">Inteligente, con mi aprobación</option></select></label>
 </div><div id="smart-section-accounts" data-smart-panel="accounts" hidden>
 <h3>Metas y propósitos de tus cuentas</h3><p class="muted">Las cuentas de terceros deben tener 0% en el reparto habitual. La reserva adicional no debe repetir gastos del calendario. Las metas son límites para nuevas aportaciones, no instrucciones para retirar saldos.</p>
-<div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
+<button id="smart-suggest-roles" type="button" class="secondary">Sugerir propósitos para mis cuentas</button><p id="smart-role-hint" class="muted" role="status"></p><div id="smart-rules"></div><div id="smart-starter" hidden><p>Si empiezas desde cero, puedes crear una estructura de buckets virtuales sugerida según tus perfiles. No son cuentas bancarias reales. Podrás cambiar sus nombres y porcentajes.</p><div id="smart-starter-preview"></div><button id="smart-create-starter" type="button" class="secondary">Crear estructura sugerida</button></div>
 <label>Destino del excedente<select id="smart-overflow"></select></label>
 </div><div id="smart-section-tax" data-smart-panel="tax" hidden>
 <h3>Smart Tax · Reserva contributiva anual</h3><p class="muted">Disponible para todos los perfiles. Introduce estimaciones de obligaciones propias y pagos o retenciones que correspondan a esas mismas obligaciones. No incluye impuestos patronales automáticamente. No duplica el calendario.</p>
@@ -1343,6 +1352,8 @@ function proposeGoalRates(data,value) {
   if(!plan)throw Error('Completa tu plan para calcular el reparto.');
   const active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
   if(!active.includes(plan.remainderAccount))throw Error('Elige un bucket activo para el dinero restante.');
+  const protectedRole=i=>data.smartFinance?.rules.some(r=>r.account===i&&['managed','ivu'].includes(r.role));
+  if(protectedRole(plan.remainderAccount)||plan.items.some(i=>protectedRole(i.account)&&i.amount>0))throw Error('Los fondos de terceros y el impuesto recaudado deben conservar 0% en el reparto propio.');
   const annualIncome=plan.income*fundingPeriods[plan.cadence];
   const needs=data.accounts.map(()=>0);
   for(const item of plan.items){
@@ -1607,12 +1618,57 @@ function validateSmartConfig(value,accounts,removed=[]) {
   let overflow=value.overflow;
   if(overflow!==null && !boundedInt(overflow,0,accounts.length-1))bad();
   if(overflow!==null && (removed.includes(overflow) || rules.some(r=>r.account===overflow&&['managed','ivu'].includes(r.role))))overflow=null;
-  return {version:1,profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,...(value.allocationMode===undefined?{}:{allocationMode:value.allocationMode}),tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods,...(t.federalMode===undefined?{}:{federalMode:t.federalMode}),...(t.prMode===undefined?{}:{prMode:t.prMode})}};
+  const details=value.details===undefined?undefined:validateProfileDetails(value.details);
+  return {version:1,...(details===undefined?{}:{details}),profiles:[...value.profiles],jurisdiction:value.jurisdiction.trim(),horizon:value.horizon,rules,overflow,...(value.allocationMode===undefined?{}:{allocationMode:value.allocationMode}),tax:{year:t.year,income:t.income,social:t.social,medicare:t.medicare,paid:t.paid,reserved:t.reserved,periods:t.periods,...(t.federalMode===undefined?{}:{federalMode:t.federalMode}),...(t.prMode===undefined?{}:{prMode:t.prMode})}};
 }
-function smartStarterBuckets(profiles){
+const profileDetailKeys=['services','products','salesTax','employees','estimated','selfEmployment','payroll','family'];
+function validateProfileDetails(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!profileDetailKeys.includes(k))||Object.values(value).some(v=>!['yes','no','unknown'].includes(v)))throw Error('Revisa las respuestas del perfil.');
+  return Object.fromEntries(profileDetailKeys.map(k=>[k,value[k]||'unknown']));
+}
+function smartStarterBuckets(profiles,details={}){
   const business=profiles.some(p=>['independent','business','company','mixed'].includes(p));
-  const company=profiles.includes('company');
-  return [{name:'Ingresos',role:'income'},{name:'Responsabilidades',role:'responsibilities'},{name:'Gastos personales',role:'personal'},{name:'Ahorros',role:'savings'},{name:'Contribuciones',role:'tax'},...(business?[{name:'Gastos del negocio',role:'responsibilities'}]:[]),...(company?[{name:'Nómina',role:'responsibilities'}]:[])];
+  const family=profiles.includes('family');
+  return [{name:business?'Ingresos del negocio':'Ingresos',role:'income'},{name:'Responsabilidades',role:'responsibilities'},{name:'Gastos personales',role:'personal'},{name:'Ahorros',role:'savings'},...(business||details.estimated==='yes'||details.selfEmployment==='yes'?[{name:'Contribuciones',role:'tax'}]:[]),...(business?[{name:'Gastos del negocio',role:'responsibilities'}]:[]),...(business&&details.products==='yes'?[{name:'Inventario y materiales',role:'responsibilities'}]:[]),...(business&&(details.employees==='yes'||(profiles.includes('company')&&details.employees!=='no'))?[{name:'Nómina',role:'responsibilities'}]:[]),...(business&&details.salesTax==='yes'?[{name:'Impuesto sobre ventas',role:'ivu'}]:[]),...(family?[{name:'Hogar',role:'responsibilities'}]:[]),...(family&&details.family==='yes'?[{name:'Fondos de terceros',role:'managed'}]:[])];
+}
+function suggestedAccountRole(name,config){
+  const n=String(name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const business=config.profiles.some(p=>['independent','business','company','mixed'].includes(p));
+  if(/^(ivu|impuesto sobre ventas)$/.test(n)&&config.details?.salesTax==='yes')return 'ivu';
+  if(/^(fondos de terceros|aportaciones de terceros)$/.test(n)&&config.profiles.includes('family'))return 'managed';
+  if(/^(ingresos|ingresos del negocio|business|cuenta negocio|negocio)$/.test(n))return 'income';
+  if(/^(responsabilidades|hogar|gastos del hogar|pagos)$/.test(n))return 'responsibilities';
+  if(business&&/^(gastos del negocio|materiales|inventario y materiales|nomina)$/.test(n))return 'responsibilities';
+  if(/^(gastos personales|sueldo personal)$/.test(n))return 'personal';
+  if(/^(ahorros|fondo de emergencia|ahorros personales)$/.test(n))return 'savings';
+  if(/^(contribuciones|reserva contributiva)$/.test(n))return 'tax';
+  return 'other';
+}
+function profileGoalDraft(data){
+  const cfg=data.smartFinance;
+  if(!cfg)throw Error('Guarda primero tu perfil financiero.');
+  const active=data.accounts.map((_,i)=>i).filter(i=>!data.removedAccounts?.includes(i));
+  const role=i=>cfg.rules.find(r=>r.account===i)?.role||'other';
+  const protectedRole=i=>['managed','ivu'].includes(role(i));
+  const annual=active.map(()=>0), totals=data.accounts.map(()=>0);
+  let unassigned=0,oneTime=0;
+  for(const b of data.bills||[]){
+    if(!b.due)continue;
+    if(b.account===null||!active.includes(b.account)||protectedRole(b.account)){unassigned++;continue;}
+    if(b.frequency==='once'){oneTime++;continue;}
+    totals[b.account]+=b.amount*(fundingPeriods[b.frequency]||0);
+  }
+  const purpose={income:'Recibir ingresos antes de distribuirlos',responsibilities:'Cubrir responsabilidades registradas',personal:'Sueldo y gastos personales',savings:'Ahorrar para metas y emergencias',tax:'Reservar contribuciones propias verificadas',ivu:'Separar impuesto sobre ventas recaudado',managed:'Administrar fondos ajenos sin repartirlos',other:'Definir propósito'};
+  const items=active.map(i=>{
+    const old=data.goalPlan?.items.find(x=>x.account===i);
+    const base={account:i,purpose:old?.purpose||data.purposes[i]||purpose[role(i)],kind:'recurring',amount:0,cadence:'monthly',funded:0,months:12};
+    if(protectedRole(i))return {...base,externalAmount:old?.externalAmount||0,externalCadence:old?.externalCadence||'monthly',budgetAmount:old?.budgetAmount??null,budgetCadence:old?.budgetCadence||'monthly'};
+    if(old&&(old.amount>0||old.kind==='goal'))return {...old,purpose:base.purpose};
+    return {...base,amount:Math.ceil(totals[i]/12)};
+  });
+  const eligible=active.filter(i=>!protectedRole(i));
+  const remainder=eligible.includes(data.goalPlan?.remainderAccount)?data.goalPlan.remainderAccount:eligible.includes(cfg.overflow)?cfg.overflow:eligible.find(i=>role(i)==='personal')??eligible.find(i=>role(i)==='savings')??-1;
+  return {items,remainderAccount:remainder,income:data.goalPlan?.income||0,cadence:data.goalPlan?.cadence||'monthly',unassigned,oneTime};
 }
 function smartProposalInput(data,amount,day,config) {
   const plan=validateSmartConfig(config,data.accounts,data.removedAccounts||[]);
@@ -5528,9 +5584,9 @@ function openGoalPlanner(draft=null){
   if(!ready || !cloudUser || !activeIndices().length)return;
   if(cloudWriting || cloudPending || cloudInFlight || cloudFailed)return say('Espera a que tus cambios estén guardados antes de preparar el plan.',true);
   const plan=draft || state.goalPlan;
-  el('goal-income').value=plan?(plan.income/100).toFixed(2):'';
+  el('goal-income').value=plan?.income?(plan.income/100).toFixed(2):'';el('goal-profile-hint').textContent='';
   el('goal-income-cadence').value=plan?.cadence || 'monthly';
-  el('goal-remainder').innerHTML='<option value="">Selecciona un bucket</option>'+options();
+  el('goal-remainder').innerHTML='<option value="">Selecciona un bucket</option>'+options(activeIndices().filter(i=>!state.smartFinance?.rules.some(r=>r.account===i&&['managed','ivu'].includes(r.role))));
   el('goal-remainder').value=plan && activeAccount(plan.remainderAccount)?String(plan.remainderAccount):'';
   el('goal-plan-items').innerHTML=activeIndices().map(index=>{
     const item=plan?.items.find(item=>item.account===index) || {purpose:state.purposes[index],kind:'recurring',amount:0,cadence:'monthly',funded:0,months:12};
@@ -5549,6 +5605,15 @@ function openGoalPlanner(draft=null){
   invalidateGoalProposal();if(!el('goal-plan-modal').open)el('goal-plan-modal').showModal();el('goal-income').focus();
 }
 el('open-goal-plan').addEventListener('click',()=>openGoalPlanner());
+el('goal-use-profile').addEventListener('click',()=>{
+  try{
+    if(!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Guarda tus cambios antes de generar una propuesta.');
+    const draft=profileGoalDraft(state),income=el('goal-income').value,cadence=el('goal-income-cadence').value;
+    if(!confirm('Preparar un borrador desde tu perfil y calendario. Reemplazará los cambios sin guardar de este formulario, no tus datos guardados. ¿Continuar?'))return;
+    openGoalPlanner(draft);if(income.trim()){el('goal-income').value=income;el('goal-income-cadence').value=cadence;}
+    el('goal-profile-hint').textContent='Se conservaron las metas guardadas y se estimaron gastos recurrentes para las cuentas sin metas. Confirma ingresos, importes, contribuciones y ahorros antes de calcular. '+(draft.unassigned?'Pagos sin cuenta propia asignada: '+draft.unassigned+'. ':'')+(draft.oneTime?'Pagos únicos pendientes: '+draft.oneTime+'. Revísalos en el calendario.':'');
+  }catch(e){el('goal-profile-hint').textContent=e.message;}
+});
 el('goal-plan-import').addEventListener('change',async event=>{
   const file=event.target.files[0],epoch=cloudEpoch,user=cloudUser?.id;event.target.value='';if(!file)return;
   try{
@@ -5651,7 +5716,7 @@ el('welcome-form').addEventListener('submit',event=>{
   try{
     const profiles=welcomeProfiles(),starter=el('welcome-form').elements['welcome-buckets'].value==='suggested'?smartStarterBuckets(profiles):[];
     let next=starter.length?extendAccounts(state,starter.map(b=>b.name)):{...state};
-    if(starter.length){next.rates[0]=10000;if(next.nextRates)next.nextRates[0]=10000;}
+    if(starter.length){next.provisional=true;next.rates[0]=10000;if(next.nextRates)next.nextRates[0]=10000;}
     const config=validateSmartConfig({version:1,profiles,jurisdiction:el('welcome-jurisdiction').value,horizon:Number(el('welcome-horizon').value),allocationMode:el('welcome-allocation').value,rules:starter.map((b,account)=>({account,role:b.role,target:null,protected:0,priority:0})),overflow:null,tax:{year:Number(localDay().slice(0,4)),income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}},next.accounts);
     if(save({...next,smartFinance:config})){welcomeDismiss();el('income-allocation').value=config.allocationMode;renderSettings();renderOpening();render();location.hash='inicio';showView();}
     else el('welcome-message').textContent=el('status').textContent;
@@ -5680,12 +5745,23 @@ function smartRead(){
   const tax={year:Number(el('smart-year').value),periods:Number(el('smart-tax-periods').value)};
   for(const k of ['income','social','medicare','paid','reserved'])tax[k]=units(el('smart-tax-'+k).value);
   tax.federalMode=el('st-federal-mode').value;tax.prMode=el('st-pr-mode').value;
-  return validateSmartConfig({version:1,profiles:Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k).checked),jurisdiction:el('smart-jurisdiction').value,horizon:Number(el('smart-horizon').value),rules,overflow:el('smart-overflow').value===''?null:Number(el('smart-overflow').value),allocationMode:el('smart-default-allocation').value,tax},state.accounts,state.removedAccounts||[]);
+  return validateSmartConfig({version:1,details:smartReadDetails(),profiles:Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k).checked),jurisdiction:el('smart-jurisdiction').value,horizon:Number(el('smart-horizon').value),rules,overflow:el('smart-overflow').value===''?null:Number(el('smart-overflow').value),allocationMode:el('smart-default-allocation').value,tax},state.accounts,state.removedAccounts||[]);
+}
+function smartReadDetails(){return Object.fromEntries(profileDetailKeys.map(k=>[k,el('smart-detail-'+k).value]));}
+function smartActivityVisibility(){
+ const profiles=Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k)?.checked);
+ const business=profiles.some(p=>['independent','business','company','mixed'].includes(p));
+ el('smart-activity').hidden=!business;el('smart-detail-family-label').hidden=!profiles.includes('family');
+ el('smart-detail-payroll-label').hidden=!business||el('smart-detail-employees').value!=='yes';
+ const d=smartReadDetails();
+ el('smart-detail-note').textContent=business?'Las respuestas orientan tus reservas. Confirma con tu contable si debes realizar pagos estimados propios o presentar planillas y depósitos patronales; son obligaciones diferentes.'+(d.salesTax==='yes'?' Se recomienda separar el impuesto recaudado del ingreso propio.':''):'';
 }
 function smartOpen(){
   if(!ready)return;smartEpoch=cloudEpoch;smartSection('profile');
   const p=state.smartFinance;
   el('smart-profiles').innerHTML=Object.entries(smartProfiles).map(([k,label])=>'<label class="backup-check"><input type="checkbox" id="smart-profile-'+k+'"'+(p?.profiles.includes(k)?' checked':'')+'><span>'+safe(label)+'</span></label>').join('');
+  for(const k of profileDetailKeys)el('smart-detail-'+k).value=p?.details?.[k]||'unknown';
+  smartActivityVisibility();el('smart-role-hint').textContent='';
   el('smart-jurisdiction').value=p?.jurisdiction||'';el('smart-horizon').value=p?.horizon||30;el('smart-default-allocation').value=p?.allocationMode||'split';
   el('smart-rules').innerHTML=activeIndices().map(i=>{
     const r=p?.rules.find(r=>r.account===i);
@@ -5704,14 +5780,14 @@ function smartStarterPreview(){
   if(!show)return;
   const profiles=Object.keys(smartProfiles).filter(k=>el('smart-profile-'+k)?.checked);
   el('smart-create-starter').disabled=!profiles.length;
-  el('smart-starter-preview').textContent=profiles.length?smartStarterBuckets(profiles).map(b=>b.name).join(' · '):'Selecciona al menos un perfil.';
+  el('smart-starter-preview').textContent=profiles.length?smartStarterBuckets(profiles,smartReadDetails()).map(b=>b.name).join(' · '):'Selecciona al menos un perfil.';
 }
 el('smart-create-starter').addEventListener('click',()=>{
   if(!ready||smartEpoch!==cloudEpoch||state.accounts.length)return;
   try{
-    const config=smartRead(),starter=smartStarterBuckets(config.profiles);
+    const config=smartRead(),starter=smartStarterBuckets(config.profiles,config.details);
     if(!confirm('Crear '+starter.length+' buckets virtuales con saldo $0. El 100 % del reparto inicial quedará en Ingresos hasta que configures los porcentajes. ¿Continuar?'))return;
-    const next=extendAccounts(state,starter.map(b=>b.name));next.rates[0]=10000;if(next.nextRates)next.nextRates[0]=10000;
+    const next=extendAccounts(state,starter.map(b=>b.name));next.provisional=true;next.rates[0]=10000;if(next.nextRates)next.nextRates[0]=10000;
     next.smartFinance={...config,rules:starter.map((b,account)=>({account,role:b.role,target:null,protected:0,priority:b.role==='responsibilities'||b.role==='tax'?10:0}))};
     if(save(next)){renderSettings();renderOpening();render();smartOpen();el('smart-message').textContent='Estructura creada. Configura los porcentajes y metas antes de distribuir ingresos.';}
     else el('smart-message').textContent=el('status').textContent;
@@ -5786,13 +5862,26 @@ el('st-apply-goal').addEventListener('click',()=>{
   }catch(e){el('st-goal-message').textContent=e.message;}
 });
 
+el('smart-suggest-roles').addEventListener('click',()=>{
+ try{
+  const cfg=smartRead();let count=0;
+  for(const i of activeIndices()){
+   const field=el('smart-role-'+i);if(field.value!=='other')continue;
+   const role=suggestedAccountRole(state.accounts[i],cfg);
+   if(role==='other'||['managed','ivu'].includes(role))continue;
+   field.value=role;count++;
+  }
+  el('smart-role-hint').textContent=count+' sugerencias en el formulario. Revisa cuentas ambiguas, fondos ajenos e impuesto recaudado manualmente. Guarda para confirmar.';
+  smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Revisa los propósitos antes de guardar.';
+ }catch(e){el('smart-role-hint').textContent=e.message;}
+});
 el('smart-open').addEventListener('click',smartOpen);
 for(const id of ['smart-close','smart-cancel'])el(id).addEventListener('click',()=>el('smart-modal').close());
-el('smart-form').addEventListener('input',()=>{smartStarterPreview();smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Hay cambios sin guardar.';});
+el('smart-form').addEventListener('input',()=>{smartActivityVisibility();smartStarterPreview();smartTaxPreview();el('smart-result').replaceChildren();el('smart-message').textContent='Hay cambios sin guardar.';});
 el('smart-form').addEventListener('submit',event=>{
   event.preventDefault();if(!ready||smartEpoch!==cloudEpoch)return;
   try{const config=smartRead();const rates=incomeRates(localDay());if(config.rules.some(r=>r.role==='managed'&&rates[r.account]!==0))throw Error('Configura primero el reparto habitual en 0% para las cuentas de terceros.');
-    if(save({...state,smartFinance:config})){el('income-allocation').value=config.allocationMode||'split';render();el('smart-message').textContent='Configuración guardada en el borrador. Verifica el estado de sincronización en la nube.';}else el('smart-message').textContent=el('status').textContent;
+    if(save({...state,smartFinance:config})){el('income-allocation').value=config.allocationMode||'split';render();el('smart-message').textContent='Configuración guardada. En Planificación > Metas, genera una propuesta desde tu perfil y calendario y confirma los porcentajes. Verifica la sincronización.';}else el('smart-message').textContent=el('status').textContent;
   }catch(e){el('smart-message').textContent=e.message;}
 });
 el('smart-calculate').addEventListener('click',()=>{
