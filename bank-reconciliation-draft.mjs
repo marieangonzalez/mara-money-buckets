@@ -157,7 +157,7 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
   const comparison={...next,[collection]:next[collection].map(r=>r.bankMovementId&&receipts.some(t=>t.transaction_id!==tx.transaction_id&&validReceipt(t,r,kind))?{...r,amount:0}:r)};
   const evidence=bankDraft(item,request.transaction_id,comparison);
   const hints=bankPlanningHints(item,request.transaction_id,comparison,bank.items,today);
-  if(evidence.possibleDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||tx.personal_finance_category?.primary==='LOAN_PAYMENTS')throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
+  if(evidence.possibleDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
   // Refuse an orphaned/changed receipt for the same financial facts. Valid
   // receipts for separate, explicitly selected bank IDs are not duplicates.
   if(receipts.some(t=>t.reconciliation&&t.reconciliation.account===draft.account&&t.reconciliation.day===draft.day&&t.reconciliation.amount===draft.amount&&t.reconciliation.direction===draft.direction&&!next[collection].some(r=>r.bankMovementId===t.reconciliation.movementId&&validReceipt(t,r,kind))))throw Error('Existe un vínculo anterior que requiere revisión.');
