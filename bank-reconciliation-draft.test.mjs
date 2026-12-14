@@ -102,3 +102,31 @@ assert.throws(()=>classifyBankCategory(cd,cx,{...cb,fingerprint:'changed'}));
 const noMerchant=bankCategoryContext(ci,{...ct,merchant_name:null},cm);assert.throws(()=>classifyBankCategory(cd,noMerchant,{...cb,fingerprint:noMerchant.fingerprint}));
 classifyBankCategory(cd,cx,{...cb,category:null,preference:'forget'});assert.deepEqual(bankCategoryView(cd,cx),{category:null,suggested:null});
 console.log('Bank category and scoped merchant learning tests passed');
+
+{
+ const {bankTransferPlan,confirmBankTransfer}=await import('./bank-reconciliation-draft.mjs');
+ const day='2026-12-13',now=Date.parse(day+'T18:00:00Z');
+ const accounts=['A','B'],finance={smartSchema:2,accounts,expenses:[],entries:[],manualTransfers:[],bills:[],billHistory:[],smartFinance:{rules:[{account:0,role:'income'},{account:1,role:'savings'}]}};
+ const account=(id,bucket)=>({account_id:id,bucket,bucketName:accounts[bucket],type:'depository',balances:{iso_currency_code:'USD'}});
+ const transaction=(id,account_id,amount)=>({transaction_id:id,account_id,amount,date:day,name:'TRANSFER',iso_currency_code:'USD',pending:false});
+ const bank={items:[{id:'first',status:'connected',synced_at:day+'T17:00:00Z',accounts:[account('a',0)],transactions:[transaction('out','a',100)]},{id:'second',status:'connected',synced_at:day+'T17:00:00Z',accounts:[account('b',1)],transactions:[transaction('in','b',-100)]}]};
+ const original=JSON.stringify([bank,finance]),plan=(doc=bank,m=finance)=>bankTransferPlan(doc,m,'first','out',day,now);
+ const fresh=plan();assert.equal(fresh.kind,'new');assert.equal(fresh.amount,10000);
+ const result=confirmBankTransfer(bank,finance,{item_id:'first',transaction_id:'out',signature:fresh.signature},day,()=>mid,now);
+ assert.equal(result.money.manualTransfers.length,1);assert.equal(result.money.entries.length,0);assert.equal(result.money.expenses.length,0);
+ assert.equal(result.doc.items[0].transactions[0].reconciliation.movementId,result.doc.items[1].transactions[0].reconciliation.movementId);
+ assert.equal(bankLinkCurrent(result.doc.items[1].transactions[0].reconciliation,result.money),true);
+ assert.equal(plan(result.doc,result.money),null);
+ const existing={...finance,manualTransfers:[{source:0,destination:1,day,amount:10000,note:'Already recorded'}]},prior=plan(bank,existing);
+ assert.equal(prior.kind,'existing');
+ assert.equal(confirmBankTransfer(bank,existing,{item_id:'first',transaction_id:'out',signature:prior.signature},day,()=>mid,now).money.manualTransfers.length,1);
+ for(const change of [{pending:true},{amount:-99},{name:'PURCHASE'},{date:'2026-12-12'}]){
+  const altered=structuredClone(bank);Object.assign(altered.items[1].transactions[0],change);assert.equal(plan(altered),null);
+ }
+ const ambiguous=structuredClone(bank);ambiguous.items[1].transactions.push(transaction('extra','b',-100));assert.equal(plan(ambiguous),null);
+ const protectedMoney={...finance,smartFinance:{rules:[{account:0,role:'income'},{account:1,role:'managed'}]}};assert.equal(plan(bank,protectedMoney),null);
+ assert.equal(plan(bank,{...finance,expenses:[{day,account:0,amount:10000}]}),null);
+ assert.throws(()=>confirmBankTransfer(bank,finance,{item_id:'first',transaction_id:'out',signature:'stale'},day,()=>mid,now));
+ assert.equal(JSON.stringify([bank,finance]),original);
+ console.log('Transfer matching tests passed');
+}

@@ -4670,6 +4670,7 @@ const bankCanRead=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&ban
 const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.connect===true);
 const bankCanMap=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.map===true);
 const bankCanClassify=()=>!bankLocal()&&bankPilotEnabled&&bankAuthorized()&&bankAccess.classify===true;
+const bankCanMatchTransfer=()=>!bankLocal()&&bankPilotEnabled&&bankAuthorized()&&bankAccess.transfer===true;
 const bankMappedBucket=a=>Number.isInteger(a.bucket)&&activeIndices().includes(a.bucket)&&state.accounts[a.bucket]===a.bucketName?a.bucket:null;
 function updateBankAccess(){
  const pilotMax=bankAuthorized()&&bankAccess.maxItems===2?2:1;
@@ -4699,7 +4700,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,classify:data.pilot_category===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,classify:data.pilot_category===true,transfer:data.pilot_transfer===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();
@@ -4722,7 +4723,7 @@ function bankReopenForm(item,t){
 }
 const bankLabels={removed:'Eliminada por el banco',pending:'Pendiente',review:'Por revisar',recorded:'Registrada',changed:'Modificada',existing:'Ya existente',linked:'Conciliada con vínculo',ignore:'Ignorada'};
 async function bankRequest(body) {
- if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():body.action==='classify'?bankCanClassify():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
+ if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():body.action==='classify'?bankCanClassify():body.action==='confirm_transfer'?bankCanMatchTransfer():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
  const epoch=cloudEpoch, user=cloudUser.id,accessAttempt=bankAccessAttempt;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
@@ -4925,6 +4926,31 @@ function renderBankPaymentChoice(node,plan,item,t){
  });
  node.append(p,b);
 }
+function renderBankTransferChoice(node,helpers,source,item,t){
+ if(!bankCanMatchTransfer()||!Number.isSafeInteger(source.bank_revision)||source.bank_revision<0)return;
+ const plan=helpers.bankTransferPlan(source,state,item.id,t.transaction_id,localDay());
+ if(!plan)return;
+ node.hidden=false;
+ const detail=document.createElement('p');detail.textContent='Transferencia posible: '+state.accounts[plan.source]+' → '+state.accounts[plan.destination]+' · '+money(plan.amount)+' · '+plan.day+'. '+(plan.kind==='existing'?'Ya existe una transferencia registrada. No cambia el saldo.':'Se registrará una sola transferencia, no un ingreso ni un gasto.');
+ const b=document.createElement('button');b.type='button';b.className='secondary bank-payment-confirm';b.textContent=plan.kind==='existing'?'Conciliar transferencia existente':'Confirmar transferencia registrada por el banco';
+ const owner=cloudUser.id,epoch=cloudEpoch,financial=state,revision=cloudRevision;
+ b.onclick=()=>void bankTask(async()=>{
+  const same=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&state===financial&&cloudRevision===revision&&bankData===source&&bankCanMatchTransfer()&&!cloudPending&&!cloudInFlight&&!cloudWriting&&!cloudFailed&&!cloudConflict&&!bankReviewWriting;
+  if(!same()||!revision||helpers.bankTransferPlan(source,state,item.id,t.transaction_id,localDay())?.signature!==plan.signature)throw Error('Actualiza la consulta y comprueba tus registros.');
+  if(!confirm(detail.textContent+' ¿Confirmas que ambos movimientos corresponden al mismo dinero? No se moverá dinero en el banco.'))return 'Confirmación cancelada.';
+  if(!same())throw Error('Los datos cambiaron antes de confirmar.');
+  bankReviewWriting=true;
+  try{
+   const result=await bankRequest({action:'confirm_transfer',item_id:item.id,transaction_id:t.transaction_id,signature:plan.signature,bank_revision:source.bank_revision,money_revision:revision});
+   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch)return;
+   if(result.money_changed)await cloudLoad(cloudUser,null);
+   if(!ready||cloudUser?.id!==owner)return;
+   renderBank(result);setBankView('transactions');
+   return 'Transferencia conciliada en ambas cuentas. No se movió dinero.';
+  }finally{bankReviewWriting=false;}
+ });
+ node.append(detail,b);
+}
 function renderBankCategory(node,helpers,source,item,t){
  const context=helpers.bankCategoryContext(item,t,state);
  if(!context||!bankCanClassify()||!Number.isSafeInteger(source.bank_revision)||source.bank_revision<0)return;
@@ -4989,6 +5015,7 @@ async function renderBankReviewHints(rows){
    if(suggestions[i]?.isConnected)renderBankSuggestion(suggestions[i],bankTransactionSuggestion(state,source.items,item,t,localDay(),hint));
    if(messages[hint.kind]){node.textContent=messages[hint.kind];node.dataset.kind=hint.kind;node.hidden=false;}
    if(categories[i]?.isConnected)renderBankCategory(categories[i],helpers,source,item,t);
+   if(suggestions[i]?.isConnected)renderBankTransferChoice(suggestions[i],helpers,source,item,t);
    if(!bankCanMap()||!suggestions[i]?.isConnected)return;
    const plan=await bankPaymentPlan(financial,source.items,item,t,localDay(),helpers);
    if(plan&&ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&bankData===source&&cloudRevision===revision&&state===financial&&bankCanMap()&&suggestions[i].isConnected)renderBankPaymentChoice(suggestions[i],plan,item,t);
