@@ -761,9 +761,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const day=localDay(),item=bankData.items[0],a=item.accounts[0];
       state=validate({...state,entries:[],expenses:[],manualTransfers:[],billHistory:[],bills:[{id:'bank-calendar-fixture',name:'Responsabilidad de prueba',account:0,amount:1000,frequency:'monthly',due:day,anchor:Number(day.slice(8)),lastPaid:null}],smartFinance:{...state.smartFinance,rules:[{account:0,role:'responsibilities',target:null,protected:0,priority:60},...state.smartFinance.rules.filter(r=>r.account!==0)]}});
       renderBank({items:[{...item,accounts:[a],transactions:[{...item.transactions[0],transaction_id:'calendar-fixture',amount:10,date:day,pending:false}]}]});
-      location.hash='banking-title';showView();setBankView('transactions');el('bank-review').querySelector('details').open=true;
+      // Avoid a second asynchronous hashchange redraw after the test opens the row.
+      history.replaceState(null,'','#banking-title');showView();setBankView('transactions');
     });
     const calendarButton=page.locator('[data-bank-calendar="calendar-fixture"]');
+    await calendarButton.waitFor({state:'attached'});
+    await page.locator('#bank-review .bank-transaction summary').click();
     await calendarButton.waitFor({state:'visible'});
     assert.match(await calendarButton.innerText(),/registrar gasto con pago/);
     const calendarBefore=await page.evaluate(()=>JSON.stringify(state));
