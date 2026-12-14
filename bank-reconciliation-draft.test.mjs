@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint,bankPlanningHints,bankQuickPlan} from './bank-reconciliation-draft.mjs';
+import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint,bankPlanningHints,bankQuickPlan,bankLearnedSuggestion} from './bank-reconciliation-draft.mjs';
 const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
 const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
 const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
@@ -141,3 +141,23 @@ assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12
 assert.throws(()=>bankQuickPlan(quickDoc,{...adaptiveData,expenses:[{day:'2026-12-15',account:0,amount:100,note:'Futuro',category:'Otros'}]},adaptiveSelection,'2026-12-14',makeQuickId,quickAdaptiveEntry),/fecha futura/);
 assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,[{...adaptiveSelection[0],expected:{...adaptive.rows[0],parts:[6500,0]}}],'2026-12-14',makeQuickId,quickAdaptiveEntry),/cambiaron/);
 console.log('Adaptive quick-review batch and approved preview checks passed');
+
+const merchantTx=(id,day,amount=12,extra={})=>({transaction_id:id,account_id:'a',merchant_name:'Tienda de prueba',date:day,amount,iso_currency_code:'USD',...extra});
+const learnedDoc={items:[{...quickItem,transactions:[merchantTx('l1','2026-11-01'),merchantTx('l2','2026-11-20',15),merchantTx('l3','2026-12-14',20)]}]};
+const learned=bankQuickPlan(learnedDoc,quickMoney,['l1','l2'].map(transaction_id=>({item_id:'quick',transaction_id,kind:'expense',category:'Transporte'})),'2026-12-14',makeQuickId);
+const ls=(d=learned.doc,m=learned.money)=>bankLearnedSuggestion(d,'quick','l3',m,'2026-12-14');
+const beforeLearned=JSON.stringify(learned);
+assert.deepEqual(ls(),{kind:'expense',category:'Transporte',count:2});
+assert.equal(JSON.stringify(learned),beforeLearned);
+const changed=fn=>{const d=JSON.parse(JSON.stringify(learned));fn(d);return ls(d.doc,d.money);};
+assert.equal(changed(d=>d.money.expenses[0].category='Salud'),null);
+assert.equal(changed(d=>d.money.expenses[0].archived=true),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[0].decision='changed'),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[0].reconciliationHistory=[{}]),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[0].account_id='other'),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[2].merchant_name='ATH Móvil'),null);
+assert.equal(changed(d=>delete d.doc.items[0].transactions[2].merchant_name),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[2].personal_finance_category={primary:'TRANSFER_OUT'}),null);
+assert.equal(changed(d=>d.money.bills=[{id:'bill',name:'Pago',account:0,amount:2000,due:'2026-12-15'}]),null);
+assert.equal(changed(d=>d.money.expenses.push({day:'2026-12-14',amount:2000,account:0})),null);
+console.log('Learned suggestions require consistent, independently confirmed merchant history');
