@@ -1646,7 +1646,23 @@ function suggestedAccountRole(name,config){
 }
 // Fetch the saved connection list, then refresh each eligible institution independently.
 // Never retries a failed provider call or creates/reconnects an Item.
-async function refreshConnectedBanks({request,canSync,isCurrent,onData,itemId=null}){
+// Never display raw provider payloads, credentials, or request headers.
+function bankSyncErrorLabel(message,status){
+ const code=typeof message==='string'?message.match(/^Plaid Production: ([A-Z][A-Z0-9_]{1,79})$/)?.[1]:null;
+ if(code)return 'Plaid: '+code;
+ if(message==='Database operation failed or revision conflict')return 'Conflicto de guardado; vuelve a consultar.';
+ if(message==='Incomplete bank balance response')return 'Respuesta de balances incompleta.';
+ if(Number.isInteger(status)&&status>=400&&status<=599)return 'Solicitud rechazada (HTTP '+status+').';
+ return 'No se pudo confirmar la actualización.';
+}
+async function readBankSyncError(error,data){
+ let detail=data?.error;
+ if(!detail&&typeof error?.context?.clone==='function'){
+  try{detail=(await error.context.clone().json())?.error;}catch{}
+ }
+ return bankSyncErrorLabel(detail,error?.context?.status);
+}
+async function refreshConnectedBanks({request,canSync,isCurrent,onData,itemId=null,onFailure=()=>{}}){
  const check=()=>{if(!isCurrent())throw Error('La sesión cambió.');};
  check();let data=await request({action:'list'});check();
  if(!Array.isArray(data?.items))throw Error('No se pudo leer la lista de bancos.');
@@ -1669,7 +1685,7 @@ async function refreshConnectedBanks({request,canSync,isCurrent,onData,itemId=nu
     data=result;onData(data);successes++;
     if(action==='sync_balance')balances++;
     if(action==='sync_transactions')transactions++;
-   }catch(e){check();}
+   }catch(e){check();onFailure({itemId:id,institution:data.items.find(i=>i.id===id)?.institution_name||'Institución bancaria',action,reason:typeof e?.bankSyncReason==='string'?e.bankSyncReason:'No se pudo confirmar la actualización.'});}
   }
   if(successes===(split?2:1))updated++;
   else {failed++;if(successes)partial++;}
@@ -4825,7 +4841,14 @@ async function bankRequest(body) {
  const epoch=cloudEpoch, user=cloudUser.id,accessAttempt=bankAccessAttempt;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
- if(error || data?.error){if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;clearUnavailableBankData();updateBankAccess();if(ready)renderSmartDashboard();}throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');}
+ if(error || data?.error){
+  const sync=['sync','sync_balance','sync_transactions'].includes(body.action);
+  const reason=sync?await readBankSyncError(error,data):null;
+  if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
+  if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;clearUnavailableBankData();updateBankAccess();if(ready)renderSmartDashboard();}
+  if(sync){const e=Error(reason);e.bankSyncReason=reason;throw e;}
+  throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');
+ }
  return data;
 }
 function setBankView(view){
@@ -4992,11 +5015,14 @@ async function bankTask(work) {
 async function refreshBankSelection(itemId=null){
  const epoch=cloudEpoch,user=cloudUser.id,attempt=bankAccessAttempt;
  el('bank-message').textContent='Consultando tus conexiones…';
- const result=await refreshConnectedBanks({request:bankRequest,canSync:bankCanConnect,isCurrent:()=>ready&&cloudEpoch===epoch&&cloudUser?.id===user&&(bankLocal()||bankAccessAttempt===attempt),onData:renderBank,itemId});
+ const failures=[];
+ const result=await refreshConnectedBanks({request:bankRequest,canSync:bankCanConnect,isCurrent:()=>ready&&cloudEpoch===epoch&&cloudUser?.id===user&&(bankLocal()||bankAccessAttempt===attempt),onData:renderBank,itemId,onFailure:f=>failures.push(f)});
+ const detail=failures.map(f=>f.institution+' · '+(f.action==='sync_balance'?'Saldo':f.action==='sync_transactions'?'Movimientos':'Sincronización')+': '+f.reason).join(' | ');
+ const suffix=detail?' '+detail:'';
  if(result.mode==='readOnly')return 'Lista consultada. Esta sesión no tiene permiso para actualizar saldos y transacciones desde el banco.';
  if(!result.total)return 'No tienes instituciones conectadas para sincronizar.';
- if(Object.hasOwn(result,'balances'))return 'Balances actualizados: '+result.balances+' de '+result.total+' · Movimientos consultados: '+result.transactions+' de '+result.total+'. '+(result.failed||result.mode==='blocked'?'La actualización fue parcial o incompleta; se conservan los últimos datos disponibles.':'Consulta completada. Los registros financieros no se modifican automáticamente.');
- if(result.mode==='blocked'||result.failed)return result.updated+' de '+result.total+' instituciones sincronizadas. Las demás requieren revisión; se conservan los últimos datos disponibles.';
+ if(Object.hasOwn(result,'balances'))return 'Balances actualizados: '+result.balances+' de '+result.total+' · Movimientos consultados: '+result.transactions+' de '+result.total+'. '+(result.failed||result.mode==='blocked'?'La actualización fue parcial o incompleta; se conservan los últimos datos disponibles.':'Consulta completada. Los registros financieros no se modifican automáticamente.')+suffix;
+ if(result.mode==='blocked'||result.failed)return result.updated+' de '+result.total+' instituciones sincronizadas. Las demás requieren revisión; se conservan los últimos datos disponibles.'+suffix;
  return result.updated+' institución(es) sincronizadas. Los saldos y movimientos bancarios no modifican tus registros automáticamente.';
 }
 el('bank-refresh').onclick=()=>bankTask(()=>refreshBankSelection());
