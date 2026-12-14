@@ -4,7 +4,7 @@ const api=require('./smart-finance.js');
 const code=fs.readFileSync(__dirname+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const cutoff=code.indexOf('const el = id =>');
 if(cutoff<0)throw Error('Missing boundary');
-const model=new Function(code.slice(0,cutoff)+'\nreturn {initial,validate,validateSmartConfig,smartProposalInput,smartStarterBuckets,profileGoalDraft,profilePlanReview,proposeGoalRates,suggestedAccountRole,add:extendAccounts};')();
+const model=new Function(code.slice(0,cutoff)+'\nreturn {initial,validate,validateSmartConfig,smartProposalInput,smartStarterBuckets,profileGoalDraft,profileReserveGuidance,profilePlanReview,proposeGoalRates,suggestedAccountRole,add:extendAccounts};')();
 const tests=()=>{
 let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(JSON.stringify({actual:a,expected:b}));n++;};
 const throws=f=>{let ok=false;try{f()}catch{ok=true}eq(ok,true)};
@@ -45,6 +45,17 @@ eq(model.profilePlanReview({...increased,bills:increased.bills.map(b=>({...b,amo
 eq(model.profilePlanReview({...approved,bills:approved.bills.map(b=>({...b,account:null}))},'2026-12-14').kind,'review');
 eq(model.profilePlanReview({...approved,goalPlan:{...approved.goalPlan,items:approved.goalPlan.items.map(i=>i.account===1?{...i,kind:'goal'}:i)}},'2026-12-14').kind,'review');
 eq(model.profilePlanReview({...approved,provisional:true},'2026-12-14').kind,'changed');
+const guidance=model.profileReserveGuidance(sample,sample.smartFinance,'2026-12-14');
+eq(guidance[1].calendar,40000);eq(guidance[1].monthly,43334);eq(guidance[1].rule.target,40000);eq(guidance[1].rule.priority,80);
+eq(guidance[3].excluded,true);eq(guidance[3].changed,false);
+eq(model.profileReserveGuidance(sample,sample.smartFinance,'2026-12-20')[1].rule.priority,90);
+const limited={...sample.smartFinance,rules:sample.smartFinance.rules.map(r=>r.account===1?{...r,target:10000,protected:5000,priority:95}:r)};
+const existing=model.profileReserveGuidance(sample,limited,'2026-12-14')[1];
+eq(existing.rule.target,10000);eq(existing.rule.protected,5000);eq(existing.rule.priority,95);eq(existing.required,45000);eq(existing.review,true);
+const once={...sample,bills:[...sample.bills,{id:'once',name:'Reparación',account:1,amount:20000,frequency:'once',due:'2026-12-24',anchor:24,lastPaid:null}]};
+const unique=model.profileReserveGuidance(once,sample.smartFinance,'2026-12-14')[1];
+eq(unique.calendar,60000);eq(unique.monthly,43334);
+eq(JSON.stringify(sample),snapshot);
 return n;
 };
 console.log(tests()+' comprobaciones de integración de lógica superadas');
