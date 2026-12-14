@@ -26,8 +26,17 @@ async function db(path:string,method='GET',body?:unknown) {
 }
 async function plaid(path:string,body:Record<string,unknown>) {
  if(!env('PLAID_CLIENT_ID') || !env('PLAID_PRODUCTION_SECRET'))throw Error('Configure private Plaid Production credentials on the local server');
- const r=await fetch('https://production.plaid.com'+path,{method:'POST',headers:{'Content-Type':'application/json','Plaid-Version':'2020-09-14'},body:JSON.stringify({client_id:env('PLAID_CLIENT_ID'),secret:env('PLAID_PRODUCTION_SECRET'),...body}),signal:AbortSignal.timeout(25000)});
- const data=await r.json();if(!r.ok) {const e=Error('Plaid Production: '+String(data.error_code || 'REQUEST_FAILED'));Object.assign(e,{code:data.error_code});throw e;}return data;
+ // Balance is a synchronous bank extraction and can exceed 30s. Give only
+ // this endpoint 90s, below the hosted 150s response limit. Never retry.
+ const balance=path==='/accounts/balance/get';
+ const signal=AbortSignal.timeout(balance?90000:25000);
+ try{
+  const r=await fetch('https://production.plaid.com'+path,{method:'POST',headers:{'Content-Type':'application/json','Plaid-Version':'2020-09-14'},body:JSON.stringify({client_id:env('PLAID_CLIENT_ID'),secret:env('PLAID_PRODUCTION_SECRET'),...body}),signal});
+  const data=await r.json();if(!r.ok) {const e=Error('Plaid Production: '+String(data.error_code || 'REQUEST_FAILED'));Object.assign(e,{code:data.error_code});throw e;}return data;
+ }catch(e){
+  if(signal.aborted||e instanceof DOMException&&e.name==='TimeoutError')throw Error('Plaid Production: '+(balance?'BALANCE_TIMEOUT':'REQUEST_TIMEOUT'));
+  throw e;
+ }
 }
 async function crypt(value:string,decrypt=false) {
  const raw=Uint8Array.from(atob(env('PLAID_PRODUCTION_TOKEN_KEY')),c=>c.charCodeAt(0));
