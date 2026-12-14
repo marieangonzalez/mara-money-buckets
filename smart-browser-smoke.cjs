@@ -757,6 +757,25 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>bankCanReview()),true);
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
     await page.evaluate(()=>{
+      window.__calendarFixture={state,bankData};
+      const day=localDay(),item=bankData.items[0],a=item.accounts[0];
+      state=validate({...state,entries:[],expenses:[],manualTransfers:[],billHistory:[],bills:[{id:'bank-calendar-fixture',name:'Responsabilidad de prueba',account:0,amount:1000,frequency:'monthly',due:day,anchor:Number(day.slice(8)),lastPaid:null}],smartFinance:{...state.smartFinance,rules:[{account:0,role:'responsibilities',target:null,protected:0,priority:60},...state.smartFinance.rules.filter(r=>r.account!==0)]}});
+      renderBank({items:[{...item,accounts:[a],transactions:[{...item.transactions[0],transaction_id:'calendar-fixture',amount:10,date:day,pending:false}]}]});
+      location.hash='banking-title';showView();setBankView('transactions');el('bank-review').querySelector('details').open=true;
+    });
+    const calendarButton=page.locator('[data-bank-calendar="calendar-fixture"]');
+    await calendarButton.waitFor({state:'visible'});
+    assert.match(await calendarButton.innerText(),/registrar gasto con pago/);
+    const calendarBefore=await page.evaluate(()=>JSON.stringify(state));
+    page.once('dialog',d=>d.dismiss());
+    await calendarButton.click();
+    await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),calendarBefore,'Cancelled payment must not change records');
+    await page.evaluate(()=>{bankAccess.review=false;renderBank(bankData);});
+    assert.equal(await calendarButton.count(),0,'Payment action requires review authorization');
+    await page.evaluate(()=>{state=window.__calendarFixture.state;bankAccess.review=true;renderBank(window.__calendarFixture.bankData);delete window.__calendarFixture;});
+
+    await page.evaluate(()=>{
       location.hash='banking-title';showView();setBankView('transactions');
       const item=bankData.items[0];renderBank({items:[{...item,transactions:Array.from({length:415},(_,i)=>({...item.transactions[0],transaction_id:'t'+i,name:i===414?'Unique fixture':'Fixture '+i}))}]});
     });
