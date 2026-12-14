@@ -10,7 +10,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await configureAssets(page);
-    await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
+    await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8'),true),true);
+    assert.equal(await page.evaluate(()=>isSecureContext&&!!crypto.subtle),true,'Secure context for bank payment identifier');
     assert.deepEqual(errors,[],'startup');
     await page.evaluate(()=>{
       let d=extendAccounts(initial(),['Origen de prueba','Reserva de prueba']);
@@ -752,6 +753,34 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.deepEqual(suggestions.matched,{kind:'transfer',account:1});
     assert.match(suggestions.rendered,/No se ha marcado como pagado/);
     assert.equal(suggestions.unchanged,true);
+    const payments=await page.evaluate(async()=>{
+      const helpers=await import('./bank-reconciliation-draft.mjs'),day='2026-12-13',now=Date.parse('2026-12-13T18:00:00Z');
+      let data=extendAccounts(initial(),['Responsabilidades','Ahorros']);
+      data.rates=[10000,0];data.opening=[100000,0];
+      data.smartFinance={version:1,profiles:['employee'],jurisdiction:'PR',horizon:30,rules:[{account:0,role:'responsibilities',target:null,protected:0,priority:10},{account:1,role:'savings',target:null,protected:0,priority:10}],overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+      data.bills=[{id:'phone',name:'T-Mobile',amount:27200,account:0,due:'2026-12-14',frequency:'monthly',anchor:14,lastPaid:null,category:'Celular'}];
+      data=validate(data);
+      const tx={transaction_id:'payment-fixture',account_id:'a',name:'T MOBILE PAYMENT',date:day,amount:272,iso_currency_code:'USD',pending:false};
+      const item={id:'test-bank',status:'connected',synced_at:'2026-12-13T17:00:00Z',accounts:[{account_id:'a',type:'depository',bucket:0,bucketName:'Responsabilidades',balances:{iso_currency_code:'USD'}}],transactions:[tx]};
+      const before=JSON.stringify(data),make=(d=data,x=tx,i=item)=>bankPaymentPlan(d,[{...i,transactions:[x]}],{...i,transactions:[x]},x,day,helpers,now);
+      const fresh=await make(),checked=validate(fresh.next),existingData={...data,expenses:[{day,account:0,amount:27200,note:'Pago registrado'}]},existing=await make(existingData),existingChecked=validate(existing.next);
+      const duplicate=await make(checked),near=await make({...data,expenses:[{day:'2026-12-12',account:0,amount:27200,note:'Pago cercano'}]}),multiple=await make({...existingData,expenses:[...existingData.expenses,...existingData.expenses]}),pending=await make(data,{...tx,pending:true}),mismatch=await make(data,{...tx,name:'OTRO COMERCIO'}),stale=await make(data,tx,{...item,synced_at:'2026-12-11T17:00:00Z'}),protectedRole=await make({...data,smartFinance:{...data.smartFinance,rules:[{...data.smartFinance.rules[0],role:'managed'},data.smartFinance.rules[1]]}});
+      const archived=await make({...data,smartSchema:3,expenses:[{...checked.expenses[0],archived:true}]});
+      const alreadyMarked=await make({...data,billHistory:checked.billHistory});
+      const existingBalance=balancesFor(existingData.entries,existingData.expenses,existingData.opening,existingData.manualTransfers).posted[0];
+      const checkedBalance=balancesFor(checked.entries,checked.expenses,checked.opening,checked.manualTransfers).posted[0];
+      const existingAfter=balancesFor(existingChecked.entries,existingChecked.expenses,existingChecked.opening,existingChecked.manualTransfers).posted[0];
+      return {kind:fresh.kind,existingKind:existing.kind,checkedBalance,existingBalance,existingAfter,due:checked.bills[0].due,paymentDay:checked.billHistory[0].day,history:checked.billHistory.length,expense:checked.expenses.length,existingExpense:existingChecked.expenses.length,identifier:checked.expenses[0].bankMovementId,stable:checked.expenses[0].bankMovementId===existingChecked.expenses[0].bankMovementId,blocked:[duplicate,near,multiple,pending,mismatch,stale,protectedRole,archived,alreadyMarked].every(x=>x===null),unchanged:before===JSON.stringify(data)};
+    });
+    assert.equal(payments.kind,'new');
+    assert.equal(payments.existingKind,'existing');
+    assert.equal(payments.checkedBalance,72800);
+    assert.equal(payments.existingAfter,payments.existingBalance);
+    assert.equal(payments.due,'2027-01-14');
+    assert.equal(payments.paymentDay,'2026-12-13');
+    assert.equal(payments.history,1);assert.equal(payments.expense,1);assert.equal(payments.existingExpense,1);
+    assert.match(payments.identifier,/^[a-f0-9-]{36}$/);
+    assert.equal(payments.stable,true);assert.equal(payments.blocked,true);assert.equal(payments.unchanged,true);
     assert.equal(await page.evaluate(()=>bankCanConnect()),false);
     assert.equal(await page.locator('[data-bank-map]').isDisabled(),false);
     assert.equal(await page.locator('#bank-compare-bucket').inputValue(),'0');

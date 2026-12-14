@@ -1,9 +1,11 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=__dirname;
-exports.withTestBase=html=>html.replace('<head>','<head><base href="http://smart-money.test/">');
-exports.loadTestPage=async(page,html)=>{
- await page.route('http://smart-money.test/',route=>route.fulfill({body:html,contentType:'text/html; charset=utf-8'}));
- await page.goto('http://smart-money.test/',{waitUntil:'load'});
+const testOrigin=secure=>(secure?'https':'http')+'://smart-money.test/';
+exports.withTestBase=(html,secure=false)=>html.replace('<head>','<head><base href="'+testOrigin(secure)+'">');
+exports.loadTestPage=async(page,html,secure=false)=>{
+ const url=testOrigin(secure);
+ await page.route(url,route=>route.fulfill({body:html,contentType:'text/html; charset=utf-8'}));
+ await page.goto(url,{waitUntil:'load'});
 };
 exports.configureAssets=async(page,{fonts=false}={})=>{
  await page.route('**/*',route=>{
