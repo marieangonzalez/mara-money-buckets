@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint} from './bank-reconciliation-draft.mjs';
+import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint,bankPlanningHints} from './bank-reconciliation-draft.mjs';
 const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
 const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
 const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
@@ -82,3 +82,20 @@ assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,date:'2026-12-
 assert.deepEqual(hint(hintMoney,{...hintItem,transactions:[{...tx,iso_currency_code:'EUR'}]}),{kind:'unsupported'});
 assert.equal(JSON.stringify({hintItem,hintMoney}),hintBefore);
 console.log('Read-only bank review hints passed');
+
+const planTx={transaction_id:'p',account_id:'out',amount:50,date:'2026-12-12',iso_currency_code:'USD',personal_finance_category:{primary:'RENT_AND_UTILITIES'}};
+const planAccount={account_id:'out',bucket:0,bucketName:'A',type:'depository',balances:{iso_currency_code:'USD'}};
+const planItem={id:'p1',status:'connected',accounts:[planAccount],transactions:[planTx]};
+const counter={id:'p2',status:'connected',accounts:[{...planAccount,account_id:'in',bucket:1,bucketName:'B'}],transactions:[{...planTx,transaction_id:'counter',account_id:'in',amount:-50}]};
+const planMoney={accounts:['A','B'],bills:[{id:'rent',name:'Renta',account:0,amount:5000,due:'2026-12-14'},{id:'late',name:'Otro',account:0,amount:5000,due:'2026-11-01'}],billHistory:[{id:'past',name:'Pago anterior',account:0,amount:5000,day:'2026-12-11'}]};
+const planBefore=JSON.stringify({planItem,counter,planMoney});
+const ph=(m=planMoney,i=planItem,others=[i,counter])=>bankPlanningHints(i,'p',m,others,'2026-12-14');
+assert.deepEqual(ph(),{bills:[{id:'rent',name:'Renta',day:'2026-12-14'}],paid:[{id:'past',name:'Pago anterior',day:'2026-12-11'}],transfers:[{account:1,day:'2026-12-12'}],category:'Vivienda y servicios'});
+assert.equal(ph({...planMoney,smartFinance:{rules:[{account:1,role:'managed'}]}}).transfers.length,0);
+assert.equal(ph({...planMoney,smartFinance:{rules:[{account:0,role:'ivu'}]}}).bills.length,0);
+assert.equal(ph(planMoney,{...planItem,transactions:[{...planTx,pending:true}]}).bills.length,0);
+assert.equal(ph(planMoney,planItem,[planItem,{...counter,transactions:[{...counter.transactions[0],pending:true}]}]).transfers.length,0);
+assert.equal(ph(planMoney,planItem,[planItem,counter,{...counter,id:'duplicate'}]).transfers.length,0);
+assert.equal(ph(planMoney,planItem,[planItem,{...counter,transactions:[{...counter.transactions[0],date:'2026-12-15'}]}]).transfers.length,0);
+assert.equal(JSON.stringify({planItem,counter,planMoney}),planBefore);
+console.log('8 calendar, transfer and category evidence checks passed');

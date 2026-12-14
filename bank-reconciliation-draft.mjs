@@ -93,3 +93,38 @@ export function bankReviewHint(item,transactionId,money,today){
  if(matches.length===1)return {kind:'exact',movementKind:matches[0].kind};
  return {kind:draft.possibleDuplicate?'near':'none'};
 }
+
+
+// Suggestions only: calendar payments are not ledger expenses; opposite bank legs
+// are not proof of a transfer. Do not mark a bill paid or create a movement here.
+export function bankPlanningHints(item,transactionId,money,items,today){
+ const baseline=bankReviewHint(item,transactionId,money,today);
+ if(!['none','near','exact','multiple'].includes(baseline.kind))return {bills:[],paid:[],transfers:[],category:null};
+ const draft=bankDraft(item,transactionId,money),tx=item.transactions.find(t=>t.transaction_id===transactionId);
+ const dateDistance=(a,b)=>Math.abs(Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/86400000;
+ const own=i=>!money.removedAccounts?.includes(i)&&!money.smartFinance?.rules?.some(r=>r.account===i&&['managed','ivu'].includes(r.role));
+ const safeDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'));
+ const empty={bills:[],paid:[],transfers:[],category:null};
+ if(!own(draft.account))return empty;
+ const label=v=>typeof v==='string'?v.slice(0,100):'';
+ const bills=[],paid=[],transfers=[];
+ if(draft.direction==='outflow'){
+  for(const b of money.bills||[])if(b.account===draft.account&&b.amount===draft.amount&&safeDay(b.due)&&dateDistance(b.due,draft.day)<=7)bills.push({id:b.id,name:label(b.name),day:b.due});
+  for(const b of money.billHistory||[])if(b.account===draft.account&&b.amount===draft.amount&&safeDay(b.day)&&dateDistance(b.day,draft.day)<=3)paid.push({id:b.id,name:label(b.name),day:b.day});
+ }
+ for(const other of items||[]){
+  if(other.status!=='connected')continue;
+  for(const t of other.transactions||[]){
+   if((other.id===item.id&&t.transaction_id===transactionId)||t.pending||t.removed||t.recorded||t.reconciliation||['existing','ignore','changed','recorded','linked'].includes(t.decision)||!safeDay(t.date)||t.date>today||dateDistance(t.date,draft.day)>3||t.iso_currency_code!=='USD'||typeof t.amount!=='number'||!Number.isFinite(t.amount)||Math.abs(t.amount+tx.amount)>0.000001)continue;
+   const a=other.accounts?.find(a=>a.account_id===t.account_id);
+   if(a?.type!=='depository'||a.balances?.iso_currency_code!=='USD'||!Number.isInteger(a.bucket)||a.bucket<0||a.bucket>=money.accounts.length||a.bucket===draft.account||!own(a.bucket)||a.bucketName!==money.accounts[a.bucket])continue;
+   // A duplicate or ambiguous mapping cannot be used as evidence.
+   if((items||[]).flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===a.bucket)).length!==1)continue;
+   transfers.push({account:a.bucket,day:t.date});
+   if(transfers.length>=10)break;
+  }
+  if(transfers.length>=10)break;
+ }
+ const categories={FOOD_AND_DRINK:'Comida y restaurantes',TRANSPORTATION:'Transporte',GENERAL_MERCHANDISE:'Compras',RENT_AND_UTILITIES:'Vivienda y servicios',MEDICAL:'Salud',ENTERTAINMENT:'Entretenimiento',TRANSFER_IN:'Posible transferencia entrante',TRANSFER_OUT:'Posible transferencia saliente',LOAN_PAYMENTS:'Pago de préstamo o tarjeta'};
+ return {bills:bills.slice(0,10),paid:paid.slice(0,10),transfers,category:categories[tx.personal_finance_category?.primary]||null};
+}
