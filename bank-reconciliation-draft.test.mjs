@@ -94,7 +94,7 @@ const futureContext=bankCategoryContext(ci,{...ct,transaction_id:'next',date:'20
 assert.deepEqual(bankCategoryView(cd,futureContext),{category:null,suggested:'Compras personales'});
 const changed=bankCategoryContext(ci,{...ct,amount:30},cm);
 assert.deepEqual(bankCategoryView(cd,changed),{category:null,suggested:'Compras personales'});
-const other=bankCategoryContext({...ci,id:'other'},ct,cm);assert.deepEqual(bankCategoryView(cd,other),{category:null,suggested:null});
+const otherCategoryScope=bankCategoryContext({...ci,id:'other'},ct,cm);assert.deepEqual(bankCategoryView(cd,otherCategoryScope),{category:null,suggested:null});
 for(const invalid of [{...ct,pending:true},{...ct,amount:-1},{...ct,removed:true},{...ct,iso_currency_code:'EUR'}])assert.equal(bankCategoryContext(ci,invalid,cm),null);
 assert.equal(bankCategoryContext(ci,ct,{...cm,smartFinance:{rules:[{account:0,role:'managed'}]}}),null);
 assert.throws(()=>classifyBankCategory(cd,cx,{...cb,category:'Invalid'}));
