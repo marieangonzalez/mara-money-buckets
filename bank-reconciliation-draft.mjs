@@ -133,7 +133,7 @@ export function bankPlanningHints(item,transactionId,money,items,today){
 // the server reconstructs every financial record from its own documents.
 // Known same-value payments may coexist only when earlier records retain
 // a valid receipt for a DIFFERENT bank transaction.
-export function bankQuickPlan(doc,money,selections,today,makeId){
+export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=null){
  if(![2,3].includes(money.smartSchema)||!money.smartFinance||!Array.isArray(selections)||selections.length<1||selections.length>25)throw Error('Configura tu perfil y selecciona entre 1 y 25 movimientos.');
  const clone=v=>JSON.parse(JSON.stringify(v)),next=clone(money),bank=clone(doc),seen=new Set(),rows=[];
  const eligibleRoles=['income','responsibilities','personal','other'];
@@ -147,6 +147,9 @@ export function bankQuickPlan(doc,money,selections,today,makeId){
   const role=next.smartFinance.rules.find(r=>r.account===draft.account)?.role;
   if(!eligibleRoles.includes(role)||request.kind==='sale'&&role!=='income'||(request.kind==='expense')!==(draft.direction==='outflow'))throw Error('El propósito de esta cuenta requiere un formulario especializado.');
   const kind=request.kind==='expense'?'expense':'income',collection=kind==='expense'?'expenses':'entries';
+  if(request.mode!==undefined&&!['split','adaptive'].includes(request.mode)||kind==='expense'&&request.mode!==undefined)throw Error('Reparto inválido.');
+  const adaptive=request.mode==='adaptive';
+  if(adaptive&&(draft.day!==today||typeof adaptiveEntry!=='function'))throw Error('El reparto inteligente está disponible para ingresos de hoy.');
   if(next[collection].length>=100000)throw Error('Límite de movimientos alcanzado.');
   // Exclude only amounts of already verified same-direction records; keep
   // all split-transfer legs, unrelated expenses and manual transfers intact.
@@ -162,16 +165,18 @@ export function bankQuickPlan(doc,money,selections,today,makeId){
   if(kind==='income'){
    const rates=draft.day>='2026-11-28'&&next.nextRates?next.nextRates:next.rates;
    if(!Array.isArray(rates)||rates.length!==next.accounts.length||rates.some((v,i)=>!Number.isInteger(v)||v<0||v>10000||v>0&&(next.removedAccounts?.includes(i)||next.smartFinance.rules.some(r=>r.account===i&&['managed','ivu'].includes(r.role))))||rates.reduce((a,b)=>a+b,0)!==10000)throw Error('Revisa tus porcentajes antes de repartir.');
+   if(adaptive){record=adaptiveEntry(next,draft);parts=record.parts;if(record.source!==draft.account||record.amount!==draft.amount||record.day!==draft.day||!record.adaptive)throw Error('Reparto inteligente inválido.');if(request.kind==='sale')record.businessSale=true;}else{
    const scaled=rates.map(r=>r*draft.amount);parts=scaled.map(v=>Math.floor(v/10000));
    const order=parts.map((_,i)=>i).sort((a,b)=>scaled[b]%10000-scaled[a]%10000||a-b);
    for(const i of order.slice(0,draft.amount-parts.reduce((a,b)=>a+b,0)))parts[i]++;
    record={day:draft.day,amount:draft.amount,source:draft.account,rates:[...rates],parts,done:rates.map(()=>false),...(request.kind==='sale'?{businessSale:true}:{})};
+   }
   }else{
    const categories=['Comida y supermercado','Transporte','Vivienda y servicios','Salud','Compras personales','Suscripciones y entretenimiento','Negocio y materiales','Viajes','Deudas y quiebra','Contribuciones','Otros'];
    if(!categories.includes(request.category))throw Error('Selecciona una categoría de gasto.');
    record={day:draft.day,amount:draft.amount,account:draft.account,note:String(tx.merchant_name||tx.name||'Movimiento bancario').slice(0,120),category:request.category};
   }
-  const preview={account:draft.account,day:draft.day,amount:draft.amount,kind:request.kind,category:request.category??null,parts};
+  const preview={account:draft.account,day:draft.day,amount:draft.amount,kind:request.kind,category:request.category??null,parts,...(adaptive?{mode:'adaptive'}:{})};
   if(request.expected&&JSON.stringify(request.expected)!==JSON.stringify(preview))throw Error('Los datos del movimiento o reparto cambiaron.');
   const id=makeId();if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)||[...next.entries,...next.expenses,...next.manualTransfers].some(r=>r.bankMovementId===id))throw Error('Identificador de movimiento inválido.');
   record.bankMovementId=id;next[collection].push(record);next.smartSchema=3;
