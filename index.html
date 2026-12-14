@@ -4672,6 +4672,7 @@ const bankCanConnect=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&
 const bankCanMap=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.map===true);
 const bankCanClassify=()=>!bankLocal()&&bankPilotEnabled&&bankAuthorized()&&bankAccess.classify===true;
 const bankCanMatchTransfer=()=>!bankLocal()&&bankPilotEnabled&&bankAuthorized()&&bankAccess.transfer===true;
+const bankCanMatchPayment=()=>!bankLocal()&&bankPilotEnabled&&bankAuthorized()&&bankAccess.payment===true;
 const bankCanAuto=()=>!bankLocal()&&bankPilotEnabled&&bankAuthorized()&&bankAccess.auto===true&&bankCanConnect();
 const bankMappedBucket=a=>Number.isInteger(a.bucket)&&activeIndices().includes(a.bucket)&&state.accounts[a.bucket]===a.bucketName?a.bucket:null;
 function updateBankAccess(){
@@ -4704,7 +4705,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,classify:data.pilot_category===true,transfer:data.pilot_transfer===true,auto:data.pilot_auto_transactions===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,classify:data.pilot_category===true,transfer:data.pilot_transfer===true,payment:data.pilot_payment===true,auto:data.pilot_auto_transactions===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();
@@ -4727,7 +4728,7 @@ function bankReopenForm(item,t){
 }
 const bankLabels={removed:'Eliminada por el banco',pending:'Pendiente',review:'Por revisar',recorded:'Registrada',changed:'Modificada',existing:'Ya existente',linked:'Conciliada con vínculo',ignore:'Ignorada'};
 async function bankRequest(body) {
- if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():body.action==='classify'?bankCanClassify():body.action==='confirm_transfer'?bankCanMatchTransfer():body.action==='sync_transactions'?bankCanAuto():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
+ if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():body.action==='classify'?bankCanClassify():body.action==='confirm_transfer'?bankCanMatchTransfer():body.action==='confirm_payment'?bankCanMatchPayment():body.action==='sync_transactions'?bankCanAuto():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
  const epoch=cloudEpoch, user=cloudUser.id,accessAttempt=bankAccessAttempt;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
@@ -4892,56 +4893,13 @@ function bankTransactionSuggestion(data,items,item,t,day,hint){
 }
 // A stable, scoped identifier for a user-confirmed bank-derived ledger expense.
  // It is NOT a Plaid reconciliation receipt. Never store the raw transaction ID in the ledger.
-async function bankPaymentMovementId(transactionId){
- if(typeof transactionId!=='string'||!transactionId||transactionId.length>512)throw Error('Movimiento bancario inválido.');
- const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('msb:bill-payment:v1:'+transactionId));
- const bytes=new Uint8Array(digest).slice(0,16);bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
- const h=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
- return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
-}
 async function bankPaymentPlan(data,items,item,t,day,helpers,now=Date.now()){
- if(!globalThis.crypto?.subtle||!item||!t||!helpers||!billDay(day)||t.amount<=0||item.status!=='connected')return null;
- const stamp=Date.parse(item.synced_at);
- if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return null;
- let draft;try{draft=helpers.bankDraft(item,t.transaction_id,data);}catch{return null;}
- if(draft.direction!=='outflow'||!billDay(draft.day)||draft.day>day)return null;
- const account=draft.account,bankAccount=item.accounts.find(a=>a.account_id===t.account_id);
- if(bankAccount?.type!=='depository'||bankAccount.balances?.iso_currency_code!=='USD'||data.smartFinance?.rules.find(r=>r.account===account)?.role!=='responsibilities')return null;
- const linked=items.flatMap(x=>(x.accounts||[]).filter(a=>a.bucket===account));
- if(linked.length!==1)return null;
- const id=await bankPaymentMovementId(t.transaction_id);
- if([...(data.entries||[]),...(data.expenses||[]),...(data.manualTransfers||[])].some(r=>r.bankMovementId===id))return null;
- // Require an unambiguous responsibility AND a matching description, not merely a matching amount.
- const suggestion=bankTransactionSuggestion(data,items,item,t,day,{kind:'none'});
- if(suggestion.kind!=='bill'||!suggestion.nameMatch)return null;
- const bill=data.bills.find(b=>b.account===account&&b.due===suggestion.due&&b.amount===draft.amount&&b.name===suggestion.name);
- if(!bill)return null;
- const history=data.billHistory||[];
- try{checkBillSchedule(bill,history);}catch{return null;}
- if(history.some(p=>p.id===bill.id&&p.due===bill.due))return null;
- const matches=helpers.bankMatches(draft,data);
- let index=null,expenses=data.expenses||[];
- if(matches.length){
-  if(matches.length!==1||matches[0].kind!=='expense')return null;
-  index=matches[0].index;
-  const e=expenses[index];
-  if(!e||e.bankMovementId||e.shared||e.ivuPayment||e.stock||e.businessExpense)return null;
-  // Reject an exact match if any other nearby duplicate or transfer is also present.
-  try{if(helpers.bankDraft(item,t.transaction_id,{...data,expenses:expenses.filter((_,n)=>n!==index)}).possibleDuplicate)return null;}catch{return null;}
-  expenses=expenses.map((e,n)=>n===index?{...e,bankMovementId:id}:e);
- }else{
-  if(draft.possibleDuplicate)return null;
-  const note=('Pago de '+bill.name).slice(0,120);
-  expenses=[...expenses,{day:draft.day,account,amount:draft.amount,note,bankMovementId:id,...(validExpenseCategory(bill.category)&&bill.category?{category:bill.category}:{})}];
- }
- let paid;try{paid=payBill(bill,draft.day);}catch{return null;}
- const next={...data,smartSchema:3,bills:data.bills.map(b=>b.id===bill.id?paid:b),billHistory:[...history,billPaymentRecord(bill,draft.day)],expenses};
- return {kind:index===null?'new':'existing',billId:bill.id,name:bill.name,due:bill.due,day:draft.day,account,amount:draft.amount,id,index,next};
+ return helpers?.bankPaymentPlan({items},data,item?.id,t?.transaction_id,day,now);
 }
 const bankPaymentSignature=p=>p?JSON.stringify([p.kind,p.billId,p.name,p.due,p.day,p.account,p.amount,p.id,p.index]):'';
-function bankPaymentReady(){return ready&&cloudUser&&bankCanMap()&&!!cloudRevision&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict&&!bankReviewWriting;}
+function bankPaymentReady(){return ready&&cloudUser&&bankCanMatchPayment()&&!!cloudRevision&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict&&!bankReviewWriting;}
 function renderBankPaymentChoice(node,plan,item,t){
- if(!plan||!bankCanMap())return;
+ if(!plan||!bankCanMatchPayment()||!Number.isSafeInteger(bankData.bank_revision)||bankData.bank_revision<0)return;
  node.hidden=false;
  const p=document.createElement('p');p.textContent=plan.kind==='existing'?'Hay un único gasto registrado que coincide. Puedes confirmar el calendario sin descontar dinero otra vez.':'Puedes registrar el gasto y el pago del calendario en un solo cambio. Verifica que no lo anotaste antes.';
  const b=document.createElement('button');b.type='button';b.className='secondary bank-payment-confirm';b.textContent=plan.kind==='existing'?'Confirmar pago ya registrado':'Registrar gasto y confirmar pago';
@@ -4949,21 +4907,27 @@ function renderBankPaymentChoice(node,plan,item,t){
  b.onclick=()=>void bankTask(async()=>{
   const same=()=>bankPaymentReady()&&cloudUser.id===ticket.user&&cloudEpoch===ticket.epoch&&state===ticket.financial&&cloudRevision===ticket.revision;
   if(!same()||bankData!==ticket.source)throw Error('Actualiza los movimientos y revisa el guardado antes de confirmar.');
-  // Read the latest stored bank document; do not make another paid bank request.
-  const latest=await bankRequest({action:'list'});
-  if(!same()||bankData!==ticket.source||!Array.isArray(latest.items)||(!bankLocal()&&latest.pilot_map!==true))throw Error('El acceso o los datos cambiaron. Actualiza la consulta.');
-  const current=latest.items.find(x=>x.id===item.id),tx=current?.transactions.find(x=>x.transaction_id===t.transaction_id);
-  const helpers=await import('./bank-reconciliation-draft.mjs');
-  const fresh=await bankPaymentPlan(state,latest.items,current,tx,localDay(),helpers);
-  if(!same()||bankData!==ticket.source||bankPaymentSignature(fresh)!==ticket.signature)throw Error('La coincidencia cambió. Actualiza y revisa el pago.');
-  const effect=fresh.kind==='existing'?'Usar el gasto existente; el saldo no cambia.':'Registrar un gasto por '+money(fresh.amount)+' en '+state.accounts[fresh.account]+'.';
-  if(!confirm('¿Confirmar '+fresh.name+' por '+money(fresh.amount)+' pagado el '+fresh.day+' (vence '+fresh.due+')? '+effect+' Se actualizará el calendario. No se moverá dinero en el banco.'))return 'Confirmación cancelada.';
+  const effect=plan.kind==='existing'?'Usar el gasto existente; el saldo no cambia.':'Registrar un gasto por '+money(plan.amount)+' en '+state.accounts[plan.account]+'.';
+  if(!confirm('¿Confirmar '+plan.name+' por '+money(plan.amount)+' pagado el '+plan.day+' (vence '+plan.due+')? '+effect+' Se actualizará el calendario. No se moverá dinero en el banco.'))return 'Confirmación cancelada.';
   if(!same()||bankData!==ticket.source)throw Error('Los datos cambiaron antes de guardar.');
-  if(!save(fresh.next))throw Error(el('status').textContent||'No se pudo registrar el pago.');
-  render();renderBank(latest);
-  return 'Pago registrado en el borrador financiero. Verifica el guardado en la nube. No se ha conciliado con Plaid ni movido dinero.';
+  bankReviewWriting=true;
+  try{
+   const result=await bankRequest({action:'confirm_payment',item_id:item.id,transaction_id:t.transaction_id,signature:ticket.signature,money_revision:ticket.revision,bank_revision:ticket.source.bank_revision});
+   if(!ready||cloudUser?.id!==ticket.user||cloudEpoch!==ticket.epoch)return;
+   if(!result.money_changed)throw Error('No se confirmó el cambio. Actualiza la consulta.');
+   await reloadCommittedBankChange(ticket.user,ticket.epoch,'Pago y gasto conciliados. No se movió dinero.');
+  }finally{bankReviewWriting=false;}
+
  });
  node.append(p,b);
+}
+async function reloadCommittedBankChange(owner,epoch,message){
+ if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch)return;
+ await cloudLoad(cloudUser,null);
+ if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch+1)return;
+ await bankCheckAccess();
+ if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch+1)return;
+ setBankView('transactions');el('bank-message').textContent=message;
 }
 function renderBankTransferChoice(node,helpers,source,item,t){
  if(!bankCanMatchTransfer()||!Number.isSafeInteger(source.bank_revision)||source.bank_revision<0)return;
@@ -4982,10 +4946,8 @@ function renderBankTransferChoice(node,helpers,source,item,t){
   try{
    const result=await bankRequest({action:'confirm_transfer',item_id:item.id,transaction_id:t.transaction_id,signature:plan.signature,bank_revision:source.bank_revision,money_revision:revision});
    if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch)return;
-   if(result.money_changed)await cloudLoad(cloudUser,null);
-   if(!ready||cloudUser?.id!==owner)return;
-   renderBank(result);setBankView('transactions');
-   return 'Transferencia conciliada en ambas cuentas. No se movió dinero.';
+   if(!result.money_changed)throw Error('No se confirmó el cambio. Actualiza la consulta.');
+   await reloadCommittedBankChange(owner,epoch,'Transferencia conciliada en ambas cuentas. No se movió dinero.');
   }finally{bankReviewWriting=false;}
  });
  node.append(detail,b);
@@ -5055,9 +5017,9 @@ async function renderBankReviewHints(rows){
    if(messages[hint.kind]){node.textContent=messages[hint.kind];node.dataset.kind=hint.kind;node.hidden=false;}
    if(categories[i]?.isConnected)renderBankCategory(categories[i],helpers,source,item,t);
    if(suggestions[i]?.isConnected)renderBankTransferChoice(suggestions[i],helpers,source,item,t);
-   if(!bankCanMap()||!suggestions[i]?.isConnected)return;
+   if(!bankCanMatchPayment()||!suggestions[i]?.isConnected)return;
    const plan=await bankPaymentPlan(financial,source.items,item,t,localDay(),helpers);
-   if(plan&&ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&bankData===source&&cloudRevision===revision&&state===financial&&bankCanMap()&&suggestions[i].isConnected)renderBankPaymentChoice(suggestions[i],plan,item,t);
+   if(plan&&ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&bankData===source&&cloudRevision===revision&&state===financial&&bankCanMatchPayment()&&suggestions[i].isConnected)renderBankPaymentChoice(suggestions[i],plan,item,t);
   }));
  }catch{/* Comparison is optional; banking remains available. */}
 }

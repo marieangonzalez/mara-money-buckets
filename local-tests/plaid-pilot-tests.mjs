@@ -132,6 +132,41 @@ assert.deepEqual(await readMoney(),before);
 assert.ok(!JSON.stringify(auto).includes(token));
 env.PLAID_PILOT_CONNECT_ENABLED='false';assert.equal((await call(autoBody)).status,403);
 env.PLAID_PILOT_CONNECT_ENABLED='true';
+// Synthetic end-to-end success for two-leg reconciliation and calendar/payment in real LOCAL PostgreSQL.
+const {bankTransferPlan,bankPaymentPlan,bankPaymentSignature,bankPilotToday}=await import('./supabase/functions/_shared/bank-reconciliation.mjs');
+const today=bankPilotToday(),freshStamp=new Date(Date.now()-1000).toISOString();
+const synthetic={...before.data,version:2,smartSchema:2,business:{items:[],usage:[],invoices:[]},debts:[],subBuckets:[],smartFinance:{version:1,profiles:['employee'],jurisdiction:'PR',horizon:30,rules:[{account:0,role:'responsibilities',target:null,protected:0,priority:10},{account:1,role:'savings',target:null,protected:0,priority:10}],overflow:null,tax:{year:Number(today.slice(0,4)),income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}},bills:[{id:'mobile',name:'Fixture Mobile',amount:500,account:0,frequency:'once',due:today,anchor:Number(today.slice(8)),lastPaid:null,category:'Vivienda y servicios'}]};
+assert.ok((await admin('mara_money_data?user_id=eq.'+a.user.id,'PATCH',{data:synthetic,updated_at:new Date(Date.now()+1000).toISOString()})).ok);
+const baseBank=await bankState();const tx=(id,amount,name)=>({transaction_id:id,account_id:'a',amount,name,merchant_name:name,date:today,iso_currency_code:'USD',pending:false,decision:'review'});
+for(const [i,item] of baseBank.document.items.entries()){
+ item.synced_at=freshStamp;item.transactions_synced_at=freshStamp;item.accounts[0].bucket=i;item.accounts[0].bucketName=synthetic.accounts[i];
+ item.transactions=i===0?[tx('fixture-out',10,'TRANSFER'),tx('fixture-payment',5,'Fixture Mobile')]:[tx('fixture-in',-10,'TRANSFER')];
+}
+assert.ok((await admin('bank_production_state?user_id=eq.'+a.user.id,'PATCH',{document:baseBank.document,revision:baseBank.revision+1})).ok);
+const fixtureList=await call({action:'list'}),fixtureMoney=await readMoney(),firstItem=fixtureList.data.items[0].id;
+const transferPlan=bankTransferPlan(fixtureList.data,fixtureMoney.data,firstItem,'fixture-out',today);assert.ok(transferPlan);
+const transferBody={action:'confirm_transfer',item_id:firstItem,transaction_id:'fixture-out',signature:transferPlan.signature,bank_revision:fixtureList.data.bank_revision,money_revision:fixtureMoney.updated_at};
+const providerCalls=calls.length,transferDone=await call(transferBody);assert.equal(transferDone.status,200,JSON.stringify(transferDone.data));
+assert.equal(transferDone.data.money_changed,true);assert.equal((await readMoney()).data.manualTransfers.length,1);
+assert.equal(transferDone.data.items[0].transactions[0].reconciliation.movementId,transferDone.data.items[1].transactions[0].reconciliation.movementId);
+assert.equal((await call(transferBody)).status,400);
+const afterTransfer=await readMoney(),paymentList=await call({action:'list'}),paymentPlan=await bankPaymentPlan(paymentList.data,afterTransfer.data,firstItem,'fixture-payment',today);assert.ok(paymentPlan);
+const paymentBody={action:'confirm_payment',item_id:firstItem,transaction_id:'fixture-payment',signature:bankPaymentSignature(paymentPlan),bank_revision:paymentList.data.bank_revision,money_revision:afterTransfer.updated_at};
+assert.equal((await call(paymentBody)).status,403);
+env.PLAID_PILOT_PAYMENT_MATCH_ENABLED='true';
+assert.equal((await call(paymentBody,b.access_token)).status,403);
+assert.equal((await call({...paymentBody,signature:'wrong'})).status,400);
+assert.deepEqual(await readMoney(),afterTransfer);
+const paymentDone=await call(paymentBody);assert.equal(paymentDone.status,200,JSON.stringify(paymentDone.data));
+const afterPayment=await readMoney();
+assert.equal(afterPayment.data.expenses.length,1);assert.equal(afterPayment.data.expenses[0].amount,500);assert.equal(afterPayment.data.billHistory.length,1);assert.equal(afterPayment.data.bills[0].due,null);assert.equal(afterPayment.data.manualTransfers.length,1);assert.equal(afterPayment.data.entries.length,0);
+assert.equal(paymentDone.data.items[0].transactions[1].reconciliation.movementId,afterPayment.data.expenses[0].bankMovementId);
+assert.equal((await call(paymentBody)).status,400);assert.equal(calls.length,providerCalls,'Review must not contact Plaid');
+const finalBank=await bankState(),bad=await admin('rpc/commit_bank_production','POST',{p_user:a.user.id,p_revision:-1,p_document:finalBank.document,p_money:{...afterPayment.data,opening:[999,999]},p_money_revision:afterPayment.updated_at});
+assert.equal(bad.ok,false);assert.deepEqual(await readMoney(),afterPayment,'Bank conflict rolls back financial write');
+assert.equal((await bankState()).revision,finalBank.revision);
+assert.ok(!JSON.stringify(paymentDone).includes(token));
+console.log('PASS: atomic transfer and payment, replay rejection, rollback on revision conflict, no Plaid requests');
 
 assert.equal((await call({action:'disconnect',item_id:done.data.items[1].id})).status,200);
 assert.equal((await call({action:'link'})).status,400,'Revocation does not restore capacity');

@@ -155,7 +155,7 @@ export function bankTransferPlan(doc,money,itemId,txId,today,now=Date.now()){
  const item=doc.items.find(x=>x.id===itemId),tx=item?.transactions?.find(t=>t.transaction_id===txId);
  if(!item||!tx)return null;
  const selected=candidate(item,tx);if(!selected)return null;
- const opposites=x=>doc.items.flatMap(i=>(i.transactions||[]).map(t=>candidate(i,t)).filter(y=>y&&y.d.account!==x.d.account&&y.d.direction!==x.d.direction&&y.d.amount===x.d.amount&&y.d.day===x.d.day));
+ const opposites=x=>doc.items.flatMap(i=>(i.transactions||[]).filter(t=>t.date===x.d.day&&typeof t.amount==='number'&&Math.abs(t.amount+x.t.amount)<0.000001).map(t=>candidate(i,t)).filter(y=>y&&y.d.account!==x.d.account&&y.d.direction!==x.d.direction&&y.d.amount===x.d.amount&&y.d.day===x.d.day));
  const matches=opposites(selected);if(matches.length!==1)return null;
  const other=matches[0],reverse=opposites(other);
  if(reverse.length!==1||reverse[0].item.id!==selected.item.id||reverse[0].t.transaction_id!==selected.t.transaction_id)return null;
@@ -251,4 +251,82 @@ export function bankTransactionDue(item,now=Date.now()){
  const stamps=[item.synced_at,item.transactions_synced_at,item.transactions_attempt_at].filter(x=>x!==null&&x!==undefined);
  if(stamps.some(x=>typeof x!=='string'||!Number.isFinite(Date.parse(x))||Date.parse(x)>now))return false;
  return !stamps.length||now-Math.max(...stamps.map(x=>Date.parse(x)))>=bankTransactionInterval;
+}
+
+async function bankPaymentMovementId(transactionId){
+ if(typeof transactionId!=='string'||!transactionId||transactionId.length>512)throw Error('Movimiento bancario inválido.');
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('msb:bill-payment:v1:'+transactionId));
+ const bytes=new Uint8Array(digest).slice(0,16);bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
+ const h=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+ return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+
+const paymentDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>='2000-01-01'&&value<='2199-12-31'&&Number.isFinite(Date.parse(value))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+function paymentNextDue(b){
+ if(b.frequency==='once')return null;
+ const days={weekly:7,biweekly:14}[b.frequency],months={monthly:1,quarterly:3,yearly:12}[b.frequency];
+ const d=new Date(b.due+'T00:00:00Z');
+ if(days)d.setUTCDate(d.getUTCDate()+days);
+ else if(months&&Number.isInteger(b.anchor)&&b.anchor>=1&&b.anchor<=31){
+  d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);
+  d.setUTCDate(Math.min(b.anchor,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));
+ }else throw Error('Invalid payment frequency');
+ const next=d.toISOString().slice(0,10);
+ if(!paymentDay(next)||next<=b.due)throw Error('Invalid next due date');return next;
+}
+export const bankPaymentSignature=p=>p?JSON.stringify([p.kind,p.billId,p.name,p.due,p.day,p.account,p.amount,p.id,p.index]):'';
+export function bankPilotToday(now=Date.now()){
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Puerto_Rico',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now));
+ const part=k=>parts.find(p=>p.type===k).value;return part('year')+'-'+part('month')+'-'+part('day');
+}
+// Validate the payment on both client and server. The server is the only writer.
+export async function bankPaymentPlan(doc,data,itemId,txId,day,now=Date.now()){
+ if(!globalThis.crypto?.subtle||!paymentDay(day)||![2,3].includes(data.smartSchema)||!Array.isArray(doc.items))return null;
+ const item=doc.items.find(i=>i.id===itemId),t=item?.transactions?.find(t=>t.transaction_id===txId);
+ if(!item||!t||item.status!=='connected'||!(t.amount>0))return null;
+ const stamp=Date.parse(item.transactions_synced_at||item.synced_at);
+ if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return null;
+ let draft;try{draft=bankDraft(item,t.transaction_id,data);}catch{return null;}
+ if(draft.direction!=='outflow'||!paymentDay(draft.day)||draft.day>day)return null;
+ const account=draft.account,a=item.accounts.find(a=>a.account_id===t.account_id);
+ if(a?.type!=='depository'||a.balances?.iso_currency_code!=='USD'||data.smartFinance?.rules?.find(r=>r.account===account)?.role!=='responsibilities')return null;
+ if(doc.items.flatMap(x=>(x.accounts||[]).filter(a=>a.bucket===account)).length!==1)return null;
+ const words=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const description=words([t.name,t.merchant_name].filter(Boolean).join(' '));
+ if(/\b(transfer|transferencia|traspaso|xfer)\b/.test(description))return null;
+ const near=(a,b)=>paymentDay(a)&&paymentDay(b)&&Math.abs(Date.parse(a)-Date.parse(b))<=3*86400000;
+ const history=data.billHistory||[];
+ if(history.some(b=>b.account===account&&b.amount===draft.amount&&near(b.day,draft.day)))return null;
+ const candidates=(data.bills||[]).filter(b=>b.account===account&&b.amount===draft.amount&&near(b.due,draft.day));
+ if(candidates.length!==1)return null;
+ const bill=candidates[0],key=words(bill.name);
+ if(key.length<3||!(' '+description+' ').includes(' '+key+' '))return null;
+ if(bill.lastPaid?.due>=bill.due||history.some(p=>p.id===bill.id&&p.due>=bill.due)||history.length>=20000)return null;
+ const id=await bankPaymentMovementId(t.transaction_id);
+ if([...(data.entries||[]),...(data.expenses||[]),...(data.manualTransfers||[])].some(r=>r.bankMovementId===id))return null;
+ const matches=bankMatches(draft,data);let index=null,expenses=data.expenses||[];
+ if(matches.length){
+  if(matches.length!==1||matches[0].kind!=='expense')return null;
+  index=matches[0].index;const e=expenses[index];
+  if(!e||e.bankMovementId||e.shared||e.ivuPayment||e.stock||e.businessExpense)return null;
+  try{if(bankDraft(item,t.transaction_id,{...data,expenses:expenses.filter((_,n)=>n!==index)}).possibleDuplicate)return null;}catch{return null;}
+  expenses=expenses.map((e,n)=>n===index?{...e,bankMovementId:id}:e);
+ }else{
+  if(draft.possibleDuplicate||expenses.length>=100000)return null;
+  const category=bankCategoryView(doc,bankCategoryContext(item,t,data)).category||bill.category;
+  expenses=[...expenses,{day:draft.day,account,amount:draft.amount,note:('Pago de '+bill.name).slice(0,120),bankMovementId:id,...(bankExpenseCategories.includes(category)?{category}:{})}];
+ }
+ let due;try{due=paymentNextDue(bill);}catch{return null;}
+ const paid={...bill,due,lastPaid:{due:bill.due,day:draft.day}};
+ const record={id:bill.id,name:bill.name,category:bill.category||'',account,amount:bill.amount,due:bill.due,day:draft.day,schedule:{frequency:bill.frequency,anchor:bill.anchor}};
+ const next={...data,version:2,smartSchema:3,bills:data.bills.map(b=>b.id===bill.id?paid:b),billHistory:[...history,record],expenses};
+ return {kind:index===null?'new':'existing',billId:bill.id,name:bill.name,due:bill.due,day:draft.day,account,amount:draft.amount,id,index,next};
+}
+export async function confirmBankPayment(doc,money,body,today,now=Date.now()){
+ const plan=await bankPaymentPlan(doc,money,body.item_id,body.transaction_id,today,now);
+ if(!plan||body.signature!==bankPaymentSignature(plan))throw Error('Payment match changed or ambiguous');
+ const nextDoc=structuredClone(doc),nextMoney=structuredClone(plan.next);
+ const index=plan.index===null?nextMoney.expenses.length-1:plan.index;
+ linkBankExisting(nextDoc,nextDoc.items.find(i=>i.id===body.item_id),{transaction_id:body.transaction_id,match:{kind:'expense',index}},nextMoney,()=>plan.id);
+ return {doc:nextDoc,money:nextMoney};
 }

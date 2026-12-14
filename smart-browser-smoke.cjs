@@ -676,8 +676,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
     assert.match(await page.locator('#bank-connected-summary').textContent(),/Banco ficticio/);
     assert.match(await page.locator('#bank-connected-summary').textContent(),/1 cuentas · 1 movimientos/);
-    await page.locator('#bank-spending-content').getByText('Gastos clasificados:',{exact:false}).waitFor({state:'attached'});
-    assert.equal(await page.locator('#bank-spending-insights').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('#bank-spending-insights').isHidden(),true,'No spending data without banking authorization');
     const comparisons=await page.evaluate(()=>{
       const snapshot=JSON.stringify(state),day=localDay();
       const fixture={...state,opening:state.accounts.map((_,i)=>i===0?8000:0),entries:[],expenses:[],manualTransfers:[]};
@@ -708,6 +707,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       document.getElementById('bank-compare-bucket').selectedIndex=1;
       renderBankComparison();
     });
+    await page.locator('#bank-spending-content').getByText('Gastos clasificados:',{exact:false}).waitFor({state:'attached'});
+    assert.equal(await page.locator('#bank-spending-insights').evaluate(e=>e.open),false);
     assert.match(await page.locator('#bank-compare-result').textContent(),/Diferencia/);
     assert.match(await page.locator('#bank-compare-result').textContent(),/No se modifica ningún saldo/);
     assert.equal(await page.evaluate(()=>bankCanMap()),false);
@@ -717,6 +718,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       select.selectedIndex=1;select.dispatchEvent(new Event('change'));
     });
     assert.equal(await page.evaluate(()=>bankCanMap()),true);
+    assert.equal(await page.evaluate(()=>bankCanMatchPayment()),false,'Mapping does not authorize payment writes');
     const syncAudit=await page.evaluate(async()=>{
       const calls=[],accepted=[];
       const items=[{id:'one',status:'connected'},{id:'two',status:'connected'},{id:'one',status:'connected'},{id:'old',status:'disconnected'}];
