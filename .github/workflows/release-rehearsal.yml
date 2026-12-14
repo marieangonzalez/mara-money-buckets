@@ -1,7 +1,7 @@
 name: Release rehearsal (no deployment)
 on:
   push:
-    branches: [feature/release-readiness]
+    branches: [feature/release-readiness, feature/final-release-candidate, feature/smart-finance-redesign]
   workflow_dispatch:
   pull_request:
     branches: [feature/smart-finance-redesign]
@@ -45,3 +45,6 @@ jobs:
           node local-tests/package-release.cjs "$RUNNER_TEMP/smart-preview"
           cd "$RUNNER_TEMP/smart-preview"
           sha256sum --check SHA256SUMS.txt
+          node "$GITHUB_WORKSPACE/local-tests/pwa-package-test.cjs" "$RUNNER_TEMP/smart-preview"
+          printf 'Candidate commit: %s\n' "$GITHUB_SHA"
+          printf 'No deployment performed.\n'

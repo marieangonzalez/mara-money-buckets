@@ -16,6 +16,17 @@ for(const relative of allowed){
  fs.mkdirSync(path.dirname(dest),{recursive:true});
  fs.copyFileSync(source,dest,fs.constants.COPYFILE_EXCL);
 }
+// Verify the complete output tree, not only the entries in the checksum list.
+function filesIn(dir,prefix=''){
+ return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{
+  const rel=prefix+e.name;
+  if(e.isDirectory())return filesIn(path.join(dir,e.name),rel+'/');
+  assert.ok(e.isFile(),'Unexpected non-file asset: '+rel);
+  return [rel];
+ });
+}
+assert.deepEqual(filesIn(out).sort(),[...allowed].sort(),'Packaged files must exactly match the public allowlist');
 const manifest=allowed.sort().map(name=>crypto.createHash('sha256').update(fs.readFileSync(path.join(out,name))).digest('hex')+'  '+name);
 fs.writeFileSync(path.join(out,'SHA256SUMS.txt'),manifest.join('\n')+'\n',{flag:'wx'});
+assert.deepEqual(filesIn(out).sort(),[...allowed,'SHA256SUMS.txt'].sort(),'Unexpected release package contents');
 console.log('PASS: '+allowed.length+' explicitly allowed static files; global banking disabled; authenticated pilot capability required. No tests, database dumps, migrations, .env or server files included.');

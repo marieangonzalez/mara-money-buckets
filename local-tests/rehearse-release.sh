@@ -66,4 +66,7 @@ begin
   if has_function_privilege('authenticated','public.commit_bank_production(uuid,bigint,jsonb,jsonb,timestamptz)','EXECUTE') or has_function_privilege('anon','public.commit_bank_production(uuid,bigint,jsonb,jsonb,timestamptz)','EXECUTE') then raise exception 'Bank RPC exposed'; end if;
 end $$;
 SQL
+# A separate connection confirms that the test transaction did not mutate the restored money rows.
+final="$(docker exec "$FIXTURE_CONTAINER" psql -XAt -U postgres -d restored_fixture -c "select md5(string_agg(row_to_json(m)::text,',' order by user_id)) from public.mara_money_data m")"
+test "$final" = "$before"
 printf 'PASS: synthetic database dump, restore, migration without financial row changes, RLS and RPC privileges.\n'
