@@ -125,3 +125,19 @@ assert.ok(bankLinkCurrent(spent.doc.items[0].transactions[2].reconciliation,spen
 assert.throws(()=>quick(quickDoc,{...quickMoney,bills:[{account:0,amount:1200,due:'2026-12-14',id:'due',name:'Factura'}]},[{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}]),/responsabilidad/);
 assert.throws(()=>quick(quickDoc,quickMoney,[{item_id:'quick',transaction_id:'a3',kind:'expense',category:'invalid'}]),/categoría/);
 console.log('Atomic quick-review and equal-value payment tests passed');
+
+import {quickAdaptiveEntry,validateQuickMoney} from './local-tests/supabase/functions/_shared/smart-quick-model.mjs';
+const adaptiveData={version:1,smartSchema:2,accounts:['Negocio','Personal'],rates:[10000,0],nextRates:null,purposes:['',''],buckets:Array(8).fill(-1),provisional:false,opening:[0,0],entries:[],expenses:[],manualTransfers:[],creditCards:[],coupleFinances:[],coupleSavings:null,goalPlan:null,business:{items:[],usage:[],invoices:[]},debts:[],subBuckets:[],billHistory:[],bills:[{id:'rent',name:'Renta',account:1,amount:5000,frequency:'once',due:'2026-12-19',anchor:19,lastPaid:null}],smartFinance:{version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:[{account:0,role:'income',target:null,protected:0,priority:10},{account:1,role:'responsibilities',target:5000,protected:0,priority:60}],overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}}};
+validateQuickMoney(adaptiveData);
+const adaptiveSelection=selection.map(r=>({...r,mode:'adaptive'}));
+const adaptive=bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12-14',makeQuickId,quickAdaptiveEntry);
+validateQuickMoney(adaptive.money);
+assert.deepEqual(adaptive.rows.map(r=>r.parts),[[1500,5000],[6500,0]]);
+assert.equal(adaptive.money.entries.every(e=>e.adaptive&&e.businessSale&&e.done.every(v=>!v)),true);
+assert.equal(adaptive.money.entries[0].rates.reduce((a,b)=>a+b,0),10000);
+assert.equal(adaptiveData.entries.length,0);
+assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12-15',makeQuickId,quickAdaptiveEntry),/hoy/);
+assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12-14',makeQuickId),/hoy/);
+assert.throws(()=>bankQuickPlan(quickDoc,{...adaptiveData,expenses:[{day:'2026-12-15',account:0,amount:100,note:'Futuro',category:'Otros'}]},adaptiveSelection,'2026-12-14',makeQuickId,quickAdaptiveEntry),/fecha futura/);
+assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,[{...adaptiveSelection[0],expected:{...adaptive.rows[0],parts:[6500,0]}}],'2026-12-14',makeQuickId,quickAdaptiveEntry),/cambiaron/);
+console.log('Adaptive quick-review batch and approved preview checks passed');
