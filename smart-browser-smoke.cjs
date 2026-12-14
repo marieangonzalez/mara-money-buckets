@@ -809,6 +809,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
     assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Transporte · 2 confirmados/);
     const learnedBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#bank-quick-learning').uncheck();
+    assert.equal(await page.locator('.bank-quick-suggestion').isHidden(),true);
+    assert.equal(await page.locator('#bank-quick-suggested').isHidden(),true);
+    await page.evaluate(()=>renderBank(bankData));
+    await page.locator('.bank-quick-row').waitFor({state:'visible'});
+    assert.equal(await page.locator('#bank-quick-learning').isChecked(),false);
+    await page.locator('#bank-quick-learning').check();
+    await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'');
     await page.locator('#bank-quick-suggested').click();
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'expense');
