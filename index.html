@@ -578,6 +578,7 @@ body.cloud-locked #home-overview { display:none; }
 </section>
 <section id="spending" aria-labelledby="expense-title">
 <h3 id="expense-title">Registrar gasto</h3>
+<details id="spending-protection" class="smart-panel" hidden><summary>¿Puedo permitirme este gasto?</summary><p class="smart-muted">Simula una compra de hoy sin registrarla. Se revisan tus pagos, reservas y metas del horizonte configurado.</p><label>Cuenta para la compra<select id="spending-protection-account"></select></label><label>Importe de la compra ($)<input id="spending-protection-amount" inputmode="decimal" placeholder="0.00"></label><div id="spending-protection-result" role="status" aria-live="polite"></div></details>
 <form id="expense">
 <label>Fecha <input id="expense-day" type="date" required></label>
 <label>Importe ($) <input id="expense-amount" type="text" inputmode="decimal" placeholder="23.00" required></label>
@@ -2286,7 +2287,7 @@ function cloudLock() {
   el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
   for(const id of ['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-next-action-content'])el(id).replaceChildren();
-  el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');clearRedistribution();clearPrePayday();
+  el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');clearRedistribution();clearPrePayday();clearSpendingProtection();
   subTicket=null;el('sub-modal').close();el('sub-form').reset();el('sub-adjust-form').reset();for(const id of ['sub-summary','sub-position','sub-select','sub-account','sub-bill','sub-proposal','sub-message'])el(id).replaceChildren();el('sub-apply').disabled=true;
   el('recovery-modal').close();el('recovery-form').reset();for(const id of ['recovery-bills','recovery-result','recovery-message'])el(id).replaceChildren();
   el('debt-modal').close();el('debt-form').reset();for(const id of ['debt-summary','debt-result','debt-message','debt-select','debt-account'])el(id).replaceChildren();
@@ -3148,7 +3149,7 @@ function redistributionBankContext(){
 }
 /* Short-term cash-flow check: no future deposits or assumed transfers.
    Bank evidence can reduce starting balances, never increase them. */
-function prePaydayCashFlow(data,day,payday,bank=null,engine=SmartFinance.forecastCash){
+function prePaydayCashFlow(data,day,payday,bank=null,engine=SmartFinance.forecastCash,purchase=null){
  const days=payday?(Date.parse(payday)-Date.parse(day))/86400000:7;
  if(!billDay(day)||!Number.isInteger(days)||days<1||days>90||(payday&&!billDay(payday)))return {status:'date'};
  if(!data.smartFinance)return {status:'setup'};
@@ -3169,11 +3170,54 @@ function prePaydayCashFlow(data,day,payday,bank=null,engine=SmartFinance.forecas
   }
  }
  if(uncertain.length)return {status:'bankReview',uncertain};
+ if(purchase){
+  const a=own.find(a=>Number(a.id)===purchase.account);
+  const rule=data.smartFinance.rules.find(r=>r.account===purchase.account);
+  if(!a||!['personal','income'].includes(rule?.role)||!boundedInt(purchase.amount,0,maxIncome))return {status:'account'};
+  const rows=billForecast(data.bills,[],data.removedAccounts||[],day,days).rows;
+  a.protected=Math.max(a.protected+Math.max(0,subBucketExtra(data,purchase.account,rows,true)-subBucketExtra(data,purchase.account,rows)),rule.target||0);
+  if((data.goalPlan?.items||[]).some(g=>g.account===purchase.account&&(g.amount>0||g.funded>0)))return {status:'goal'};
+ }
+ const base=purchase?engine(input):null;
+ if(purchase?.amount)input.events.push({day,account:String(purchase.account),amount:-purchase.amount,kind:'bill',label:'Compra simulada'});
  const r=engine(input);
  const unassigned=sum(r.unassigned.map(e=>-e.amount));
  const restricted=dashboard.taxNeeded>0||dashboard.ivuOutstanding>0||(coupled.get(null)?.balance||0)>0;
  const status=r.largestGap?'risk':unassigned||restricted?'review':!r.expenses?'noPayments':'covered';
- return {status,firstGap:r.firstGap,gap:r.largestGap,expenses:r.expenses,unassigned,restricted,limited,until:r.end,accounts:r.accounts.filter(a=>a.firstGap).map(a=>({account:Number(a.id),day:a.firstGap,gap:Math.max(0,-a.minimumFree)})),excluded:sum(r.external.map(e=>-e.amount))};
+ return {status,firstGap:r.firstGap,gap:r.largestGap,expenses:r.expenses,unassigned,restricted,limited,until:r.end,baselineGap:base?.largestGap??null,maximum:base?Math.max(0,base.accounts.find(a=>Number(a.id)===purchase.account)?.minimumFree||0):null,accounts:r.accounts.filter(a=>a.firstGap).map(a=>({account:Number(a.id),day:a.firstGap,gap:Math.max(0,-a.minimumFree)})),excluded:sum(r.external.map(e=>-e.amount))};
+}
+function spendingProtection(data,day,account,amount,bank=null){
+ if(!data.smartFinance)return {status:'setup'};
+ if(!boundedInt(amount,1,maxIncome))return {status:'amount'};
+ const days=data.smartFinance.horizon;
+ const r=prePaydayCashFlow(data,day,shiftBillDay(day,days),bank,SmartFinance.forecastCash,{account,amount});
+ if(!['risk','review','covered','noPayments'].includes(r.status))return r;
+ return {...r,status:r.status==='risk'?'risk':r.status==='review'?'review':r.status==='noPayments'?'noPayments':'covered',increase:Math.max(0,r.gap-r.baselineGap),remaining:Math.max(0,r.maximum-amount)};
+}
+function clearSpendingProtection(){
+ el('spending-protection').hidden=true;el('spending-protection').open=false;el('spending-protection-account').replaceChildren();el('spending-protection-amount').value='';el('spending-protection-result').replaceChildren();
+}
+function renderSpendingProtection(){
+ if(!ready||!state.smartFinance){clearSpendingProtection();return;}
+ const panel=el('spending-protection'),field=el('spending-protection-account'),out=el('spending-protection-result'),old=field.value;
+ panel.hidden=false;
+ field.innerHTML='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>state.smartFinance.rules.some(r=>r.account===i&&['personal','income'].includes(r.role))));
+ field.value=[...field.options].some(o=>o.value===old)?old:'';
+ out.replaceChildren();
+ const add=(text,cls='')=>{const p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;out.append(p);};
+ if(field.value===''){add('Elige una cuenta de ingresos o de gastos personales.');return;}
+ const amount=units(el('spending-protection-amount').value);
+ if(!boundedInt(amount,1,maxIncome)){add('Introduce el importe que piensas gastar.');return;}
+ let r;
+ try{r=spendingProtection(state,localDay(),Number(field.value),amount,redistributionBankContext());}catch{r={status:'reviewError'};}
+ const messages={setup:'Configura tus reservas primero.',account:'Elige una cuenta propia de ingresos o gastos personales.',goal:'Esta cuenta tiene metas de ahorro activas. Revisa sus fondos antes de usarla para compras.',future:'Revisa los movimientos con fecha futura.',bankReview:'Hay saldos bancarios vinculados sin verificar. Actualiza o revisa el vínculo antes de decidir.',reviewError:'No pudimos evaluar esta compra. Revisa tus registros.'};
+ if(messages[r.status]){add(messages[r.status],'note');return;}
+ if(r.status==='risk'){add('Esta compra requiere revisión: primer faltante el '+r.firstGap+' · faltante máximo '+money(r.gap)+'.','error');add('Faltante adicional por la compra: '+money(r.increase)+'.');}
+ else if(r.status==='review'){add('Faltan datos para confirmar la cobertura: revisa impuestos, IVU, fondos compartidos o pagos sin cuenta.','note');}
+ else if(r.expenses===amount){add('No hay otros pagos propios registrados en este periodo. Completa tus responsabilidades antes de decidir.','note');}
+ else{add('No se detectan faltantes con esta compra dentro del horizonte registrado.');}
+ if(!r.unassigned&&!r.restricted&&r.baselineGap===0&&r.expenses>amount)add('Margen estimado de esta cuenta antes de comprar: '+money(r.maximum)+' · después: '+money(r.remaining)+'.');
+ add('Simulación hasta '+r.until+'. Protege metas y reservas de la cuenta elegida. No cuenta ingresos futuros ni depósitos pendientes. Los saldos manuales no están verificados y puede haber gastos no registrados. No registra ni autoriza pagos.','smart-muted');
 }
 function clearPrePayday(){
  el('home-cash-flow').hidden=true;el('home-cash-flow').open=false;el('home-cash-flow-payday').value='';el('home-cash-flow-summary').textContent='';el('home-cash-flow-result').replaceChildren();
@@ -3360,11 +3404,12 @@ function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d
 }
 function renderSmartDashboard(){
   const ids=['home-summary','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
-  if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();clearRedistribution();clearPrePayday();return;}
+  if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const redistribution=smartRedistributionPlan(state,day,d,redistributionBankContext());
   renderRedistribution(state,day,d,redistribution);
   renderPrePayday();
+  renderSpendingProtection();
   const diagnosis=smartPreventiveDiagnosis(state,d);
   if(redistribution.bankExtra>0){diagnosis.status='risk';diagnosis.personalMargin=null;}
   else if(redistribution.destinationNotes.some(n=>n.uncertain)&&diagnosis.status==='covered'){diagnosis.status='review';diagnosis.personalMargin=null;}
@@ -5718,6 +5763,8 @@ function openSmartForecast(){
   el('sf-result').replaceChildren();el('sf-message').textContent='';el('smart-forecast-modal').showModal();
 }
 el('home-cash-flow-payday').addEventListener('change',renderPrePayday);
+el('spending-protection-account').addEventListener('change',renderSpendingProtection);
+el('spending-protection-amount').addEventListener('input',renderSpendingProtection);
 el('smart-forecast-open').addEventListener('click',openSmartForecast);
 for(const id of ['smart-forecast-close','sf-cancel'])el(id).addEventListener('click',()=>el('smart-forecast-modal').close());
 el('smart-forecast-form').addEventListener('input',()=>{el('sf-result').replaceChildren();el('sf-message').textContent='Vuelve a calcular con los nuevos datos.';});
