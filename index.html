@@ -1459,6 +1459,28 @@ function payBill(b,day){
   if(due!==null&&!billDay(due))throw Error('El próximo vencimiento está fuera del calendario permitido.');
   return {...b,due,lastPaid:{due:b.due,day}};
 }
+// Build one local financial change for an explicitly confirmed calendar payment.
+function bankCalendarProposal(data,draft,hints,matches,today){
+ if(draft.direction!=='outflow'||!billDay(draft.day)||draft.day>today||!boundedInt(draft.amount,1,maxIncome))throw Error('Solo se admiten pagos bancarios propios ya realizados.');
+ const account=draft.account,role=data.smartFinance?.rules.find(r=>r.account===account)?.role;
+ if(!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||!['responsibilities','personal','income'].includes(role))throw Error('Esta cuenta requiere revisión o un formulario especializado.');
+ if(hints.bills.length!==1||hints.paid.length||hints.transfers.length)throw Error('El pago no tiene una coincidencia única y segura con el calendario.');
+ const h=hints.bills[0],bill=data.bills.find(b=>b.id===h.id);
+ if(!bill||!bill.due||bill.due!==h.day||bill.account!==account||bill.amount!==draft.amount||Math.abs(Date.parse(bill.due)-Date.parse(draft.day))>7*86400000)throw Error('La responsabilidad cambió. Revisa el calendario.');
+ checkBillSchedule(bill,data.billHistory);
+ if(data.billHistory.some(p=>p.account===account&&p.amount===draft.amount&&Math.abs(Date.parse(p.day)-Date.parse(draft.day))<=3*86400000))throw Error('Posible pago ya anotado en el calendario.');
+ let expense=null;
+ if(matches.length===1&&matches[0].kind==='expense'){
+  expense=data.expenses[matches[0].index];
+  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
+ }else if(matches.length||draft.possibleDuplicate)throw Error('Posible duplicado o transferencia. Revisa tus movimientos.');
+ if(!expense&&data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
+ const created=!expense;
+ // Category is copied only if supported by the ordinary expense form.
+ const expenses=created?[...data.expenses,{day:draft.day,amount:draft.amount,account,note:bill.name.slice(0,120),category:validExpenseCategory(bill.category)?bill.category:''}]:data.expenses;
+ const next={...data,expenses,bills:data.bills.map(b=>b.id===bill.id?payBill(b,draft.day):b),billHistory:[...data.billHistory,billPaymentRecord(bill,draft.day)]};
+ return {created,bill,next};
+}
 function preserveBillScheduleCutoff(next,previous) {
   let cutoff=previous?.scheduleChangedAfter;
   if (previous?.lastPaid && (next.frequency!==previous.frequency||next.anchor!==previous.anchor||next.due!==previous.due)) {
@@ -5048,7 +5070,7 @@ async function renderBankReviewHints(rows){
  const owner=cloudUser.id,epoch=cloudEpoch,source=bankData,revision=cloudRevision,financial=state;
  const nodes=[...el('bank-review').querySelectorAll('.bank-review-hint')];
  try{
-  const {bankReviewHint,bankPlanningHints}=await import('./bank-reconciliation-draft.mjs');
+  const {bankReviewHint,bankPlanningHints,bankDraft,bankMatches}=await import('./bank-reconciliation-draft.mjs');
   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||bankData!==source||cloudRevision!==revision||state!==financial||!bankCanRead())return;
   const messages={
    exact:'Posible coincidencia exacta en tu historial. Verifica el movimiento antes de registrarlo.',
@@ -5070,6 +5092,16 @@ async function renderBankReviewHints(rows){
    if(planning.bills.length)lines.push((planning.bills.length===1?'Posible responsabilidad pendiente: ':'Varias responsabilidades posibles: ')+planning.bills.map(b=>b.name+' · vence '+b.day).join('; ')+'. Confirma el comercio y el importe en Calendario antes de registrar.');
    if(planning.transfers.length)lines.push((planning.transfers.length===1?'Posible transferencia entre tus cuentas: ':'Varias contrapartes posibles de transferencia: ')+planning.transfers.map(b=>state.accounts[b.account]+' ('+b.day+')').join('; ')+'. Verifica ambos lados; no lo cuentes como ingreso o gasto nuevo sin confirmar.');
    node.textContent=lines.join(' ');node.dataset.kind=hint.kind;node.hidden=false;
+   if(bankCanReview()&&planning.bills.length===1){
+    try{
+     const draft=bankDraft(item,t.transaction_id,state);
+     if(source.items.flatMap(i=>(i.accounts||[]).filter(a=>a.bucket===draft.account)).length!==1)return;
+     const proposal=bankCalendarProposal(state,draft,planning,bankMatches(draft,state),localDay());
+     const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.bankCalendar=t.transaction_id;button.dataset.item=item.id;
+     button.textContent=proposal.created?'Revisar y registrar gasto con pago':'Revisar pago del calendario (gasto existente)';
+     node.after(button);
+    }catch{/* ambiguous evidence retains the read-only suggestion */}
+   }
   });
  }catch{/* Comparison is optional; banking remains available. */}
 }
@@ -5176,6 +5208,26 @@ el('bank-items').addEventListener('change',event=>{
   if(!confirm(bucket===null?'¿Quitar este vínculo? No modifica saldos ni movimientos.':'¿Vincular '+account.name+' con '+name+'? No modifica saldos ni movimientos.'))return;
   const result=await bankRequest({action:'map',item_id:item.id,account_id:account.account_id,bucket,bucket_name:name,money_revision:cloudRevision});
   renderBank(result);
+ });
+});
+el('bank-review').addEventListener('click',event=>{
+ const button=event.target.closest('[data-bank-calendar]');if(!button)return;
+ void bankTask(async()=>{
+  if(!bankCanReview()||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa el permiso y el guardado antes de conciliar.');
+  const owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state,attempt=bankAccessAttempt;
+  const {bankDraft,bankMatches,bankPlanningHints}=await import('./bank-reconciliation-draft.mjs');
+  const current=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanReview()&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
+  if(!current())throw Error('Los datos o permisos cambiaron. Vuelve a revisar.');
+  const item=source.items.find(i=>i.id===button.dataset.item),draft=bankDraft(item,button.dataset.bankCalendar,financial);
+  if(source.items.flatMap(i=>(i.accounts||[]).filter(a=>a.bucket===draft.account)).length!==1)throw Error('El vínculo bancario requiere revisión.');
+  const hints=bankPlanningHints(item,draft.transactionId,financial,source.items,localDay());
+  const proposal=bankCalendarProposal(financial,draft,hints,bankMatches(draft,financial),localDay());
+  const message=proposal.created?'Se registrará un gasto ordinario y el pago del calendario juntos. Confirma que no está incluido en tu saldo inicial ni registrado por otra vía. Si requiere clasificación de negocio, contribuciones o gastos compartidos, cancela y usa su formulario.':'Se anotará el pago en el calendario sin crear otro gasto.';
+  if(!confirm(proposal.bill.name+' · '+money(draft.amount)+' · pagado '+draft.day+' · vencimiento '+proposal.bill.due+'. '+message+' Verifica el comercio y la cuenta. No se moverá dinero ni se vinculará automáticamente la transacción. ¿Confirmar?'))return 'Revisión cancelada.';
+  if(!current())throw Error('Los datos cambiaron.');
+  if(!save(proposal.next))throw Error('No se guardó el pago.');
+  bankDraftTicket={owner,epoch,draft,bankMatches};refreshBankDraft();render();
+  return 'Pago anotado '+(proposal.created?'con su gasto':'sin duplicar el gasto')+'. Cuando se confirme el guardado, usa Conciliar movimiento guardado para vincularlo.';
  });
 });
 el('bank-review').addEventListener('submit',event=>{
