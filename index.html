@@ -4748,7 +4748,8 @@ const bankProductionEnabled=false;
 const bankPilotEnabled=true;
 let bankAccess=null,bankAccessAttempt=0,bankUnavailableBuckets=[];
 let bankBusy=false, bankLink=null, bankReviewWriting=false,bankData={items:[]},bankDraftTicket=null,bankPage=1;
-const bankPilotReadOnly=()=>!bankLocal()&&bankAuthorized()&&bankPilotEnabled&&!bankProductionEnabled;
+const bankCanReview=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.review===true);
+const bankPilotReadOnly=()=>!bankCanReview();
 const bankLocal=()=>['localhost','127.0.0.1'].includes(location.hostname) && cloudUrl==='http://127.0.0.1:54321';
 const bankMode=()=>bankLocal()?'sandbox':'production';
 const bankCanonical=()=>location.origin==='https://mara-money-test.pages.dev'&&cloudUrl==='https://qkasvabnygwlfqagafqd.supabase.co';
@@ -4784,7 +4785,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();
@@ -4807,7 +4808,7 @@ function bankReopenForm(item,t){
 }
 const bankLabels={removed:'Eliminada por el banco',pending:'Pendiente',review:'Por revisar',recorded:'Registrada',changed:'Modificada',existing:'Ya existente',linked:'Conciliada con vínculo',ignore:'Ignorada'};
 async function bankRequest(body) {
- if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
+ if(!ready||!cloudUser||!(body.action==='list'?bankCanRead():body.action==='map'?bankCanMap():body.action==='review'?bankCanReview():bankCanConnect()))throw Error('Conexión bancaria no habilitada para esta sesión.');
  const epoch=cloudEpoch, user=cloudUser.id,accessAttempt=bankAccessAttempt;
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
@@ -5142,7 +5143,7 @@ function refreshBankDraft(){
  if(!active){status.textContent='';return;}
  const count=t.bankMatches(t.draft,state).length;
  const synced=!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
- button.disabled=!synced||count!==1||bankBusy;
+ button.disabled=!synced||count!==1||bankBusy||!bankCanReview();
  status.textContent='Revisión bancaria · '+money(t.draft.amount)+' · '+t.draft.day+'. '+(count>1?'Hay varias coincidencias; revisa el historial.':count===0?'Registra el movimiento solo si corresponde.':synced?'Movimiento guardado. Confirma la conciliación para vincularlo.':'Esperando la confirmación del guardado en la nube.');
 }
 el('bank-draft-cancel').addEventListener('click',()=>{bankDraftTicket=null;refreshBankDraft();});
