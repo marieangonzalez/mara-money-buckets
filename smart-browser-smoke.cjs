@@ -99,6 +99,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const prePayStale=prePaydayCashFlow(coveredData,day,shiftBillDay(day,2),{items:[{...destItem,synced_at:'2026-12-11T14:00:00Z'}],now});
       const prePayFuture=prePaydayCashFlow({...data,entries:[{day:shiftBillDay(day,1),archived:false}]},day,shiftBillDay(day,2));
       const prePaySame=prePaydayCashFlow(data,day,day);
+      const spendSafe=spendingProtection(coveredData,day,0,30000);
+      const spendRisk=spendingProtection(coveredData,day,0,30001);
+      const spendProtected=spendingProtection(coveredData,day,3,100);
+      const spendBank=spendingProtection(coveredData,day,0,100,{items:[item],now});
+      const spendGoal=spendingProtection({...coveredData,goalPlan:{items:[{account:0,amount:10000,funded:0}]}},day,0,100);
+      const spendExisting=spendingProtection(data,day,0,100);
       const destLowNoDonor=destCalc([destItem],{...coveredData,opening:[60000,25000,30000,100000,100000,100000,100000,100000]});
       renderRedistribution(coveredData,day,smartDashboard(coveredData,day),destLowNoDonor);
       const destWarning=el('home-redistribution-content').textContent;
@@ -119,7 +125,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const savedState=state;let actionLabel='',opened=false;
       try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
       clearRedistribution();
-      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
+      return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,spendSafe,spendRisk,spendProtected,spendBank,spendGoal,spendExisting,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
     assert.equal(redistribution.full.status,'proposal');
     assert.equal(redistribution.full.before,55000);
@@ -146,6 +152,15 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(redistribution.prePayStale.status,'bankReview');
     assert.equal(redistribution.prePayFuture.status,'future');
     assert.equal(redistribution.prePaySame.status,'date');
+    assert.equal(redistribution.spendSafe.status,'covered');
+    assert.equal(redistribution.spendSafe.maximum,30000);
+    assert.equal(redistribution.spendSafe.remaining,0);
+    assert.equal(redistribution.spendRisk.status,'risk');
+    assert.equal(redistribution.spendRisk.increase,1);
+    assert.equal(redistribution.spendProtected.status,'account');
+    assert.equal(redistribution.spendBank.status,'risk');
+    assert.equal(redistribution.spendGoal.status,'goal');
+    assert.equal(redistribution.spendExisting.baselineGap,55000);
     assert.equal(redistribution.destLow.bankExtra,15000);
     assert.equal(redistribution.destLow.before,15000);
     assert.equal(redistribution.destLow.proposed,15000);
