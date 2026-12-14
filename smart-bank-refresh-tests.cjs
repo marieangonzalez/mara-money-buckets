@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const code=fs.readFileSync(__dirname+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const model=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\nreturn {refreshConnectedBanks,linkedBucketEvidence,bankBalanceStamp,bankTransactionStamp};')();
+const model=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\nreturn {refreshConnectedBanks,linkedBucketEvidence,bankBalanceStamp,bankTransactionStamp,bankSyncErrorLabel,readBankSyncError};')();
 (async()=>{
  const calls=[],renders=[],fixture={items:[{id:'A',status:'connected'},{id:'B',status:'connected'},{id:'C',status:'disconnected'}]};
  const result=await model.refreshConnectedBanks({request:async b=>{calls.push(b.action+':'+(b.item_id||''));if(b.item_id==='A')throw Error('fixture');return fixture;},canSync:()=>true,isCurrent:()=>true,onData:d=>renders.push(d)});
@@ -37,5 +37,12 @@ const model=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\nretur
  assert.equal(model.bankBalanceStamp(separate),old);
  assert.equal(model.bankTransactionStamp(separate),stamp);
  assert.equal(model.bankBalanceStamp({...separate,balance_synced_at:null}),null);
- console.log('23 comprobaciones de actualización bancaria y evidencia superadas');
+ const diagnostics=[];
+ const failureResult=await model.refreshConnectedBanks({request:async b=>{if(b.action==='sync_balance'){const e=Error('fixture');e.bankSyncReason=await model.readBankSyncError({context:{status:400,clone:()=>({json:async()=>({error:'Plaid Production: ITEM_LOGIN_REQUIRED'})})}},null);throw e;}return split;},canSync:()=>true,isCurrent:()=>true,onData:()=>{},itemId:'A',onFailure:f=>diagnostics.push(f)});
+ assert.equal(failureResult.balances,0);assert.equal(failureResult.transactions,1);
+ assert.equal(diagnostics.length,1);assert.equal(diagnostics[0].action,'sync_balance');
+ assert.equal(diagnostics[0].reason,'Plaid: ITEM_LOGIN_REQUIRED');
+ assert.equal(model.bankSyncErrorLabel('access-token-private',400),'Solicitud rechazada (HTTP 400).');
+ assert.equal(await model.readBankSyncError({context:{status:503,clone:()=>({json:async()=>{throw Error('fixture')}})}},null),'Solicitud rechazada (HTTP 503).');
+ console.log('30 comprobaciones de actualización bancaria y evidencia superadas');
 })().catch(e=>{console.error(e);process.exitCode=1;});
