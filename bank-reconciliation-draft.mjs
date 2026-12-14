@@ -187,3 +187,59 @@ export function confirmBankTransfer(doc,money,body,today,makeId,now=Date.now()){
  }
  return {doc:nextDoc,money:nextMoney};
 }
+
+// Bank-only analysis. It deliberately does not merge bank debits with ledger expenses.
+export function bankSpendingInsights(doc,money,today,now=Date.now()){
+ const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+ if(!validDay(today))throw Error('Invalid analysis date');
+ const month=today.slice(0,7),end=Number(today.slice(8)),last=new Date(today+'T00:00:00Z');
+ last.setUTCDate(1);last.setUTCMonth(last.getUTCMonth()-1);
+ const prior=last.toISOString().slice(0,7);
+ const lastPriorDay=new Date(Date.UTC(last.getUTCFullYear(),last.getUTCMonth()+1,0)).getUTCDate();
+ const matchedEnd=prior+'-'+String(Math.min(end,lastPriorDay)).padStart(2,'0');
+ const current={classified:0,unclassified:0,excluded:0,byCategory:{},count:0,earliest:null};
+ const previous={classified:0,unclassified:0,excluded:0,byCategory:{},count:0,earliest:null};
+ const connected=(doc.items||[]).filter(i=>i.status==='connected'),seen=new Set(),merchants=new Map();
+ let stale=0,linkedAccounts=0,unlinkedAccounts=0;
+ for(const item of connected){
+  const stamp=Date.parse(item.transactions_synced_at||item.synced_at);
+  if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)stale++;
+  for(const a of item.accounts||[]){
+   if(a.type!=='depository'||a.balances?.iso_currency_code!=='USD')continue;
+   if(Number.isInteger(a.bucket)&&a.bucket>=0&&money.accounts[a.bucket]===a.bucketName&&!money.removedAccounts?.includes(a.bucket)&&!['managed','ivu','tax'].includes(money.smartFinance?.rules?.find(r=>r.account===a.bucket)?.role))linkedAccounts++;else unlinkedAccounts++;
+  }
+  for(const tx of item.transactions||[]){
+   if(tx.pending||tx.removed||!validDay(tx.date)||tx.date>today||tx.iso_currency_code!=='USD'||typeof tx.amount!=='number'||!Number.isFinite(tx.amount)||tx.amount<=0)continue;
+   const id=tx.transaction_id;if(typeof id!=='string'||!id||seen.has(id))continue;seen.add(id);
+   const cents=Math.round(tx.amount*100);if(!Number.isSafeInteger(cents)||cents<=0||cents>100000000||Math.abs(tx.amount*100-cents)>0.000001)continue;
+   const period=tx.date.startsWith(month)?current:tx.date.startsWith(prior)&&tx.date<=matchedEnd?previous:null;
+   if(period){period.earliest=period.earliest===null||tx.date<period.earliest?tx.date:period.earliest;period.count++;}
+   const context=bankCategoryContext(item,tx,money);
+   const transfer=tx.reconciliation&&['transfer','allocation-transfer'].includes(tx.reconciliation.kind)||/\b(transfer|transferencia|traspaso|xfer|credit card payment|card payment)\b/i.test(String(tx.name||'').normalize('NFKC'))||/TRANSFER_|LOAN_PAYMENTS_CREDIT_CARD_PAYMENT/.test(String(tx.personal_finance_category?.detailed||''));
+   if(!context||transfer||['ignore','changed'].includes(tx.decision)){
+    if(period)period.excluded+=cents;continue;
+   }
+   const category=bankCategoryView(doc,context).category;
+   if(period){
+    if(category){period.classified+=cents;period.byCategory[category]=(period.byCategory[category]||0)+cents;}
+    else period.unclassified+=cents;
+   }
+   // Recurrence suggestions require three distinct, confirmed, similarly priced monthly debits.
+   if(category&&context.merchant){
+    const key=JSON.stringify([context.scope,context.merchant,category]),rows=merchants.get(key)||[];
+    rows.push({day:tx.date,amount:cents,name:tx.merchant_name,category});merchants.set(key,rows);
+   }
+  }
+ }
+ const recurring=[];
+ for(const rows of merchants.values()){
+  rows.sort((a,b)=>a.day.localeCompare(b.day));
+  const last3=rows.slice(-3);if(last3.length!==3||new Set(last3.map(r=>r.day.slice(0,7))).size!==3)continue;
+  const gaps=last3.slice(1).map((r,i)=>(Date.parse(r.day)-Date.parse(last3[i].day))/86400000);
+  const average=Math.round(last3.reduce((sum,r)=>sum+r.amount,0)/3);
+  if(gaps.some(n=>n<25||n>35)||last3.some(r=>Math.abs(r.amount-average)>Math.max(100,average*.1))||(Date.parse(today)-Date.parse(last3[2].day))/86400000>40)continue;
+  recurring.push({name:last3[2].name,category:last3[2].category,amount:average,lastDay:last3[2].day});
+ }
+ recurring.sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name));
+ return {month,prior,matchedEnd,current,previous,stale,linkedAccounts,unlinkedAccounts,connected:connected.length,recurring:recurring.slice(0,5),recurringCount:recurring.length,delta:current.classified-previous.classified};
+}
