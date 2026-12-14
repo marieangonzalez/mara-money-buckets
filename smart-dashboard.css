@@ -547,3 +547,11 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
  .redistribution-list li{grid-template-columns:minmax(0,1fr)}
  .redistribution-list li b{text-align:left}
 }
+
+/* Compact read-only bucket status: actual bank data is never the ledger balance. */
+.bucket-health-mini{display:block;margin:0;padding:0 4px;background:#f8f2fa;border-radius:6px;font-size:.75rem;line-height:1.25;overflow-wrap:anywhere;min-width:0}.bucket-health-mini>summary{cursor:pointer;padding:2px 0;font-weight:600}.bucket-health-details{display:grid;gap:4px;padding:6px 4px;line-height:1.4}.bucket-health-mini[open]{padding:4px 6px}.bucket-health-mini>summary:focus-visible{outline:2px solid #9258ae;outline-offset:2px}
+.bucket-health-mini[hidden]{display:none!important}
+.bucket-health-mini strong{color:#4b285a;font-size:.83rem}
+.bucket-health-mini .bucket-health-warning{color:#94323e}
+.bucket-health-mini small{color:#62556b;font-size:.75rem}
+.bucket-health-mini span{font-weight:600}

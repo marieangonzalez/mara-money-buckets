@@ -554,7 +554,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#reset-balances').isVisible(),true);
     await page.locator('#bucket-advanced > summary').click();
     if(width===390){
-      assert.ok(await page.locator('.bucket-card').first().evaluate(e=>e.getBoundingClientRect().height<=125),'Compact mobile bucket card');
+      assert.ok(await page.locator('.bucket-card').first().evaluate(e=>e.getBoundingClientRect().height<=145),'Compact mobile bucket card including collapsed status');
+      assert.equal(await page.locator('[data-bucket-health]').first().evaluate(e=>e.open),false);
+      assert.equal(await page.locator('[data-bucket-health]').first().evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
       assert.ok(await page.locator('[data-manage-bucket]').first().evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible manage target');
     }
 
@@ -712,6 +714,22 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       select.selectedIndex=1;select.dispatchEvent(new Event('change'));
     });
     assert.equal(await page.evaluate(()=>bankCanMap()),true);
+    const syncAudit=await page.evaluate(async()=>{
+      const calls=[],accepted=[];
+      const items=[{id:'one',status:'connected'},{id:'two',status:'connected'},{id:'one',status:'connected'},{id:'old',status:'disconnected'}];
+      const r=await syncConnectedBanks(items,async body=>{calls.push(body);if(body.item_id==='two')throw Error('fixture failure');return {items:[{id:'one',status:'connected',synced_at:new Date().toISOString()}]};},d=>accepted.push(d),()=>true);
+      const denied=await syncConnectedBanks(items,()=>{throw Error('must not request');},()=>{},()=>false);
+      const original=JSON.stringify(state),d=smartDashboard(state,localDay()),manual=bucketHealthSummary(state,d,0,localDay(),null);
+      const linked=bucketHealthSummary(state,d,0,localDay(),{items:bankData.items,now:Date.now()});
+      return {calls,r,denied,accepted:accepted.length,manualKind:manual.kind,linkedSnapshot:!!linked.snapshot,unchanged:original===JSON.stringify(state)};
+    });
+    assert.deepEqual(syncAudit.calls,[{action:'sync',item_id:'one'},{action:'sync',item_id:'two'}]);
+    assert.deepEqual(syncAudit.r,{total:2,succeeded:1,failed:1,skipped:0});
+    assert.equal(syncAudit.denied.skipped,2);
+    assert.equal(syncAudit.accepted,1);
+    assert.equal(syncAudit.manualKind,'manual');
+    assert.equal(syncAudit.linkedSnapshot,true);
+    assert.equal(syncAudit.unchanged,true);
     assert.equal(await page.evaluate(()=>bankCanConnect()),false);
     assert.equal(await page.locator('[data-bank-map]').isDisabled(),false);
     assert.equal(await page.locator('#bank-compare-bucket').inputValue(),'0');
