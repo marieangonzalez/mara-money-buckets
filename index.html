@@ -3098,7 +3098,7 @@ function bucketCardsMarkup(posted, expected) {
       (state.purposes[i]?'<p class="bucket-purpose">'+safe(state.purposes[i])+'</p>':'')+
       '</div><strong class="bucket-card-amount" aria-label="Saldo registrado '+money(posted[i])+'">'+money(posted[i])+'</strong><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'" title="Gestionar bucket"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></div>'+
       (goal?'<p class="bucket-purpose bucket-goal">'+(goal.kind==='goal'?'Meta: '+money(goal.amount)+' en '+goal.months+' meses.':'Aporte previsto: '+money(goal.amount)+' · '+goalPeriodLabels[goal.cadence].toLowerCase()+'.')+'</p>':'')+
-      '<div class="bucket-expected"><span>Previsto: <strong>'+money(expected[i])+'</strong></span><span>Reparto: <strong>'+pct(rate)+'</strong></span></div><div class="bucket-health-mini" data-bucket-health="'+i+'" hidden></div>'+
+      '<div class="bucket-expected"><span>Previsto: <strong>'+money(expected[i])+'</strong></span><span>Reparto: <strong>'+pct(rate)+'</strong></span></div><details class="bucket-health-mini" data-bucket-health="'+i+'" hidden><summary></summary><div class="bucket-health-details"></div></details>'+
       '<div class="bucket-track" aria-hidden="true"><div class="bucket-fill" style="width:'+width+'%;background:'+color+'"></div></div></article>';
   }).join('')+'</div>';
 }
@@ -3457,19 +3457,25 @@ function bucketHealthSummary(data,d,i,day,bank){
  const available=snapshot&&Number.isFinite(link.account.balances.available)?Math.round(link.account.balances.available*100):null;
  const future=[data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day));
  const required=a?Math.max(a.required,a.target||0):0;
+ const hasGoal=(data.goalPlan?.items||[]).some(g=>g.account===i);
  const balance=a?evidence.kind==='bank'?Math.min(a.adjusted,evidence.limit-a.pendingOut):a.adjusted:null;
  const uncertain=!['manual','bank'].includes(evidence.kind);
- const gap=a&&required>0&&!uncertain&&!future?Math.max(0,required-balance):null;
- const label=isManaged(data,i)?'Fondos de terceros · separados del dinero propio':uncertain?'Revisa el saldo bancario':future?'Revisa las fechas de tus registros':!d.configured?'Define el propósito y las reservas':required>0?gap?'Faltan '+money(gap)+' para pagos y/o meta':'Pagos y/o meta registrados cubiertos':a?.role==='personal'?'Gastos personales · revisa tus reservas':a?.role==='ivu'?'Reserva de IVU · no es dinero personal':'Sin meta o pagos registrados en este periodo';
+ const gap=a&&required>0&&!uncertain&&!future&&d.configured?Math.max(0,required-balance):null;
+ const label=isManaged(data,i)?'Fondos de terceros · separados del dinero propio':uncertain?'Revisa el saldo bancario':future?'Revisa las fechas de tus registros':!d.configured?'Define el propósito y las reservas':required>0?gap?'Faltan '+money(gap):'Cobertura registrada suficiente':hasGoal?'Consulta tu meta registrada':a?.role==='personal'?'Gastos personales · revisa tus reservas':a?.role==='ivu'?'Reserva de IVU · no es dinero personal':'Sin meta o pagos registrados en este periodo';
  return {label,gap,required,kind:evidence.kind,snapshot,available,stamp:link?.item.synced_at||null};
 }
 function renderBucketHealth(d,day,bank){
  for(const node of document.querySelectorAll('[data-bucket-health]')){
-  node.replaceChildren();node.hidden=!ready;if(!ready)continue;
+  // cloudLock may have cleared a card; reconstruct the two children when necessary.
+  let summary=node.querySelector('summary'),body=node.querySelector('.bucket-health-details');
+  if(!summary||!body){summary=document.createElement('summary');body=document.createElement('div');body.className='bucket-health-details';node.replaceChildren(summary,body);}
+  body.replaceChildren();summary.textContent='';node.hidden=!ready;if(!ready)continue;
   const i=Number(node.dataset.bucketHealth),r=bucketHealthSummary(state,d,i,day,bank);
-  const add=(tag,value,cls='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=value;node.append(x);};
+  // Keep ordinary cards compact: show details on demand; linked balance is visible even when closed.
+  summary.textContent=r.snapshot?'Banco: '+money(r.snapshot.bank)+(r.kind==='bank'?'':' · revisar'):'Estado del bucket';
+  const add=(tag,value,cls='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=value;body.append(x);};
   add('strong',r.label,r.gap>0?'bucket-health-warning':'');
-  if(r.required>0)add('small','Referencia: '+money(r.required)+' · pagos y reservas del periodo o meta, según el mayor.');
+  if(r.required>0)add('small','Referencia: '+money(r.required)+' · pagos y reservas del periodo o meta de saldo, según el mayor. No incluye todas las metas futuras.');
   if(r.snapshot){
    add('span','Banco: '+money(r.snapshot.bank)+(r.available===null?' · disponible sin informar':' · disponible '+money(r.available)));
    add('small','Diferencia con registro hasta hoy: '+money(r.snapshot.difference)+' · consulta '+(Number.isFinite(Date.parse(r.stamp))?bankDate(r.stamp):'sin fecha válida'));

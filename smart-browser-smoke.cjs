@@ -554,7 +554,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#reset-balances').isVisible(),true);
     await page.locator('#bucket-advanced > summary').click();
     if(width===390){
-      assert.ok(await page.locator('.bucket-card').first().evaluate(e=>e.getBoundingClientRect().height<=125),'Compact mobile bucket card');
+      assert.ok(await page.locator('.bucket-card').first().evaluate(e=>e.getBoundingClientRect().height<=145),'Compact mobile bucket card including collapsed status');
+      assert.equal(await page.locator('[data-bucket-health]').first().evaluate(e=>e.open),false);
+      assert.equal(await page.locator('[data-bucket-health]').first().evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
       assert.ok(await page.locator('[data-manage-bucket]').first().evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible manage target');
     }
 
