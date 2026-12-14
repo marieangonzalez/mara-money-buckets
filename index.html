@@ -3225,14 +3225,15 @@ function spendingProtection(data,day,account,amount,bank=null){
  return {...r,status:r.status==='risk'?'risk':r.status==='review'?'review':r.status==='noPayments'?'noPayments':'covered',increase:Math.max(0,r.gap-r.baselineGap),remaining:Math.max(0,r.maximum-amount)};
 }
 function clearSpendingProtection(){
- el('spending-protection').hidden=true;el('spending-protection').open=false;el('spending-protection-account').replaceChildren();el('spending-protection-amount').value='';el('spending-protection-result').replaceChildren();
+ el('spending-protection').hidden=true;el('spending-protection').open=false;el('spending-protection-account').replaceChildren();delete el('spending-protection-account').dataset.choices;el('spending-protection-amount').value='';el('spending-protection-result').replaceChildren();
 }
 function renderSpendingProtection(){
  if(!ready||!state.smartFinance){clearSpendingProtection();return;}
  const panel=el('spending-protection'),field=el('spending-protection-account'),out=el('spending-protection-result'),old=field.value;
  panel.hidden=false;
- field.innerHTML='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>state.smartFinance.rules.some(r=>r.account===i&&['personal','income'].includes(r.role))));
- field.value=[...field.options].some(o=>o.value===old)?old:'';
+ const choices='<option value="">Selecciona una cuenta</option>'+options(activeIndices().filter(i=>state.smartFinance.rules.some(r=>r.account===i&&['personal','income'].includes(r.role))));
+ // Keep the native select intact while the choice list has not changed.
+ if(field.dataset.choices!==choices){field.innerHTML=choices;field.dataset.choices=choices;field.value=[...field.options].some(o=>o.value===old)?old:'';}
  out.replaceChildren();
  const add=(text,cls='')=>{const p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;out.append(p);};
  if(field.value===''){add('Elige una cuenta de ingresos o de gastos personales.');return;}
@@ -3411,10 +3412,14 @@ function renderRecoveryTargets(target,day){
  if(!target||!target.total)return '';
  const label=target.immediate?'<p><strong>'+money(target.immediate)+' vencidos o necesarios hoy.</strong> Revisa cómo cubrirlos ahora; una meta futura no resuelve ese faltante.</p>':'';
  const pace=target.daily?'<p>Meta diaria orientativa: <strong>'+money(target.daily)+'</strong> de dinero propio neto. Equivalente por 7 días: '+money(target.weekly)+'. No es un calendario de cobros.</p>':'';
- return '<details class="redistribution-impact"><summary>Mi plan para cubrir lo que falta</summary><p class="smart-muted">Simulación después de completar las transferencias sugeridas. No cuenta ingresos ni transferencias pendientes hasta recibirlos. No incluye otros faltantes fuera de este cálculo.</p>'+label+pace+'<ul>'+target.deadlines.map(e=>'<li><strong>'+safe(e.due)+'</strong><span>Reserva adicional acumulada necesaria: '+money(e.total)+'</span></li>').join('')+'</ul><label>Fecha de mi próximo cobro<input id="recovery-next-pay" type="date" min="'+safe(day)+'"></label><label>Frecuencia<select id="recovery-pay-cadence"><option value="0">Un cobro</option><option value="7">Cada 7 días</option><option value="14">Cada 14 días</option></select></label><p id="recovery-pay-target" role="status" aria-live="polite">Elige la fecha para estimar cuánto reservar por cobro.</p><button type="button" class="secondary" id="recovery-full-plan">Abrir presupuesto de recuperación</button></details>';
+ return '<details id="recovery-target-details" class="redistribution-impact"><summary>Mi plan para cubrir lo que falta</summary><p class="smart-muted">Simulación después de completar las transferencias sugeridas. No cuenta ingresos ni transferencias pendientes hasta recibirlos. No incluye otros faltantes fuera de este cálculo.</p>'+label+pace+'<ul>'+target.deadlines.map(e=>'<li><strong>'+safe(e.due)+'</strong><span>Reserva adicional acumulada necesaria: '+money(e.total)+'</span></li>').join('')+'</ul><label>Fecha de mi próximo cobro<input id="recovery-next-pay" type="date" min="'+safe(day)+'"></label><label>Frecuencia<select id="recovery-pay-cadence"><option value="0">Un cobro</option><option value="7">Cada 7 días</option><option value="14">Cada 14 días</option></select></label><p id="recovery-pay-target" role="status" aria-live="polite">Elige la fecha para estimar cuánto reservar por cobro.</p><button type="button" class="secondary" id="recovery-full-plan">Abrir presupuesto de recuperación</button></details>';
 }
 function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d)){
  const panel=el('home-redistribution'),content=el('home-redistribution-content');
+ // Preserve only transient controls in this existing panel; clearing the panel or logging out discards them.
+ const prior={pay:el('recovery-next-pay')?.value||'',cadence:el('recovery-pay-cadence')?.value||'0',recoveryOpen:el('recovery-target-details')?.open||false,destinationOpen:el('redistribution-destination-details')?.open||false};
+ const active=content.contains(document.activeElement)?document.activeElement:null;
+ const focusedId=active?.id||'',focusedSummary=active?.matches('summary')?active.parentElement.id:'';
  if(!plan.before&&!plan.destinationNotes.length){clearRedistribution();return;}
  panel.hidden=false;el('home-redistribution-summary').textContent=plan.proposed?' · '+money(plan.proposed)+' sugeridos':'';
  const messages={unassigned:'Asigna primero una cuenta a los pagos sin cuenta.',tax:'Revisa primero la reserva de impuestos pendiente.',couple:'Identifica primero dónde están los fondos compartidos sin cuenta asignada.',future:'Revisa los movimientos con fecha futura antes de calcular una redistribución.',pending:'Hay transferencias pendientes; no las contamos como dinero recibido ni proponemos duplicarlas.',insufficient:'No encontramos excedentes elegibles suficientes sin afectar las reservas protegidas.'};
@@ -3423,14 +3428,23 @@ function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d
  const bankWarning=plan.bankNotes.length?'<p><strong>Revisa tus bancos:</strong></p><ul>'+plan.bankNotes.map(n=>'<li>'+safe(data.accounts[n.account])+': '+safe(bankMessages[n.kind])+' · máximo sugerible '+money(n.available)+'</li>').join('')+'</ul><a href="#bank-connections" data-finance-link>Revisar bancos</a>':'';
  const destinationWarning=plan.destinationNotes.length?'<p><strong>Revisa las cuentas de tus próximos pagos:</strong></p><ul>'+plan.destinationNotes.map(n=>'<li>'+safe(data.accounts[n.account])+': '+(n.uncertain?safe(bankMessages[n.kind])+' · no podemos confirmar la cobertura; revisa antes de transferir.':'faltante adicional estimado '+money(n.extra))+'</li>').join('')+'</ul><a href="#bank-connections" data-finance-link>Revisar saldos bancarios</a>':'';
  const totals='<dl class="redistribution-totals"><div><dt>Faltante en cuentas con pagos</dt><dd>'+money(plan.before)+'</dd></div><div><dt>Redistribución sugerida</dt><dd>'+money(plan.proposed)+'</dd></div><div><dt>Faltante tras completar la propuesta</dt><dd>'+money(plan.after)+'</dd></div></dl>';
- const destinationSummary=plan.destinations.length?'<details class="redistribution-impact"><summary>Cómo quedarían las cuentas con pagos</summary><ul>'+plan.destinations.map(r=>'<li><strong>'+safe(data.accounts[r.account])+'</strong><span>Faltante actual: '+money(r.before)+' · Recibiría: '+money(r.amount)+'</span><b>'+(r.after?'Faltante restante: '+money(r.after):'Faltante estimado cubierto')+(r.uncertain?' · saldo sin verificar':'')+'</b></li>').join('')+'</ul></details>':'';
+ const destinationSummary=plan.destinations.length?'<details id="redistribution-destination-details" class="redistribution-impact"><summary>Cómo quedarían las cuentas con pagos</summary><ul>'+plan.destinations.map(r=>'<li><strong>'+safe(data.accounts[r.account])+'</strong><span>Faltante actual: '+money(r.before)+' · Recibiría: '+money(r.amount)+'</span><b>'+(r.after?'Faltante restante: '+money(r.after):'Faltante estimado cubierto')+(r.uncertain?' · saldo sin verificar':'')+'</b></li>').join('')+'</ul></details>':'';
  const list=plan.moves.length?'<ol class="redistribution-list">'+plan.moves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+'</strong><b>'+money(m.amount)+'</b><small>Primer vencimiento atendido: '+safe(m.day)+' · saldo registrado ajustado del origen tras toda la propuesta: '+money(m.sourceAfter)+' · '+(m.bankKind==='bank'?'Límite bancario aplicado':'Saldo no verificado en banco')+'</small></li>').join('')+'</ol><p>Verifica las reservas y los saldos reales. Solo registra una transferencia después de realizarla.</p><a href="#moves" data-finance-link>Revisar transferencias</a>':'<p>'+safe(messages[plan.status]||'No hay propuesta disponible.')+'</p>';
  const alternatives=plan.after>0?'<p><strong>Si todavía falta dinero:</strong> confirma los pagos y fechas, revisa gastos no esenciales y contacta al proveedor antes del vencimiento si necesitas ajustar un pago. No cuentes con ingresos futuros hasta recibirlos.</p>':'';
  content.innerHTML=explanation+totals+destinationWarning+bankWarning+(plan.pending?'<p class="smart-muted">'+money(plan.pending)+' podrían llegar por transferencias pendientes. Siguen sin cubrirse hasta que se completen.</p>':'')+list+destinationSummary+alternatives+renderRecoveryTargets(plan.recovery,day);
+ if(el('redistribution-destination-details'))el('redistribution-destination-details').open=prior.destinationOpen;
  if(plan.recovery?.total){
+  el('recovery-target-details').open=prior.recoveryOpen;
+  if(billDay(prior.pay)&&prior.pay>=day)el('recovery-next-pay').value=prior.pay;
+  if(['0','7','14'].includes(prior.cadence))el('recovery-pay-cadence').value=prior.cadence;
   const update=()=>{const r=recoveryPayTarget(plan.recovery,day,el('recovery-next-pay').value,Number(el('recovery-pay-cadence').value));el('recovery-pay-target').textContent=r?(r.early?'Necesitas cubrir '+money(r.early)+' antes del próximo cobro. ':'')+'Reserva orientativa por cobro: '+money(r.perPay)+'. No incluye cobros el día de vencimiento.':'Elige una fecha válida desde hoy.';};
   for(const id of ['recovery-next-pay','recovery-pay-cadence'])el(id).addEventListener('change',update);
   el('recovery-full-plan').addEventListener('click',()=>{if(ready)el('recovery-open').click();});
+  if(el('recovery-next-pay').value)update();
+ }
+ if(active){
+  const focus=(focusedId&&el(focusedId))||(focusedSummary&&el(focusedSummary)?.querySelector('summary'));
+  (focus&&focus.getClientRects().length?focus:panel.querySelector('summary'))?.focus({preventScroll:true});
  }
 }
 function renderSmartDashboard(){

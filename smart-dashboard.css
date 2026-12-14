@@ -522,3 +522,28 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 #bank-compare-result{overflow-wrap:anywhere}
 #bank-compare-result p,#bank-compare-result small{font-size:.85rem;line-height:1.4;color:#67596e}
 @media(max-width:480px){.bank-compare-fields{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Preventive panels: mobile-friendly controls and readable, keyboard-visible states. */
+:is(#home-cash-flow,#home-redistribution,#spending-protection){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+:is(#home-cash-flow,#home-redistribution,#spending-protection)[hidden]{display:none!important}
+#spending-protection{margin:8px 0 14px;padding:12px;border:1px solid #e7d8eb;border-radius:12px;background:#fff;text-align:left}
+:is(#home-cash-flow,#home-redistribution,#spending-protection)>summary{min-height:44px;line-height:1.35;align-content:center;cursor:pointer;font-weight:700;color:#4b285a}
+#home-cash-flow-summary,#home-redistribution-summary{display:inline;font-size:.8rem;color:#643b73}
+:is(#home-cash-flow,#home-redistribution,#spending-protection) label{display:block;min-width:0;max-width:100%;margin:8px 0;font-size:.88rem}
+:is(#home-cash-flow,#home-redistribution,#spending-protection) :is(input,select){display:block;min-width:0;max-width:100%;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px}
+:is(#home-cash-flow,#home-redistribution,#spending-protection) :is(a,button){min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+:is(#home-cash-flow,#home-redistribution,#spending-protection) a{display:inline-flex;align-items:center}
+:is(#home-cash-flow,#home-redistribution,#spending-protection) :is(summary,input,select,button,a):focus-visible{outline:3px solid #9258ae;outline-offset:2px}
+:is(#home-cash-flow-result,#spending-protection-result,#home-redistribution-content) p{font-size:.85rem;line-height:1.5;margin:8px 0}
+#home-cash-flow-result ul{padding-inline-start:20px;margin:8px 0;font-size:.85rem;line-height:1.5}
+#home-cash-flow-result li{margin:5px 0}
+.redistribution-totals dd{white-space:normal;overflow-wrap:anywhere;text-align:right;max-width:55%}
+.redistribution-list li{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.redistribution-list li b{overflow-wrap:anywhere;text-align:right}
+@media(max-width:360px){
+ .redistribution-totals>div{display:grid;gap:3px}
+ .redistribution-totals dd{max-width:100%;text-align:left}
+ .redistribution-list li{grid-template-columns:minmax(0,1fr)}
+ .redistribution-list li b{text-align:left}
+}
