@@ -267,3 +267,26 @@ export function updateBankMerchantRule(doc,money,request,today){
  }
  return [...existing.filter(r=>r.key!==request.key),{key:request.key,kind:c.kind,...(c.kind==='expense'?{category:c.category}:{})}];
 }
+
+
+// Build the exact same calendar preview on client and server. Only commit
+// the returned financial document and bank receipt together via the RPC.
+export function bankCalendarPlan(doc,money,request,today,makeId,calendarProposal){
+ if(![2,3].includes(money.smartSchema)||typeof calendarProposal!=='function'||!request||typeof request.item_id!=='string'||typeof request.transaction_id!=='string')throw Error('Revisión de calendario inválida.');
+ const bank=JSON.parse(JSON.stringify(doc)),financial=JSON.parse(JSON.stringify(money));
+ const item=bank.items.find(i=>i.id===request.item_id);
+ const draft=bankDraft(item,request.transaction_id,financial);
+ const tx=item.transactions.find(t=>t.transaction_id===request.transaction_id),a=item.accounts.find(a=>a.account_id===tx.account_id);
+ if(a.type!=='depository'||a.balances?.iso_currency_code!=='USD'||bank.items.flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===draft.account)).length!==1||draft.day>today||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))throw Error('Vínculo, fecha o tipo de pago requiere revisión especializada.');
+ const hints=bankPlanningHints(item,draft.transactionId,financial,bank.items,today);
+ const matches=bankMatches(draft,financial);
+ const proposal=calendarProposal(financial,draft,hints,matches,today);
+ const special=['Negocio y materiales','Deudas y quiebra','Contribuciones'];
+ const expense=proposal.created?proposal.next.expenses.at(-1):proposal.next.expenses[matches[0].index];
+ if(!expense||expense.businessExpense||expense.stock||expense.shared||expense.ivuPayment||special.includes(expense.category)||special.includes(proposal.bill.category)||proposal.bill.id.startsWith('payroll-'))throw Error('Este pago requiere un formulario especializado.');
+ const preview={billId:proposal.bill.id,billName:proposal.bill.name,due:proposal.bill.due,day:draft.day,amount:draft.amount,account:draft.account,created:proposal.created,nextDue:proposal.next.bills.find(b=>b.id===proposal.bill.id).due,category:expense.category??''};
+ if(request.expected!==undefined&&JSON.stringify(request.expected)!==JSON.stringify(preview))throw Error('La responsabilidad o el gasto cambió. Revisa nuevamente.');
+ const index=proposal.created?proposal.next.expenses.length-1:matches[0].index;
+ const receipt=linkBankExisting(bank,item,{transaction_id:draft.transactionId,match:{kind:'expense',index}},proposal.next,makeId);
+ return {doc:bank,money:proposal.next,preview,receipt};
+}
