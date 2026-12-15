@@ -797,6 +797,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     await page.locator('.bank-quick-row').first().waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-row').count(),2);
+    assert.equal(await page.locator('#bank-assistance-settings').getAttribute('open'),null);
+    assert.equal(await page.locator('.bank-extra-actions').first().getAttribute('open'),null);
     await page.locator('.bank-quick-kind').nth(0).selectOption('sale');
     await page.locator('.bank-quick-kind').nth(1).selectOption('sale');
     assert.match(await page.locator('#bank-quick-count').innerText(),/2 movimientos seleccionados/);
@@ -819,12 +821,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
     assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Transporte · 2 confirmados/);
     const learnedBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#bank-assistance-settings summary').click();
     await page.locator('#bank-quick-learning').uncheck();
     assert.equal(await page.locator('.bank-quick-suggestion').isHidden(),true);
     assert.equal(await page.locator('#bank-quick-suggested').isHidden(),true);
     await page.evaluate(()=>renderBank(bankData));
     await page.locator('.bank-quick-row').waitFor({state:'visible'});
     assert.equal(await page.locator('#bank-quick-learning').isChecked(),false);
+    if(!await page.locator('#bank-quick-learning').isVisible())await page.locator('#bank-assistance-settings summary').click();
     await page.locator('#bank-quick-learning').check();
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'');
@@ -846,6 +850,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'','Rules never select transactions automatically');
 
+    if(!await page.locator('#bank-assistance-mode').isVisible())await page.locator('#bank-assistance-settings summary').click();
     await page.locator('#bank-assistance-mode').selectOption('manual');
     await page.locator('.bank-quick-row').waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-suggestion').isHidden(),true);
@@ -884,11 +889,17 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.equal(await page.locator('#bank-review .bank-transaction').count(),10);
     assert.match(await page.locator('#bank-result-count').innerText(),/1–10 de 415/);
+    await page.locator('[data-bank-status="linked"]').click();
+    assert.equal(await page.locator('#bank-filter-status').inputValue(),'linked');
+    assert.equal(await page.locator('[data-bank-status="linked"]').getAttribute('aria-pressed'),'true');
+    await page.locator('[data-bank-status=""]').click();
+    assert.equal(await page.locator('#bank-review .bank-transaction').count(),10);
     await page.locator('#bank-next').click();
     assert.match(await page.locator('#bank-result-count').innerText(),/11–20 de 415/);
     await page.locator('#bank-search').fill('Unique fixture');
     assert.equal(await page.locator('#bank-review .bank-transaction').count(),1);
     await page.locator('#bank-search').fill('');
+    if(!await page.locator('#bank-page-size').isVisible())await page.locator('#bank-filter-details summary').click();
     await page.locator('#bank-page-size').selectOption('25');
     assert.equal(await page.locator('#bank-review .bank-transaction').count(),25);
     await page.locator('#bank-page-size').selectOption('10');
