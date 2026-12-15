@@ -243,3 +243,47 @@ const transferCalendarDoc=JSON.parse(JSON.stringify(quickDoc));
 transferCalendarDoc.items[0].transactions.find(t=>t.transaction_id==='a3').personal_finance_category={primary:'TRANSFER_OUT'};
 assert.throws(()=>cp(calendarMoney,transferCalendarDoc),/especializada/);
 console.log('Atomic calendar reconciliation, reuse, next due, stale preview and retry guards passed');
+
+
+import {bankTransferPlan} from './bank-reconciliation-draft.mjs';
+const transferNow=Date.parse('2026-12-14T18:00:00Z');
+const transferDoc={items:[{...quickItem,transactions_synced_at:'2026-12-14T17:00:00Z',accounts:[quickItem.accounts[0],{...quickItem.accounts[0],account_id:'b',bucket:1,bucketName:'Personal'}],transactions:[
+ {transaction_id:'out',account_id:'a',name:'Transferencia',amount:40,date:'2026-12-14',iso_currency_code:'USD',personal_finance_category:{primary:'TRANSFER_OUT'}},
+ {transaction_id:'in',account_id:'b',name:'Transferencia',amount:-40,date:'2026-12-14',iso_currency_code:'USD',personal_finance_category:{primary:'TRANSFER_IN'}}
+]}]};
+const transferMoney={...adaptiveData,bills:[],billHistory:[]};
+const transferReq={item_id:'quick',transaction_id:'out'};
+const tp=(m=transferMoney,d=transferDoc,r=transferReq)=>bankTransferPlan(d,m,r,'2026-12-14',makeQuickId,transferNow);
+const transferBefore=JSON.stringify({transferDoc,transferMoney});
+const freshTransfer=tp();
+assert.equal(freshTransfer.preview.kind,'new');
+assert.equal(freshTransfer.money.manualTransfers.length,1);
+assert.equal(freshTransfer.money.entries.length,0);
+assert.equal(freshTransfer.money.expenses.length,0);
+const transferReceipts=freshTransfer.doc.items[0].transactions.map(t=>t.reconciliation);
+assert.equal(transferReceipts[0].movementId,transferReceipts[1].movementId);
+assert.ok(transferReceipts.every(r=>bankLinkCurrent(r,freshTransfer.money)));
+validateQuickMoney(freshTransfer.money);
+assert.equal(JSON.stringify({transferDoc,transferMoney}),transferBefore);
+assert.throws(()=>tp(freshTransfer.money,freshTransfer.doc),/no elegible/);
+assert.throws(()=>tp(transferMoney,transferDoc,{...transferReq,expected:{...freshTransfer.preview,amount:1}}),/cambió/);
+const priorTransfer=tp({...transferMoney,manualTransfers:[{day:'2026-12-14',source:0,destination:1,amount:4000,note:'Manual'}]});
+assert.equal(priorTransfer.preview.kind,'existing');
+assert.equal(priorTransfer.money.manualTransfers.length,1);
+const splitTransferMoney={...transferMoney,entries:[{day:'2026-12-13',amount:10000,source:0,rates:[6000,4000],parts:[6000,4000],done:[false,false]}]};
+const splitTransfer=tp(splitTransferMoney);
+assert.equal(splitTransfer.preview.kind,'allocation-pending');
+assert.equal(splitTransfer.money.manualTransfers.length,0);
+assert.equal(splitTransfer.money.entries[0].done[1],true);
+assert.equal(splitTransfer.money.entries[0].completedOn[1],'2026-12-14');
+assert.ok(splitTransfer.doc.items[0].transactions.every(t=>bankLinkCurrent(t.reconciliation,splitTransfer.money)));
+validateQuickMoney(splitTransfer.money);
+const completedTransfer=tp({...splitTransferMoney,entries:[{...splitTransferMoney.entries[0],done:[false,true],completedOn:[null,'2026-12-14']}]});
+assert.equal(completedTransfer.preview.kind,'allocation-existing');
+assert.throws(()=>tp({...splitTransferMoney,entries:[...splitTransferMoney.entries,...splitTransferMoney.entries]}),/varios repartos/);
+const ambiguousTransfer=JSON.parse(JSON.stringify(transferDoc));ambiguousTransfer.items[0].transactions.push({...ambiguousTransfer.items[0].transactions[1],transaction_id:'other'});
+assert.throws(()=>tp(transferMoney,ambiguousTransfer),/contraparte única/);
+assert.throws(()=>tp(transferMoney,{items:[{...transferDoc.items[0],transactions_synced_at:'2026-12-12T17:00:00Z'}]}),/no elegible/);
+assert.throws(()=>tp({...transferMoney,bills:[{id:'b',name:'Pago',account:0,amount:4000,due:'2026-12-14'}]}),/no elegible/);
+assert.throws(()=>tp({...transferMoney,smartFinance:{...transferMoney.smartFinance,rules:[{account:0,role:'income'},{account:1,role:'managed'}]}}),/contraparte única/);
+console.log('Atomic transfer pairs, pending allocations, uniqueness and retry safeguards passed');
