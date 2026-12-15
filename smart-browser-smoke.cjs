@@ -774,6 +774,16 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await calendarButton.click();
     await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),calendarBefore,'Cancelled payment must not change records');
+    await page.evaluate(()=>{bankAccess.quick=true;bankAccess.calendarAtomic=true;renderBank(bankData);});
+    await calendarButton.waitFor({state:'attached'});
+    await page.locator('#bank-review .bank-transaction summary').click();
+    await calendarButton.waitFor({state:'visible'});
+    assert.match(await calendarButton.innerText(),/Revisar y conciliar pago/);
+    page.once('dialog',d=>{assert.match(d.message(),/una sola operación/);return d.dismiss();});
+    await calendarButton.click();
+    await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),calendarBefore,'Cancelled atomic payment must not change records');
+    await page.evaluate(()=>{bankAccess.quick=false;bankAccess.calendarAtomic=false;});
     await page.evaluate(()=>{bankAccess.review=false;renderBank(bankData);});
     assert.equal(await calendarButton.count(),0,'Payment action requires review authorization');
     await page.evaluate(()=>{state=window.__calendarFixture.state;bankAccess.review=true;renderBank(window.__calendarFixture.bankData);delete window.__calendarFixture;});
