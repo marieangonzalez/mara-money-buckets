@@ -5228,7 +5228,7 @@ el('bank-manage-link').onclick=event=>{event.preventDefault();location.hash='ban
 for(const b of document.querySelectorAll('[data-bank-view]'))b.onclick=()=>setBankView(b.dataset.bankView);
 for(const id of ['bank-filter-account','bank-filter-institution','bank-filter-from','bank-filter-to','bank-filter-status','bank-filter-direction','bank-page-size'])el(id).onchange=()=>{bankPage=1;renderBankTransactions();};
 el('bank-search').oninput=()=>{bankPage=1;renderBankTransactions();};
-for(const b of document.querySelectorAll('[data-bank-status]'))b.addEventListener('click',()=>{if(bankBusy)return;el('bank-filter-status').value=b.dataset.bankStatus;bankPage=1;renderBankTransactions();});
+for(const b of document.querySelectorAll('[data-bank-status]'))b.addEventListener('click',()=>{if(bankBusy||el('bank-filter-status').value===b.dataset.bankStatus)return;if(bankQuickSelection().length&&!confirm('Cambiar la vista descartará la selección pendiente de esta página. ¿Continuar?'))return;el('bank-filter-status').value=b.dataset.bankStatus;bankPage=1;renderBankTransactions();});
 el('bank-clear-filters').onclick=()=>{for(const id of ['bank-filter-account','bank-filter-institution','bank-filter-from','bank-filter-to','bank-filter-status','bank-filter-direction','bank-search'])el(id).value='';bankPage=1;renderBankTransactions();};
 el('bank-prev').onclick=()=>{bankPage--;renderBankTransactions();};
 el('bank-next').onclick=()=>{bankPage++;renderBankTransactions();};
