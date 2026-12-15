@@ -4937,7 +4937,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();
@@ -5082,7 +5082,7 @@ async function renderBankReviewHints(rows){
  const owner=cloudUser.id,epoch=cloudEpoch,source=bankData,revision=cloudRevision,financial=state;
  const nodes=[...el('bank-review').querySelectorAll('.bank-review-hint')];
  try{
-  const {bankReviewHint,bankPlanningHints,bankDraft,bankMatches,bankQuickPlan,bankLearnedSuggestion,bankMerchantRuleKey}=await import('./bank-reconciliation-draft.mjs');
+  const {bankReviewHint,bankPlanningHints,bankDraft,bankMatches,bankQuickPlan,bankLearnedSuggestion,bankMerchantRuleKey,bankCalendarPlan}=await import('./bank-reconciliation-draft.mjs');
   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||bankData!==source||cloudRevision!==revision||state!==financial||!bankCanRead())return;
   const messages={
    exact:'Posible coincidencia exacta en tu historial. Verifica el movimiento antes de registrarlo.',
@@ -5138,9 +5138,10 @@ async function renderBankReviewHints(rows){
     try{
      const draft=bankDraft(item,t.transaction_id,state);
      if(source.items.flatMap(i=>(i.accounts||[]).filter(a=>a.bucket===draft.account)).length!==1)return;
-     const proposal=bankCalendarProposal(state,draft,planning,bankMatches(draft,state),localDay());
+     const atomic=bankCanQuick()&&bankAccess?.calendarAtomic===true;
+     const proposal=atomic?bankCalendarPlan(source,state,{item_id:item.id,transaction_id:t.transaction_id},localDay(),bankQuickPreviewIds(state),bankCalendarProposal).preview:bankCalendarProposal(state,draft,planning,bankMatches(draft,state),localDay());
      const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.bankCalendar=t.transaction_id;button.dataset.item=item.id;
-     button.textContent=proposal.created?'Revisar y registrar gasto con pago':'Revisar pago del calendario (gasto existente)';
+     button.textContent=atomic?'Revisar y conciliar pago':proposal.created?'Revisar y registrar gasto con pago':'Revisar pago del calendario (gasto existente)';
      node.after(button);
     }catch{/* ambiguous evidence retains the read-only suggestion */}
    }
@@ -5431,11 +5432,31 @@ el('bank-review').addEventListener('click',event=>{
  void bankTask(async()=>{
   if(!bankCanReview()||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa el permiso y el guardado antes de conciliar.');
   const owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state,attempt=bankAccessAttempt;
-  const {bankDraft,bankMatches,bankPlanningHints}=await import('./bank-reconciliation-draft.mjs');
+  const {bankDraft,bankMatches,bankPlanningHints,bankCalendarPlan}=await import('./bank-reconciliation-draft.mjs');
   const current=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanReview()&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
   if(!current())throw Error('Los datos o permisos cambiaron. Vuelve a revisar.');
   const item=source.items.find(i=>i.id===button.dataset.item),draft=bankDraft(item,button.dataset.bankCalendar,financial);
   if(source.items.flatMap(i=>(i.accounts||[]).filter(a=>a.bucket===draft.account)).length!==1)throw Error('El vínculo bancario requiere revisión.');
+  if(bankCanQuick()&&bankAccess?.calendarAtomic===true){
+   const request={item_id:item.id,transaction_id:draft.transactionId};
+   const plan=bankCalendarPlan(source,financial,request,localDay(),bankQuickPreviewIds(financial),bankCalendarProposal),p=plan.preview;
+   validate(plan.money);
+   const detail=p.billName+' · '+money(p.amount)+' · pagado '+p.day+' · vencimiento '+p.due+'\nPróximo vencimiento: '+(p.nextDue||'Sin otro vencimiento')+'\n'+(p.created?'Se registrará un gasto nuevo. Confirma que no está incluido en saldos iniciales ni anotado por otra vía.':'Se utilizará el gasto existente sin duplicarlo.')+'\nVerifica comercio, cuenta y fecha. Se actualizará el calendario y se vinculará el movimiento en una sola operación. No se moverá dinero real. ¿Confirmar?';
+   if(!confirm(detail))return 'Revisión cancelada.';
+   if(!current()||!bankCanQuick()||bankAccess?.calendarAtomic!==true)throw Error('Los datos o permisos cambiaron.');
+   bankReviewWriting=true;
+   try{
+    const result=await bankRequest({action:'review',kind:'calendar_payment',money_revision:revision,...request,expected:p});
+    if(!result.money_changed)throw Error('El servidor no confirmó el pago.');
+    if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch)return;
+    await cloudLoad(cloudUser,null);
+    if(ready&&cloudUser?.id===owner){renderBank(result);return 'Pago conciliado: gasto '+(p.created?'registrado':'existente')+' y calendario actualizado.';}
+   }catch(e){
+    if(ready&&cloudUser?.id===owner)await cloudLoad(cloudUser,null);
+    throw Error('Revisa los movimientos actualizados antes de volver a intentar. '+e.message);
+   }finally{bankReviewWriting=false;updateBankQuickToolbar();}
+   return;
+  }
   const hints=bankPlanningHints(item,draft.transactionId,financial,source.items,localDay());
   const proposal=bankCalendarProposal(financial,draft,hints,bankMatches(draft,financial),localDay());
   const message=proposal.created?'Se registrará un gasto ordinario y el pago del calendario juntos. Confirma que no está incluido en tu saldo inicial ni registrado por otra vía. Si requiere clasificación de negocio, contribuciones o gastos compartidos, cancela y usa su formulario.':'Se anotará el pago en el calendario sin crear otro gasto.';
