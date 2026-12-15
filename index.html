@@ -4937,7 +4937,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true,transferAtomic:data.pilot_transfer_atomic===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect())resumeBankReturn();
@@ -5082,7 +5082,7 @@ async function renderBankReviewHints(rows){
  const owner=cloudUser.id,epoch=cloudEpoch,source=bankData,revision=cloudRevision,financial=state;
  const nodes=[...el('bank-review').querySelectorAll('.bank-review-hint')];
  try{
-  const {bankReviewHint,bankPlanningHints,bankDraft,bankMatches,bankQuickPlan,bankLearnedSuggestion,bankMerchantRuleKey,bankCalendarPlan}=await import('./bank-reconciliation-draft.mjs');
+  const {bankReviewHint,bankPlanningHints,bankDraft,bankMatches,bankQuickPlan,bankLearnedSuggestion,bankMerchantRuleKey,bankCalendarPlan,bankTransferPlan}=await import('./bank-reconciliation-draft.mjs');
   if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||bankData!==source||cloudRevision!==revision||state!==financial||!bankCanRead())return;
   const messages={
    exact:'Posible coincidencia exacta en tu historial. Verifica el movimiento antes de registrarlo.',
@@ -5133,6 +5133,14 @@ async function renderBankReviewHints(rows){
      const single=document.createElement('button');single.type='button';single.className='secondary bank-quick-single';single.textContent='Confirmar este movimiento';single.disabled=true;panel.append(single);
      node.closest('.bank-transaction').after(panel);
     }
+   }
+   if(bankCanQuick()&&bankAccess?.transferAtomic===true&&planning.transfers.length===1){
+    try{
+     const p=bankTransferPlan(source,financial,{item_id:item.id,transaction_id:t.transaction_id},localDay(),bankQuickPreviewIds(financial)).preview;
+     const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.bankTransfer=t.transaction_id;button.dataset.item=item.id;
+     button.textContent=p.kind==='allocation-pending'?'Confirmar transferencia pendiente del reparto':'Revisar transferencia entre mis cuentas';
+     node.after(button);
+    }catch{/* ambiguous or stale evidence stays read-only */}
    }
    if(bankCanReview()&&planning.bills.length===1){
     try{
@@ -5428,6 +5436,34 @@ el('bank-review').addEventListener('click',event=>{
  const remember=event.target.closest('.bank-quick-rule-save');if(remember){rememberBankRule(remember.closest('.bank-quick-row'));return;}
  const suggestion=event.target.closest('.bank-quick-suggestion');if(suggestion){applyBankLearnedSuggestion(suggestion.closest('.bank-quick-row'));updateBankQuickToolbar();return;}
  const single=event.target.closest('.bank-quick-single');if(single){confirmBankQuick(single.closest('.bank-quick-row'));return;}
+ const transfer=event.target.closest('[data-bank-transfer]');
+ if(transfer){
+  void bankTask(async()=>{
+   if(!bankCanQuick()||bankAccess?.transferAtomic!==true||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa tus permisos y la sincronización.');
+   const owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state,attempt=bankAccessAttempt;
+   const {bankTransferPlan}=await import('./bank-reconciliation-draft.mjs');
+   const current=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanQuick()&&bankAccess?.transferAtomic===true&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
+   if(!current())throw Error('Los datos cambiaron. Revisa nuevamente.');
+   const request={item_id:transfer.dataset.item,transaction_id:transfer.dataset.bankTransfer};
+   const plan=bankTransferPlan(source,financial,request,localDay(),bankQuickPreviewIds(financial)),p=plan.preview;
+   validate(plan.money);
+   const action=p.kind==='allocation-pending'?'Se marcará como completado el reparto pendiente.':p.kind==='new'?'Se registrará una transferencia nueva. Confirma que no está incluida en los saldos iniciales ni registrada por otra vía.':'Se vinculará la transferencia existente sin duplicarla.';
+   if(!confirm(financial.accounts[p.source]+' → '+financial.accounts[p.destination]+' · '+money(p.amount)+' · '+p.day+'\n'+action+'\nConfirma que ambos movimientos corresponden a la misma transferencia de dinero propio. No es ingreso ni gasto, no se enviará dinero al banco. ¿Confirmar?'))return 'Transferencia cancelada.';
+   if(!current())throw Error('Los datos o permisos cambiaron.');
+   bankReviewWriting=true;
+   try{
+    const result=await bankRequest({action:'review',kind:'transfer_pair',money_revision:revision,...request,expected:p});
+    if(!result.money_changed)throw Error('El servidor no confirmó la transferencia.');
+    if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch)return;
+    await cloudLoad(cloudUser,null);
+    if(ready&&cloudUser?.id===owner){renderBank(result);return 'Transferencia conciliada. Ambos movimientos quedaron vinculados.';}
+   }catch(e){
+    if(ready&&cloudUser?.id===owner)await cloudLoad(cloudUser,null);
+    throw Error('Revisa los movimientos actualizados antes de volver a intentar. '+e.message);
+   }finally{bankReviewWriting=false;updateBankQuickToolbar();}
+  });
+  return;
+ }
  const button=event.target.closest('[data-bank-calendar]');if(!button)return;
  void bankTask(async()=>{
   if(!bankCanReview()||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa el permiso y el guardado antes de conciliar.');
