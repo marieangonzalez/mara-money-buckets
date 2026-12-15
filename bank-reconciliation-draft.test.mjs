@@ -194,3 +194,20 @@ assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,bills:[{id:'r',name:'Pag
 assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,expenses:[{day:'2026-12-14',amount:2000,account:0}]}),null);
 assert.equal(ruleKey(learnedDoc.items[0],quickMoney,[learnedDoc.items[0],{...learnedDoc.items[0],id:'duplicate'}]),null);
 console.log('Merchant rule scope and protected/ambiguous movement guards passed');
+
+
+import {updateBankMerchantRule} from './bank-reconciliation-draft.mjs';
+const ruleDoc={...learnedDoc},newRule={key,expected:null,choice:{kind:'expense',category:'Salud'},transaction_id:'l3'};
+const ruleBefore=JSON.stringify({ruleDoc,quickMoney});
+const savedRules=updateBankMerchantRule(ruleDoc,quickMoney,newRule,'2026-12-14');
+assert.deepEqual(savedRules,[{key,kind:'expense',category:'Salud'}]);
+assert.equal(JSON.stringify({ruleDoc,quickMoney}),ruleBefore);
+const savedDoc={...ruleDoc,merchant_rules:savedRules};
+assert.throws(()=>updateBankMerchantRule(savedDoc,quickMoney,newRule,'2026-12-14'),/otro dispositivo/);
+const edit={key,expected:savedRules[0],choice:{kind:'expense',category:'Transporte'}};
+assert.deepEqual(updateBankMerchantRule(savedDoc,quickMoney,edit,'2026-12-14'),[{key,kind:'expense',category:'Transporte'}]);
+assert.deepEqual(updateBankMerchantRule(savedDoc,quickMoney,{...edit,choice:null},'2026-12-14'),[]);
+assert.throws(()=>updateBankMerchantRule(ruleDoc,quickMoney,{...newRule,transaction_id:'absent'},'2026-12-14'),/no admite/);
+assert.throws(()=>updateBankMerchantRule(ruleDoc,quickMoney,{...newRule,choice:{kind:'income'}},'2026-12-14'),/inválida/);
+assert.throws(()=>updateBankMerchantRule(ruleDoc,{...quickMoney,smartFinance:{rules:[{account:0,role:'managed'}]}},newRule,'2026-12-14'),/revisión/);
+console.log('Cloud merchant rule edits, stale writes and no ledger mutation checks passed');
