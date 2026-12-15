@@ -845,6 +845,28 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>renderBank(bankData));
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'','Rules never select transactions automatically');
+
+    await page.locator('#bank-assistance-mode').selectOption('manual');
+    await page.locator('.bank-quick-row').waitFor({state:'visible'});
+    assert.equal(await page.locator('.bank-quick-suggestion').isHidden(),true);
+    assert.equal(await page.locator('.bank-quick-kind').inputValue(),'');
+    assert.equal(await page.locator('#bank-quick-learning').isDisabled(),true);
+    await page.locator('#bank-assistance-mode').selectOption('prepared');
+    await page.waitForFunction(()=>document.querySelector('.bank-quick-kind')?.value==='expense');
+    assert.equal(await page.locator('.bank-quick-category').inputValue(),'Compras personales');
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Prepared mode must not save any movements');
+    await page.evaluate(()=>renderBank(bankData));
+    await page.waitForFunction(()=>document.querySelector('.bank-quick-kind')?.value==='expense');
+    assert.equal(await page.locator('#bank-assistance-mode').inputValue(),'prepared');
+    page.once('dialog',d=>d.dismiss());
+    await page.locator('#bank-assistance-mode').selectOption('assisted');
+    assert.equal(await page.locator('#bank-assistance-mode').inputValue(),'prepared','Cancelling the mode change preserves the selection');
+    page.once('dialog',d=>d.accept());
+    await page.locator('#bank-assistance-mode').selectOption('assisted');
+    await page.waitForFunction(()=>document.querySelector('.bank-quick-kind')?.value==='');
+    assert.equal(await page.locator('#bank-assistance-mode').inputValue(),'assisted');
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore);
+
     await page.locator('.bank-quick-suggestion').click();
     assert.equal(await page.locator('.bank-quick-category').inputValue(),'Compras personales');
     if(!await page.locator('#bank-rule-list select').isVisible())await page.locator('#bank-rule-manager summary').click();
