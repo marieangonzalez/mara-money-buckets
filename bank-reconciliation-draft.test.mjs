@@ -211,3 +211,35 @@ assert.throws(()=>updateBankMerchantRule(ruleDoc,quickMoney,{...newRule,transact
 assert.throws(()=>updateBankMerchantRule(ruleDoc,quickMoney,{...newRule,choice:{kind:'income'}},'2026-12-14'),/inválida/);
 assert.throws(()=>updateBankMerchantRule(ruleDoc,{...quickMoney,smartFinance:{rules:[{account:0,role:'managed'}]}},newRule,'2026-12-14'),/revisión/);
 console.log('Cloud merchant rule edits, stale writes and no ledger mutation checks passed');
+
+
+import {bankCalendarPlan} from './bank-reconciliation-draft.mjs';
+import {quickCalendarProposal} from './local-tests/supabase/functions/_shared/smart-quick-model.mjs';
+const calendarMoney={...adaptiveData,bills:[{id:'phone',name:'Celular',category:'Vivienda y servicios',account:0,amount:1200,frequency:'monthly',due:'2026-12-15',anchor:15,lastPaid:null}]};
+const calendarRequest={item_id:'quick',transaction_id:'a3'};
+const calendarSnapshot=JSON.stringify({calendarMoney,quickDoc});
+const cp=(m=calendarMoney,d=quickDoc,req=calendarRequest)=>bankCalendarPlan(d,m,req,'2026-12-14',makeQuickId,quickCalendarProposal);
+const payment=cp();
+assert.equal(payment.preview.created,true);
+assert.equal(payment.preview.nextDue,'2027-01-15');
+assert.equal(payment.money.expenses.length,1);
+assert.equal(payment.money.billHistory.length,1);
+assert.equal(payment.money.billHistory[0].due,'2026-12-15');
+assert.equal(payment.money.bills[0].due,'2027-01-15');
+assert.equal(bankLinkCurrent(payment.receipt,payment.money),true);
+assert.equal(payment.doc.items[0].transactions.find(t=>t.transaction_id==='a3').decision,'linked');
+validateQuickMoney(payment.money);
+assert.equal(JSON.stringify({calendarMoney,quickDoc}),calendarSnapshot);
+assert.throws(()=>cp(payment.money,payment.doc),/unavailable/);
+assert.throws(()=>cp(calendarMoney,quickDoc,{...calendarRequest,expected:{...payment.preview,amount:1}}),/cambió/);
+const calendarExisting={...calendarMoney,expenses:[{day:'2026-12-14',account:0,amount:1200,note:'Celular',category:'Vivienda y servicios'}]};
+const reused=cp(calendarExisting);
+assert.equal(reused.preview.created,false);
+assert.equal(reused.money.expenses.length,1);
+assert.equal(bankLinkCurrent(reused.receipt,reused.money),true);
+assert.throws(()=>cp({...calendarMoney,bills:[...calendarMoney.bills,{...calendarMoney.bills[0],id:'other'}]}),/coincidencia única/);
+assert.throws(()=>cp({...calendarMoney,bills:[{...calendarMoney.bills[0],category:'Contribuciones'}]}),/especializado/);
+const transferCalendarDoc=JSON.parse(JSON.stringify(quickDoc));
+transferCalendarDoc.items[0].transactions.find(t=>t.transaction_id==='a3').personal_finance_category={primary:'TRANSFER_OUT'};
+assert.throws(()=>cp(calendarMoney,transferCalendarDoc),/especializada/);
+console.log('Atomic calendar reconciliation, reuse, next due, stale preview and retry guards passed');
