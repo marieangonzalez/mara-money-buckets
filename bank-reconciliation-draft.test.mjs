@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint,bankPlanningHints} from './bank-reconciliation-draft.mjs';
+import {bankDraft,bankMatches,linkBankExisting,bankLinkCurrent,bankReviewHint,bankPlanningHints,bankQuickPlan,bankLearnedSuggestion} from './bank-reconciliation-draft.mjs';
 const tx={transaction_id:'t',account_id:'a',amount:-25.45,date:'2026-12-12',iso_currency_code:'USD'};
 const item={id:'i',status:'connected',transactions:[tx],accounts:[{account_id:'a',bucket:0,bucketName:'Test'}]};
 const money={accounts:['Test'],expenses:[],entries:[],manualTransfers:[]};
@@ -99,3 +99,191 @@ assert.equal(ph(planMoney,planItem,[planItem,counter,{...counter,id:'duplicate'}
 assert.equal(ph(planMoney,planItem,[planItem,{...counter,transactions:[{...counter.transactions[0],date:'2026-12-15'}]}]).transfers.length,0);
 assert.equal(JSON.stringify({planItem,counter,planMoney}),planBefore);
 console.log('8 calendar, transfer and category evidence checks passed');
+
+const quickMoney={smartSchema:2,accounts:['Negocio','Personal'],rates:[6000,4000],nextRates:null,entries:[],expenses:[],manualTransfers:[],bills:[],billHistory:[],smartFinance:{rules:[{account:0,role:'income'},{account:1,role:'personal'}]}};
+const quickItem={id:'quick',status:'connected',accounts:[{account_id:'a',bucket:0,bucketName:'Negocio',type:'depository',balances:{iso_currency_code:'USD'}}],transactions:[{transaction_id:'a1',account_id:'a',date:'2026-12-14',amount:-65,iso_currency_code:'USD'},{transaction_id:'a2',account_id:'a',date:'2026-12-14',amount:-65,iso_currency_code:'USD'},{transaction_id:'a3',account_id:'a',date:'2026-12-14',amount:12,iso_currency_code:'USD'}]};
+const quickDoc={items:[quickItem]},selection=['a1','a2'].map(transaction_id=>({item_id:'quick',transaction_id,kind:'sale'}));
+let quickId=10;
+const makeQuickId=()=>('00000000-0000-4000-8000-'+String(++quickId).padStart(12,'0'));
+const quickBefore=JSON.stringify({quickMoney,quickDoc});
+const quick=(d=quickDoc,m=quickMoney,s=selection)=>bankQuickPlan(d,m,s,'2026-12-14',makeQuickId);
+const planned=quick();assert.equal(planned.money.entries.length,2);
+assert.deepEqual(planned.money.entries.map(e=>e.parts),[[3900,2600],[3900,2600]]);
+assert.ok(planned.money.entries.every(e=>e.businessSale&&e.done.every(v=>!v)));
+assert.ok(planned.doc.items[0].transactions.slice(0,2).every(t=>bankLinkCurrent(t.reconciliation,planned.money)));
+assert.notEqual(planned.money.entries[0].bankMovementId,planned.money.entries[1].bankMovementId);
+assert.equal(JSON.stringify({quickMoney,quickDoc}),quickBefore);
+assert.throws(()=>quick(planned.doc,planned.money),/unavailable/);
+assert.throws(()=>quick(quickDoc,quickMoney,[selection[0],selection[0]]),/repetido/);
+assert.throws(()=>quick(quickDoc,{...quickMoney,entries:[{source:0,day:'2026-12-14',amount:6500}]}),/duplicado/);
+assert.throws(()=>quick(quickDoc,quickMoney,[{...selection[0],expected:{amount:1}}]),/cambiaron/);
+assert.throws(()=>quick(quickDoc,{...quickMoney,smartFinance:{rules:[{account:0,role:'income'},{account:1,role:'managed'}]}}),/porcentajes/);
+assert.throws(()=>quick(quickDoc,quickMoney,[selection[0],{...selection[1],transaction_id:'absent'}]));
+assert.equal(JSON.stringify({quickMoney,quickDoc}),quickBefore);
+const spent=quick(planned.doc,planned.money,[{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}]);assert.equal(spent.money.expenses[0].amount,1200);
+assert.ok(bankLinkCurrent(spent.doc.items[0].transactions[2].reconciliation,spent.money));
+assert.throws(()=>quick(quickDoc,{...quickMoney,bills:[{account:0,amount:1200,due:'2026-12-14',id:'due',name:'Factura'}]},[{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}]),/responsabilidad/);
+assert.throws(()=>quick(quickDoc,quickMoney,[{item_id:'quick',transaction_id:'a3',kind:'expense',category:'invalid'}]),/categoría/);
+console.log('Atomic quick-review and equal-value payment tests passed');
+
+import {quickAdaptiveEntry,validateQuickMoney} from './local-tests/supabase/functions/_shared/smart-quick-model.mjs';
+const adaptiveData={version:1,smartSchema:2,accounts:['Negocio','Personal'],rates:[10000,0],nextRates:null,purposes:['',''],buckets:Array(8).fill(-1),provisional:false,opening:[0,0],entries:[],expenses:[],manualTransfers:[],creditCards:[],coupleFinances:[],coupleSavings:null,goalPlan:null,business:{items:[],usage:[],invoices:[]},debts:[],subBuckets:[],billHistory:[],bills:[{id:'rent',name:'Renta',account:1,amount:5000,frequency:'once',due:'2026-12-19',anchor:19,lastPaid:null}],smartFinance:{version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:[{account:0,role:'income',target:null,protected:0,priority:10},{account:1,role:'responsibilities',target:5000,protected:0,priority:60}],overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}}};
+validateQuickMoney(adaptiveData);
+const adaptiveSelection=selection.map(r=>({...r,mode:'adaptive'}));
+const adaptive=bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12-14',makeQuickId,quickAdaptiveEntry);
+validateQuickMoney(adaptive.money);
+assert.deepEqual(adaptive.rows.map(r=>r.parts),[[1500,5000],[6500,0]]);
+assert.equal(adaptive.money.entries.every(e=>e.adaptive&&e.businessSale&&e.done.every(v=>!v)),true);
+assert.equal(adaptive.money.entries[0].rates.reduce((a,b)=>a+b,0),10000);
+assert.equal(adaptiveData.entries.length,0);
+assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12-15',makeQuickId,quickAdaptiveEntry),/hoy/);
+assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,adaptiveSelection,'2026-12-14',makeQuickId),/hoy/);
+assert.throws(()=>bankQuickPlan(quickDoc,{...adaptiveData,expenses:[{day:'2026-12-15',account:0,amount:100,note:'Futuro',category:'Otros'}]},adaptiveSelection,'2026-12-14',makeQuickId,quickAdaptiveEntry),/fecha futura/);
+assert.throws(()=>bankQuickPlan(quickDoc,adaptiveData,[{...adaptiveSelection[0],expected:{...adaptive.rows[0],parts:[6500,0]}}],'2026-12-14',makeQuickId,quickAdaptiveEntry),/cambiaron/);
+console.log('Adaptive quick-review batch and approved preview checks passed');
+
+const merchantTx=(id,day,amount=12,extra={})=>({transaction_id:id,account_id:'a',merchant_name:'Tienda de prueba',date:day,amount,iso_currency_code:'USD',...extra});
+const learnedDoc={items:[{...quickItem,transactions:[merchantTx('l1','2026-11-01'),merchantTx('l2','2026-11-20',15),merchantTx('l3','2026-12-14',20)]}]};
+const learned=bankQuickPlan(learnedDoc,quickMoney,['l1','l2'].map(transaction_id=>({item_id:'quick',transaction_id,kind:'expense',category:'Transporte'})),'2026-12-14',makeQuickId);
+const ls=(d=learned.doc,m=learned.money)=>bankLearnedSuggestion(d,'quick','l3',m,'2026-12-14');
+const beforeLearned=JSON.stringify(learned);
+assert.deepEqual(ls(),{kind:'expense',category:'Transporte',count:2});
+assert.equal(JSON.stringify(learned),beforeLearned);
+const changed=fn=>{const d=JSON.parse(JSON.stringify(learned));fn(d);return ls(d.doc,d.money);};
+assert.equal(changed(d=>d.money.expenses[0].category='Salud'),null);
+assert.equal(changed(d=>d.money.expenses[0].archived=true),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[0].decision='changed'),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[0].reconciliationHistory=[{}]),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[0].account_id='other'),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[2].merchant_name='ATH Móvil'),null);
+assert.equal(changed(d=>delete d.doc.items[0].transactions[2].merchant_name),null);
+assert.equal(changed(d=>d.doc.items[0].transactions[2].personal_finance_category={primary:'TRANSFER_OUT'}),null);
+assert.equal(changed(d=>d.money.bills=[{id:'bill',name:'Pago',account:0,amount:2000,due:'2026-12-15'}]),null);
+assert.equal(changed(d=>d.money.expenses.push({day:'2026-12-14',amount:2000,account:0})),null);
+console.log('Learned suggestions require consistent, independently confirmed merchant history');
+
+
+ // Provider-identified transfers must remain in specialized review even
+ // if the other leg is not visible in the connected bank accounts.
+ for(const [id,primary,request] of [
+  ['a1','TRANSFER_IN',selection[0]],
+  ['a3','TRANSFER_OUT',{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}],
+  ['a3','LOAN_PAYMENTS',{item_id:'quick',transaction_id:'a3',kind:'expense',category:'Otros'}]
+ ]){
+  const candidate=JSON.parse(JSON.stringify(quickDoc));
+  candidate.items[0].transactions.find(t=>t.transaction_id===id).personal_finance_category={primary};
+  const before=JSON.stringify(candidate);
+  assert.throws(()=>quick(candidate,quickMoney,[request]),/transferencia o pago de responsabilidad/);
+  assert.equal(JSON.stringify(candidate),before);
+  assert.equal(JSON.stringify(quickMoney),JSON.stringify(JSON.parse(quickBefore).quickMoney));
+ }
+ console.log('Unpaired provider transfer and loan quick-review guards passed');
+
+
+import {bankMerchantRuleKey} from './bank-reconciliation-draft.mjs';
+const ruleKey=(i=learnedDoc.items[0],m=quickMoney,items=[i])=>bankMerchantRuleKey(i,'l3',m,items,'2026-12-14');
+const key=ruleKey();
+assert.deepEqual(JSON.parse(key),['quick','a',0,'Negocio','outflow','tienda de prueba']);
+const rulePatch=p=>({...learnedDoc.items[0],transactions:learnedDoc.items[0].transactions.map(t=>t.transaction_id==='l3'?{...t,...p}:t)});
+assert.equal(ruleKey(rulePatch({merchant_name:'  TIENDA   DE PRUEBA '})),key);
+assert.notEqual(ruleKey(rulePatch({amount:-20})),key);
+assert.notEqual(ruleKey({...learnedDoc.items[0],id:'other'}),key);
+for(const p of [{pending:true},{removed:true},{merchant_name:'ATH Móvil'},{merchant_name:'Deposit'},{merchant_name:null},{personal_finance_category:{primary:'TRANSFER_IN'}},{personal_finance_category:{primary:'LOAN_PAYMENTS'}}])assert.equal(ruleKey(rulePatch(p)),null);
+assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,smartFinance:{rules:[{account:0,role:'managed'}]}}),null);
+assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,bills:[{id:'r',name:'Pago',account:0,amount:2000,due:'2026-12-14'}]}),null);
+assert.equal(ruleKey(learnedDoc.items[0],{...quickMoney,expenses:[{day:'2026-12-14',amount:2000,account:0}]}),null);
+assert.equal(ruleKey(learnedDoc.items[0],quickMoney,[learnedDoc.items[0],{...learnedDoc.items[0],id:'duplicate'}]),null);
+console.log('Merchant rule scope and protected/ambiguous movement guards passed');
+
+
+import {updateBankMerchantRule} from './bank-reconciliation-draft.mjs';
+const ruleDoc={...learnedDoc},newRule={key,expected:null,choice:{kind:'expense',category:'Salud'},transaction_id:'l3'};
+const ruleBefore=JSON.stringify({ruleDoc,quickMoney});
+const savedRules=updateBankMerchantRule(ruleDoc,quickMoney,newRule,'2026-12-14');
+assert.deepEqual(savedRules,[{key,kind:'expense',category:'Salud'}]);
+assert.equal(JSON.stringify({ruleDoc,quickMoney}),ruleBefore);
+const savedDoc={...ruleDoc,merchant_rules:savedRules};
+assert.throws(()=>updateBankMerchantRule(savedDoc,quickMoney,newRule,'2026-12-14'),/otro dispositivo/);
+const edit={key,expected:savedRules[0],choice:{kind:'expense',category:'Transporte'}};
+assert.deepEqual(updateBankMerchantRule(savedDoc,quickMoney,edit,'2026-12-14'),[{key,kind:'expense',category:'Transporte'}]);
+assert.deepEqual(updateBankMerchantRule(savedDoc,quickMoney,{...edit,choice:null},'2026-12-14'),[]);
+assert.throws(()=>updateBankMerchantRule(ruleDoc,quickMoney,{...newRule,transaction_id:'absent'},'2026-12-14'),/no admite/);
+assert.throws(()=>updateBankMerchantRule(ruleDoc,quickMoney,{...newRule,choice:{kind:'income'}},'2026-12-14'),/inválida/);
+assert.throws(()=>updateBankMerchantRule(ruleDoc,{...quickMoney,smartFinance:{rules:[{account:0,role:'managed'}]}},newRule,'2026-12-14'),/revisión/);
+console.log('Cloud merchant rule edits, stale writes and no ledger mutation checks passed');
+
+
+import {bankCalendarPlan} from './bank-reconciliation-draft.mjs';
+import {quickCalendarProposal} from './local-tests/supabase/functions/_shared/smart-quick-model.mjs';
+const calendarMoney={...adaptiveData,bills:[{id:'phone',name:'Celular',category:'Vivienda y servicios',account:0,amount:1200,frequency:'monthly',due:'2026-12-15',anchor:15,lastPaid:null}]};
+const calendarRequest={item_id:'quick',transaction_id:'a3'};
+const calendarSnapshot=JSON.stringify({calendarMoney,quickDoc});
+const cp=(m=calendarMoney,d=quickDoc,req=calendarRequest)=>bankCalendarPlan(d,m,req,'2026-12-14',makeQuickId,quickCalendarProposal);
+const payment=cp();
+assert.equal(payment.preview.created,true);
+assert.equal(payment.preview.nextDue,'2027-01-15');
+assert.equal(payment.money.expenses.length,1);
+assert.equal(payment.money.billHistory.length,1);
+assert.equal(payment.money.billHistory[0].due,'2026-12-15');
+assert.equal(payment.money.bills[0].due,'2027-01-15');
+assert.equal(bankLinkCurrent(payment.receipt,payment.money),true);
+assert.equal(payment.doc.items[0].transactions.find(t=>t.transaction_id==='a3').decision,'linked');
+validateQuickMoney(payment.money);
+assert.equal(JSON.stringify({calendarMoney,quickDoc}),calendarSnapshot);
+assert.throws(()=>cp(payment.money,payment.doc),/unavailable/);
+assert.throws(()=>cp(calendarMoney,quickDoc,{...calendarRequest,expected:{...payment.preview,amount:1}}),/cambió/);
+const calendarExisting={...calendarMoney,expenses:[{day:'2026-12-14',account:0,amount:1200,note:'Celular',category:'Vivienda y servicios'}]};
+const reused=cp(calendarExisting);
+assert.equal(reused.preview.created,false);
+assert.equal(reused.money.expenses.length,1);
+assert.equal(bankLinkCurrent(reused.receipt,reused.money),true);
+assert.throws(()=>cp({...calendarMoney,bills:[...calendarMoney.bills,{...calendarMoney.bills[0],id:'other'}]}),/coincidencia única/);
+assert.throws(()=>cp({...calendarMoney,bills:[{...calendarMoney.bills[0],category:'Contribuciones'}]}),/especializado/);
+const transferCalendarDoc=JSON.parse(JSON.stringify(quickDoc));
+transferCalendarDoc.items[0].transactions.find(t=>t.transaction_id==='a3').personal_finance_category={primary:'TRANSFER_OUT'};
+assert.throws(()=>cp(calendarMoney,transferCalendarDoc),/especializada/);
+console.log('Atomic calendar reconciliation, reuse, next due, stale preview and retry guards passed');
+
+
+import {bankTransferPlan} from './bank-reconciliation-draft.mjs';
+const transferNow=Date.parse('2026-12-14T18:00:00Z');
+const transferDoc={items:[{...quickItem,transactions_synced_at:'2026-12-14T17:00:00Z',accounts:[quickItem.accounts[0],{...quickItem.accounts[0],account_id:'b',bucket:1,bucketName:'Personal'}],transactions:[
+ {transaction_id:'out',account_id:'a',name:'Transferencia',amount:40,date:'2026-12-14',iso_currency_code:'USD',personal_finance_category:{primary:'TRANSFER_OUT'}},
+ {transaction_id:'in',account_id:'b',name:'Transferencia',amount:-40,date:'2026-12-14',iso_currency_code:'USD',personal_finance_category:{primary:'TRANSFER_IN'}}
+]}]};
+const transferMoney={...adaptiveData,bills:[],billHistory:[]};
+const transferReq={item_id:'quick',transaction_id:'out'};
+const tp=(m=transferMoney,d=transferDoc,r=transferReq)=>bankTransferPlan(d,m,r,'2026-12-14',makeQuickId,transferNow);
+const transferBefore=JSON.stringify({transferDoc,transferMoney});
+const freshTransfer=tp();
+assert.equal(freshTransfer.preview.kind,'new');
+assert.equal(freshTransfer.money.manualTransfers.length,1);
+assert.equal(freshTransfer.money.entries.length,0);
+assert.equal(freshTransfer.money.expenses.length,0);
+const transferReceipts=freshTransfer.doc.items[0].transactions.map(t=>t.reconciliation);
+assert.equal(transferReceipts[0].movementId,transferReceipts[1].movementId);
+assert.ok(transferReceipts.every(r=>bankLinkCurrent(r,freshTransfer.money)));
+validateQuickMoney(freshTransfer.money);
+assert.equal(JSON.stringify({transferDoc,transferMoney}),transferBefore);
+assert.throws(()=>tp(freshTransfer.money,freshTransfer.doc),/no elegible/);
+assert.throws(()=>tp(transferMoney,transferDoc,{...transferReq,expected:{...freshTransfer.preview,amount:1}}),/cambió/);
+const priorTransfer=tp({...transferMoney,manualTransfers:[{day:'2026-12-14',source:0,destination:1,amount:4000,note:'Manual'}]});
+assert.equal(priorTransfer.preview.kind,'existing');
+assert.equal(priorTransfer.money.manualTransfers.length,1);
+const splitTransferMoney={...transferMoney,entries:[{day:'2026-12-13',amount:10000,source:0,rates:[6000,4000],parts:[6000,4000],done:[false,false]}]};
+const splitTransfer=tp(splitTransferMoney);
+assert.equal(splitTransfer.preview.kind,'allocation-pending');
+assert.equal(splitTransfer.money.manualTransfers.length,0);
+assert.equal(splitTransfer.money.entries[0].done[1],true);
+assert.equal(splitTransfer.money.entries[0].completedOn[1],'2026-12-14');
+assert.ok(splitTransfer.doc.items[0].transactions.every(t=>bankLinkCurrent(t.reconciliation,splitTransfer.money)));
+validateQuickMoney(splitTransfer.money);
+const completedTransfer=tp({...splitTransferMoney,entries:[{...splitTransferMoney.entries[0],done:[false,true],completedOn:[null,'2026-12-14']}]});
+assert.equal(completedTransfer.preview.kind,'allocation-existing');
+assert.throws(()=>tp({...splitTransferMoney,entries:[...splitTransferMoney.entries,...splitTransferMoney.entries]}),/varios repartos/);
+const ambiguousTransfer=JSON.parse(JSON.stringify(transferDoc));ambiguousTransfer.items[0].transactions.push({...ambiguousTransfer.items[0].transactions[1],transaction_id:'other'});
+assert.throws(()=>tp(transferMoney,ambiguousTransfer),/contraparte única/);
+assert.throws(()=>tp(transferMoney,{items:[{...transferDoc.items[0],transactions_synced_at:'2026-12-12T17:00:00Z'}]}),/no elegible/);
+assert.throws(()=>tp({...transferMoney,bills:[{id:'b',name:'Pago',account:0,amount:4000,due:'2026-12-14'}]}),/no elegible/);
+assert.throws(()=>tp({...transferMoney,smartFinance:{...transferMoney.smartFinance,rules:[{account:0,role:'income'},{account:1,role:'managed'}]}}),/contraparte única/);
+console.log('Atomic transfer pairs, pending allocations, uniqueness and retry safeguards passed');

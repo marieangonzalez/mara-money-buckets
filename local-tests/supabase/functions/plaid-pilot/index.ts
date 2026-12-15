@@ -1,5 +1,6 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
-import {linkBankExisting} from '../_shared/bank-reconciliation.mjs';
+import {linkBankExisting,bankQuickPlan,updateBankMerchantRule,bankCalendarPlan,bankTransferPlan} from '../_shared/bank-reconciliation.mjs';
+import {quickAdaptiveEntry,validateQuickMoney,quickCalendarProposal} from '../_shared/smart-quick-model.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
 // Second institution is disabled until an operator verifies its exact Plaid ID and Trial capacity.
@@ -46,7 +47,7 @@ async function crypt(value:string,decrypt=false) {
  const iv=crypto.getRandomValues(new Uint8Array(12)), encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value)));
  return btoa(String.fromCharCode(...iv,...encrypted));
 }
-function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item)};}
+function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item),merchant_rules:document.merchant_rules??[]};}
 Deno.serve(async req=>{
  const origin=req.headers.get('origin') || '';
  const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:headers(origin)});
@@ -70,10 +71,11 @@ Deno.serve(async req=>{
   const policy=pilotPolicy();
   const pilotMap=env('PLAID_PILOT_MAP_ENABLED')==='true';
   const pilotReview=env('PLAID_PILOT_REVIEW_ENABLED')==='true';
-  // Explicit capabilities; review is off by default and never imports a financial movement.
+  const pilotQuick=pilotReview&&env('PLAID_PILOT_QUICK_REVIEW_ENABLED')==='true';
+  // Financial import needs its own explicit capability in addition to review.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_split_sync:true});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_merchant_rules:pilotQuick,pilot_calendar_atomic:pilotQuick,pilot_transfer_atomic:pilotQuick,pilot_split_sync:true});
   }
   if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
@@ -95,7 +97,44 @@ Deno.serve(async req=>{
    return reply({link_token:link.link_token,session_id,redirect_uri:redirect});
   }
   let financial=null,financialRevision=null;
-  if(body.action==='exchange') {
+  if(body.action==='review'&&body.kind==='transfer_pair'){
+   if(!pilotQuick)return reply({error:'Atomic transfer review disabled'},403);
+   if(!body.expected||typeof body.expected!=='object')throw Error('Approved transfer preview required');
+   const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+   if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
+   const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+   validateQuickMoney(moneyRow.data);
+   const result=bankTransferPlan(doc,moneyRow.data,body,today,()=>crypto.randomUUID());
+   validateQuickMoney(result.money);
+   doc.items=result.doc.items;financial=result.money;financialRevision=moneyRow.updated_at;
+  } else if(body.action==='review'&&body.kind==='calendar_payment'){
+   if(!pilotQuick)return reply({error:'Atomic calendar review disabled'},403);
+   if(!body.expected||typeof body.expected!=='object')throw Error('Approved calendar preview required');
+   const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+   if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
+   const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+   validateQuickMoney(moneyRow.data);
+   const result=bankCalendarPlan(doc,moneyRow.data,body,today,()=>crypto.randomUUID(),quickCalendarProposal);
+   validateQuickMoney(result.money);
+   doc.items=result.doc.items;financial=result.money;financialRevision=moneyRow.updated_at;
+  } else if(body.action==='review'&&body.kind==='merchant_rule'){
+   if(!pilotQuick)return reply({error:'Merchant rule review disabled'},403);
+   const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+   if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before editing rules');
+   const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+   validateQuickMoney(moneyRow.data);
+   doc.merchant_rules=updateBankMerchantRule(doc,moneyRow.data,body,today);
+  } else if(body.action==='review'&&body.kind==='quick_batch'){
+   if(!pilotQuick)return reply({error:'Quick review disabled'},403);
+   if(!Array.isArray(body.selections)||body.selections.some((s:any)=>!s?.expected))throw Error('Approved preview required');
+   const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+   if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before review');
+   const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10); // Authorized Puerto Rico pilot.
+   validateQuickMoney(moneyRow.data);
+   const result=bankQuickPlan(doc,moneyRow.data,body.selections,today,()=>crypto.randomUUID(),quickAdaptiveEntry);
+   validateQuickMoney(result.money);
+   doc.items=result.doc.items;financial=result.money;financialRevision=moneyRow.updated_at;
+  } else if(body.action==='exchange') {
    if(typeof body.public_token!=='string' || !body.public_token.startsWith('public-production-'))throw Error('Production public token required');
    if(!doc.link || body.session_id!==doc.link.session_id || Date.now()>doc.link.expires)throw Error('Link expired or consumed');
    const institution=body.institution_id;
