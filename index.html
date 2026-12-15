@@ -386,7 +386,9 @@ body.cloud-locked #home-overview { display:none; }
   .bank-quick-row[hidden],#bank-quick-toolbar[hidden]{display:none!important;}
   .bank-quick-row label{margin:0;font-size:.86rem;}
   .bank-quick-row select{margin:4px 0 0;width:100%;}
-  #bank-quick-toolbar{position:sticky;top:0;z-index:2;background:var(--surface,#fff);padding:8px;border-radius:10px;}
+  #bank-quick-toolbar{background:var(--surface,#fff);padding:8px;border-radius:10px;}
+  #bank-rule-manager{margin:8px 0;}
+  #bank-rule-list{max-height:50vh;overflow:auto;overscroll-behavior:contain;}
 </style>
 <link rel="stylesheet" href="academic.css">
 <link rel="stylesheet" href="smart-dashboard.css">
@@ -5147,7 +5149,7 @@ async function renderBankReviewHints(rows){
  }catch{/* Comparison is optional; banking remains available. */}
 }
 function renderBankTransactions(){
- el('bank-quick-toolbar').hidden=true;el('bank-quick-confirm').disabled=true;
+ el('bank-quick-toolbar').hidden=true;el('bank-quick-confirm').disabled=true;el('bank-rule-manager').open=false;
  const account=el('bank-filter-account').value,institution=el('bank-filter-institution').value,from=el('bank-filter-from').value,to=el('bank-filter-to').value,status=el('bank-filter-status').value,direction=el('bank-filter-direction').value,search=el('bank-search').value.trim().toLocaleLowerCase('es');
  const rows=bankData.items.flatMap(item=>item.transactions.filter(t=>{
   if(institution&&item.id!==institution||account&&account!==item.id+':'+t.account_id||from&&t.date<from||to&&t.date>to||status&&bankStatus(t)!==status||direction==='in'&&!(t.amount<0)||direction==='out'&&!(t.amount>0))return false;
