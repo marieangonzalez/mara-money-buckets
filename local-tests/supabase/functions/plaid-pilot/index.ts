@@ -1,5 +1,5 @@
 import {collectSync,applySync,review} from '../_shared/plaid-core.mjs';
-import {linkBankExisting,bankQuickPlan} from '../_shared/bank-reconciliation.mjs';
+import {linkBankExisting,bankQuickPlan,updateBankMerchantRule} from '../_shared/bank-reconciliation.mjs';
 import {quickAdaptiveEntry,validateQuickMoney} from '../_shared/smart-quick-model.mjs';
 const env=(name:string)=>Deno.env.get(name) || '';
 const base=env('SUPABASE_URL');
@@ -47,7 +47,7 @@ async function crypt(value:string,decrypt=false) {
  const iv=crypto.getRandomValues(new Uint8Array(12)), encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value)));
  return btoa(String.fromCharCode(...iv,...encrypted));
 }
-function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item)};}
+function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item),merchant_rules:document.merchant_rules??[]};}
 Deno.serve(async req=>{
  const origin=req.headers.get('origin') || '';
  const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:headers(origin)});
@@ -75,7 +75,7 @@ Deno.serve(async req=>{
   // Financial import needs its own explicit capability in addition to review.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_split_sync:true});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_merchant_rules:pilotQuick,pilot_split_sync:true});
   }
   if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:(!pilotConnect || !['link','cancel_link','exchange','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
@@ -97,7 +97,14 @@ Deno.serve(async req=>{
    return reply({link_token:link.link_token,session_id,redirect_uri:redirect});
   }
   let financial=null,financialRevision=null;
-  if(body.action==='review'&&body.kind==='quick_batch'){
+  if(body.action==='review'&&body.kind==='merchant_rule'){
+   if(!pilotQuick)return reply({error:'Merchant rule review disabled'},403);
+   const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
+   if(!moneyRow||typeof body.money_revision!=='string'||body.money_revision!==moneyRow.updated_at)throw Error('Reload financial data before editing rules');
+   const today=new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+   validateQuickMoney(moneyRow.data);
+   doc.merchant_rules=updateBankMerchantRule(doc,moneyRow.data,body,today);
+  } else if(body.action==='review'&&body.kind==='quick_batch'){
    if(!pilotQuick)return reply({error:'Quick review disabled'},403);
    if(!Array.isArray(body.selections)||body.selections.some((s:any)=>!s?.expected))throw Error('Approved preview required');
    const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
