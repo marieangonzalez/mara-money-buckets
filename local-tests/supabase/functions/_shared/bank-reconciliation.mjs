@@ -290,3 +290,67 @@ export function bankCalendarPlan(doc,money,request,today,makeId,calendarProposal
  const receipt=linkBankExisting(bank,item,{transaction_id:draft.transactionId,match:{kind:'expense',index}},proposal.next,makeId);
  return {doc:bank,money:proposal.next,preview,receipt};
 }
+
+
+// A transfer is a two-sided movement of existing money. Only exact,
+// reciprocal, recently synchronized pairs with explicit transfer evidence
+// qualify; no provider payment or transfer API is called.
+export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
+ if(![2,3].includes(money.smartSchema)||!request||typeof request.item_id!=='string'||typeof request.transaction_id!=='string')throw Error('Revisión de transferencia inválida.');
+ const clone=v=>JSON.parse(JSON.stringify(v)),bank=clone(doc),financial=clone(money);
+ const roles=['income','responsibilities','personal','savings','other'];
+ const candidate=(item,t)=>{
+  if(item.status!=='connected'||!t)return null;
+  const stamp=Date.parse(Object.hasOwn(item,'transactions_synced_at')?item.transactions_synced_at:item.synced_at);
+  if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000||t.date>today)return null;
+  const primary=t.personal_finance_category?.primary;
+  if(primary==='LOAN_PAYMENTS'||primary==='TRANSFER_IN'&&t.amount>0||primary==='TRANSFER_OUT'&&t.amount<0)return null;
+  if(!['TRANSFER_IN','TRANSFER_OUT'].includes(primary)&&!/\b(transfer|transferencia|traspaso|xfer)\b/i.test(String(t.name||'').normalize('NFKC')))return null;
+  let d;try{d=bankDraft(item,t.transaction_id,financial);}catch{return null;}
+  const a=item.accounts.find(a=>a.account_id===t.account_id);
+  if(a?.type!=='depository'||a.balances?.iso_currency_code!=='USD'||!roles.includes(financial.smartFinance?.rules?.find(r=>r.account===d.account)?.role))return null;
+  if(bank.items.flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===d.account)).length!==1)return null;
+  const near=(day,n)=>day&&Math.abs(Date.parse(day)-Date.parse(d.day))<=n*86400000;
+  if(financial.bills?.some(b=>b.account===d.account&&b.amount===d.amount&&near(b.due,7))||financial.billHistory?.some(b=>b.account===d.account&&b.amount===d.amount&&near(b.day,3)))return null;
+  return {item,t,d};
+ };
+ const item=bank.items.find(i=>i.id===request.item_id),tx=item?.transactions?.find(t=>t.transaction_id===request.transaction_id);
+ const selected=item&&candidate(item,tx);
+ if(!selected)throw Error('Movimiento no elegible para conciliar una transferencia.');
+ const pool=bank.items.flatMap(i=>(i.transactions||[]).map(t=>candidate(i,t)).filter(Boolean));
+ const opposite=x=>pool.filter(y=>y.d.account!==x.d.account&&y.d.direction!==x.d.direction&&y.d.day===x.d.day&&y.d.amount===x.d.amount);
+ const choices=opposite(selected),other=choices[0];
+ if(choices.length!==1||opposite(other).length!==1)throw Error('La transferencia no tiene una contraparte única.');
+ const out=selected.d.direction==='outflow'?selected:other,inc=selected.d.direction==='inflow'?selected:other;
+ const source=out.d.account,destination=inc.d.account,day=out.d.day,amount=out.d.amount;
+ const om=bankMatches(out.d,financial),im=bankMatches(inc.d,financial);
+ const pending=financial.entries.flatMap((r,index)=>!r.archived&&!r.external&&!r.ivu&&!r.cancelled?.includes(destination)&&r.source===source&&r.parts?.[destination]===amount&&!r.done?.[destination]&&r.day<=day&&Date.parse(day)-Date.parse(r.day)<=3*86400000?[index]:[]);
+ let kind,index,match,comparison;
+ if(om.length||im.length){
+  if(om.length!==1||im.length!==1||om[0].kind!==im[0].kind||om[0].index!==im[0].index||pending.length)throw Error('Coincidencia de historial ambigua.');
+  match=om[0];index=match.index;
+  if(match.kind==='transfer'){
+   const r=financial.manualTransfers[index];if(r.archived||r.sharedId||r.bankMovementId)throw Error('Transferencia existente requiere revisión.');
+   kind='existing';comparison={...financial,manualTransfers:financial.manualTransfers.filter((_,i)=>i!==index)};
+  }else if(match.kind==='allocation-transfer'&&match.destination===destination&&im[0].destination===destination){
+   const r=financial.entries[index];if(r.archived||r.external||r.ivu)throw Error('Reparto existente requiere revisión.');
+   kind='allocation-existing';comparison={...financial,entries:financial.entries.map((r,i)=>i===index?{...r,parts:r.parts.map((p,j)=>j===destination?0:p)}:r)};
+  }else throw Error('Coincidencia de historial ambigua.');
+ }else if(pending.length===1){
+  kind='allocation-pending';index=pending[0];match={kind:'allocation-transfer',index,destination};
+  comparison={...financial,entries:financial.entries.map((r,i)=>i===index?{...r,parts:r.parts.map((p,j)=>j===destination?0:p)}:r)};
+ }else if(pending.length)throw Error('Hay varios repartos pendientes compatibles.');
+ else{kind='new';index=financial.manualTransfers.length;match={kind:'transfer',index};comparison=financial;}
+ if(bankDraft(out.item,out.t.transaction_id,comparison).possibleDuplicate||bankDraft(inc.item,inc.t.transaction_id,comparison).possibleDuplicate)throw Error('Posible duplicado o movimiento relacionado; revisa manualmente.');
+ const preview={kind,source,destination,day,amount,outItem:out.item.id,outTx:out.t.transaction_id,inItem:inc.item.id,inTx:inc.t.transaction_id};
+ if(request.expected!==undefined&&JSON.stringify(request.expected)!==JSON.stringify(preview))throw Error('La transferencia cambió. Revisa nuevamente.');
+ if(kind==='new'){
+  if(index>=100000)throw Error('Límite de transferencias alcanzado.');
+  financial.manualTransfers.push({source,destination,day,amount,note:'Transferencia bancaria confirmada'});
+ }
+ if(kind==='allocation-pending'){
+  const r=financial.entries[index];r.done=[...r.done];r.done[destination]=true;r.completedOn=r.completedOn?[...r.completedOn]:r.done.map(()=>null);r.completedOn[destination]=day;
+ }
+ for(const x of [out,inc])linkBankExisting(bank,x.item,{transaction_id:x.t.transaction_id,match},financial,makeId);
+ return {doc:bank,money:financial,preview};
+}
