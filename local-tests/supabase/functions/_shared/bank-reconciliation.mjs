@@ -239,3 +239,31 @@ export function bankMerchantRuleKey(item,transactionId,money,items,today){
  if(typeof item.id!=='string'||typeof tx.account_id!=='string')return null;
  return JSON.stringify([item.id,tx.account_id,draft.account,money.accounts[draft.account],draft.direction,merchant]);
 }
+
+
+// Cloud rule edits affect only the caller's banking metadata. Compare the
+// previous value so that another device cannot silently overwrite a rule.
+export function updateBankMerchantRule(doc,money,request,today){
+ const existing=doc.merchant_rules??[];
+ if(!Array.isArray(existing)||existing.length>100||!request||typeof request.key!=='string'||request.key.length>1000)throw Error('Regla inválida.');
+ let p;try{p=JSON.parse(request.key);}catch{throw Error('Regla inválida.');}
+ if(!Array.isArray(p)||p.length!==6||typeof p[0]!=='string'||typeof p[1]!=='string'||!Number.isInteger(p[2])||p[2]<0||typeof p[3]!=='string'||!['inflow','outflow'].includes(p[4])||typeof p[5]!=='string'||p[5].length<3||p[5].length>100||JSON.stringify(p)!==request.key)throw Error('Regla inválida.');
+ const previous=existing.find(r=>r.key===request.key)||null;
+ const same=(a,b)=>a===null&&b===null||!!a&&!!b&&a.kind===b.kind&&(a.category??null)===(b.category??null);
+ if(request.expected===undefined||!same(previous,request.expected))throw Error('La regla cambió en otro dispositivo. Actualiza antes de editar.');
+ if(request.choice===null){
+  if(!previous)throw Error('La regla ya no existe.');
+  return existing.filter(r=>r.key!==request.key);
+ }
+ const c=request.choice;
+ const categories=['Comida y supermercado','Transporte','Vivienda y servicios','Salud','Compras personales','Suscripciones y entretenimiento','Negocio y materiales','Viajes','Deudas y quiebra','Contribuciones','Otros'];
+ if(!c||!['sale','income','expense'].includes(c.kind)||(p[4]==='outflow')!==(c.kind==='expense')||c.kind==='expense'&&!categories.includes(c.category)||c.kind!=='expense'&&c.category!==undefined)throw Error('Clasificación inválida.');
+ const item=doc.items.find(i=>i.id===p[0]),account=item?.accounts?.find(a=>a.account_id===p[1]);
+ const role=money.smartFinance?.rules?.find(r=>r.account===p[2])?.role;
+ if(item?.status!=='connected'||account?.bucket!==p[2]||account.bucketName!==p[3]||money.accounts[p[2]]!==p[3]||money.removedAccounts?.includes(p[2])||!['income','responsibilities','personal','other'].includes(role)||c.kind==='sale'&&role!=='income')throw Error('La cuenta requiere revisión.');
+ if(!previous){
+  if(existing.length>=100)throw Error('Límite de reglas alcanzado.');
+  if(typeof request.transaction_id!=='string'||bankMerchantRuleKey(item,request.transaction_id,money,doc.items,today)!==request.key)throw Error('El movimiento no admite esta regla.');
+ }
+ return [...existing.filter(r=>r.key!==request.key),{key:request.key,kind:c.kind,...(c.kind==='expense'?{category:c.category}:{})}];
+}
