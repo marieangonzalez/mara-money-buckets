@@ -1473,3 +1473,4 @@ export function quickAdaptiveEntry(data,draft){
  return adaptiveIncomeProposal(validate(data),{amount:draft.amount,source:draft.account,day:draft.day,engine:SmartFinance.proposeAllocation}).entry;
 }
 export function validateQuickMoney(data){validate(data);}
+export function quickCalendarProposal(data,draft,hints,matches,today){return bankCalendarProposal(data,draft,hints,matches,today);}
