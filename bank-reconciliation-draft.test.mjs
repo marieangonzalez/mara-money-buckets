@@ -318,3 +318,44 @@ assert.throws(()=>quick(businessDoc(businessTx('ATH Móvil Business')),{...busin
 assert.throws(()=>quick(businessDoc(businessTx('GlossGenius')),{...businessMoney,smartFinance:{rules:[{account:0,role:'managed'},{account:1,role:'personal'}]}},[selection[0]]),/propósito/);
 assert.throws(()=>quick(businessDoc(businessTx('GlossGenius')),{...businessMoney,entries:[{source:1,day:'2026-12-14',amount:6500,businessSale:true}]},[selection[0]]),/duplicado/);
 console.log('Business origin identification, receipt account, manual approval and duplicate guards passed');
+import {bankAmbiguousDeposit} from './bank-reconciliation-draft.mjs';
+const atmTx=businessTx('ATM/POS',-65,{merchant_name:'ATM/POS',personal_finance_category:{primary:'TRANSFER_IN'}});
+const atmDoc=businessDoc(atmTx),atmReq={...selection[0],manualDeposit:'client_payment'};
+const atmBefore=JSON.stringify({atmDoc,quickMoney});
+assert.equal(bankAmbiguousDeposit(atmTx),true);
+assert.equal(bankAmbiguousDeposit(businessTx(' atm / pos ')),true);
+assert.equal(bankAmbiguousDeposit(businessTx('ATM/POS',65)),false);
+assert.equal(bankAmbiguousDeposit(businessTx('ATM/POS OTHER')),false);
+assert.throws(()=>quick(atmDoc,quickMoney,[selection[0]]),/individualmente/);
+assert.throws(()=>quick(atmDoc,quickMoney,[{...selection[0],kind:'income'}]),/individualmente/);
+const atmSale=quick(atmDoc,quickMoney,[atmReq]);
+assert.equal(atmSale.rows[0].manualDeposit,'client_payment');
+assert.equal(atmSale.money.entries[0].source,0);
+assert.equal(atmSale.money.entries[0].businessSale,true);
+assert.equal(atmSale.money.entries[0].amount,6500);
+assert.ok(bankLinkCurrent(atmSale.doc.items[0].transactions[0].reconciliation,atmSale.money));
+assert.equal(JSON.stringify({atmDoc,quickMoney}),atmBefore);
+assert.throws(()=>quick(atmSale.doc,atmSale.money,[atmReq]),/unavailable/);
+assert.throws(()=>quick(atmDoc,quickMoney,[atmReq,selection[1]]),/individualmente/);
+assert.throws(()=>quick(atmDoc,businessMoney,[atmReq]),/individualmente/);
+assert.throws(()=>quick(atmDoc,quickMoney,[{...atmReq,kind:'income'}]),/individualmente/);
+assert.throws(()=>quick(atmDoc,quickMoney,[{...atmReq,manualDeposit:true}]),/individualmente/);
+assert.throws(()=>quick(businessDoc(businessTx('GlossGenius')),quickMoney,[atmReq]),/individualmente/);
+assert.throws(()=>quick(businessDoc(businessTx('ATM/POS',-65,{pending:true})),quickMoney,[atmReq]),/unavailable/);
+assert.throws(()=>quick(businessDoc(businessTx('ATM/POS',-65,{personal_finance_category:{primary:'LOAN_PAYMENTS'}})),quickMoney,[atmReq]),/transferencia/);
+assert.throws(()=>quick(atmDoc,{...quickMoney,entries:[{source:0,amount:6500,day:'2026-12-14'}]},[atmReq]),/duplicado/);
+assert.throws(()=>quick(atmDoc,{...quickMoney,entries:[{source:1,amount:6500,day:'2026-12-14',businessSale:true}]},[atmReq]),/duplicado/);
+assert.throws(()=>quick(atmDoc,quickMoney,[{...atmReq,expected:{...atmSale.rows[0],manualDeposit:undefined}}]),/cambiaron/);
+const noCategoryATM=businessDoc({...atmTx,personal_finance_category:{primary:'INCOME'}});
+assert.equal(bankMerchantRuleKey(noCategoryATM.items[0],'a1',quickMoney,noCategoryATM.items,'2026-12-14'),null);
+assert.equal(bankLearnedSuggestion(noCategoryATM,'quick','a1',quickMoney,'2026-12-14'),null);
+const pairedATM={items:[{...transferDoc.items[0],transactions:[
+ {...atmTx,transaction_id:'a1'},
+ {...transferDoc.items[0].transactions[0],account_id:'b',amount:65,transaction_id:'counter-atm'}
+]}]};
+assert.throws(()=>quick(pairedATM,quickMoney,[atmReq]),/transferencia/);
+const reconciledATM=tp(transferMoney,pairedATM,{item_id:'quick',transaction_id:'a1'});
+assert.equal(reconciledATM.money.manualTransfers.length,1);
+assert.equal(reconciledATM.money.entries.length,0);
+console.log('Ambiguous ATM/POS credits require individual explicit classification, block duplicates and preserve own-account transfer review');
+
