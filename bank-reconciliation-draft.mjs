@@ -129,6 +129,16 @@ export function bankPlanningHints(item,transactionId,money,items,today){
  return {bills:bills.slice(0,10),paid:paid.slice(0,10),transfers,category:categories[tx.personal_finance_category?.primary]||null};
 }
 
+// A payment processor name describes the source of an inflow, not the
+// purpose of the account receiving it. Never infer business income from
+// generic ATH Móvil, ATM/POS, a debit, or a fuzzy merchant match.
+const businessProcessorNames=['ath movil business','glossgenius'];
+export function bankBusinessSource(tx){
+ if(!tx||typeof tx.amount!=='number'||!Number.isFinite(tx.amount)||tx.amount>=0)return null;
+ const normalize=v=>typeof v==='string'?v.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase():'';
+ return [normalize(tx.merchant_name),normalize(tx.name)].find(name=>businessProcessorNames.includes(name))||null;
+}
+
 // Atomic, user-approved quick review. Input is a list of explicit bank IDs;
 // the server reconstructs every financial record from its own documents.
 // Known same-value payments may coexist only when earlier records retain
@@ -145,7 +155,7 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
   const draft=bankDraft(item,request.transaction_id,next),a=item.accounts.find(a=>a.account_id===tx.account_id);
   if(a.type!=='depository'||a.balances?.iso_currency_code!=='USD'||bank.items.flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===draft.account)).length!==1||draft.day>today)throw Error('Vínculo o fecha bancaria requiere revisión.');
   const role=next.smartFinance.rules.find(r=>r.account===draft.account)?.role;
-  if(!eligibleRoles.includes(role)||request.kind==='sale'&&role!=='income'||(request.kind==='expense')!==(draft.direction==='outflow'))throw Error('El propósito de esta cuenta requiere un formulario especializado.');
+  if(!eligibleRoles.includes(role)||request.kind==='sale'&&role!=='income'&&!bankBusinessSource(tx)||(request.kind==='expense')!==(draft.direction==='outflow'))throw Error('El propósito de esta cuenta requiere un formulario especializado.');
   const kind=request.kind==='expense'?'expense':'income',collection=kind==='expense'?'expenses':'entries';
   if(request.mode!==undefined&&!['split','adaptive'].includes(request.mode)||kind==='expense'&&request.mode!==undefined)throw Error('Reparto inválido.');
   const adaptive=request.mode==='adaptive';
@@ -157,7 +167,8 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
   const comparison={...next,[collection]:next[collection].map(r=>r.bankMovementId&&receipts.some(t=>t.transaction_id!==tx.transaction_id&&validReceipt(t,r,kind))?{...r,amount:0}:r)};
   const evidence=bankDraft(item,request.transaction_id,comparison);
   const hints=bankPlanningHints(item,request.transaction_id,comparison,bank.items,today);
-  if(evidence.possibleDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
+  const possibleBusinessDuplicate=Boolean(bankBusinessSource(tx)&&comparison.entries.some(r=>!r.archived&&r.businessSale&&r.amount===draft.amount&&Math.abs(Date.parse(r.day)-Date.parse(draft.day))<=3*86400000));
+   if(evidence.possibleDuplicate||possibleBusinessDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
   // Refuse an orphaned/changed receipt for the same financial facts. Valid
   // receipts for separate, explicitly selected bank IDs are not duplicates.
   if(receipts.some(t=>t.reconciliation&&t.reconciliation.account===draft.account&&t.reconciliation.day===draft.day&&t.reconciliation.amount===draft.amount&&t.reconciliation.direction===draft.direction&&!next[collection].some(r=>r.bankMovementId===t.reconciliation.movementId&&validReceipt(t,r,kind))))throw Error('Existe un vínculo anterior que requiere revisión.');
@@ -192,9 +203,9 @@ export function bankLearnedSuggestion(doc,itemId,transactionId,money,today){
  const item=doc.items.find(i=>i.id===itemId),tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
  if(!tx||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
  const draft=bankDraft(item,transactionId,money);
- const merchant=t=>typeof t.merchant_name==='string'?t.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
+ const merchant=t=>bankBusinessSource(t)||(typeof t.merchant_name==='string'?t.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'');
  const name=merchant(tx);
- if(name.length<3||name.length>100||/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(name))return null;
+ if(name.length<3||name.length>100||!bankBusinessSource(tx)&&/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(name))return null;
  const hints=bankPlanningHints(item,transactionId,money,doc.items,today);
  if(hints.bills.length||hints.paid.length||hints.transfers.length||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))return null;
  const candidates=item.transactions.filter(t=>t.transaction_id!==transactionId&&t.account_id===tx.account_id&&merchant(t)===name&&Math.sign(t.amount)===Math.sign(tx.amount)&&t.iso_currency_code==='USD'&&!t.pending&&!t.removed&&typeof t.date==='string'&&t.date<draft.day&&Date.parse(draft.day)-Date.parse(t.date)<=90*86400000);
@@ -229,8 +240,8 @@ export function bankMerchantRuleKey(item,transactionId,money,items,today){
  const tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
  if(!tx||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
  const draft=bankDraft(item,transactionId,money);
- const merchant=typeof tx.merchant_name==='string'?tx.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
- if(merchant.length<3||merchant.length>100||/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(merchant))return null;
+ const merchant=bankBusinessSource(tx)||(typeof tx.merchant_name==='string'?tx.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'');
+ if(merchant.length<3||merchant.length>100||!bankBusinessSource(tx)&&/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(merchant))return null;
  if(['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))return null;
  const hints=bankPlanningHints(item,transactionId,money,items,today);
  if(hints.bills.length||hints.paid.length||hints.transfers.length)return null;
@@ -260,7 +271,7 @@ export function updateBankMerchantRule(doc,money,request,today){
  if(!c||!['sale','income','expense'].includes(c.kind)||(p[4]==='outflow')!==(c.kind==='expense')||c.kind==='expense'&&!categories.includes(c.category)||c.kind!=='expense'&&c.category!==undefined)throw Error('Clasificación inválida.');
  const item=doc.items.find(i=>i.id===p[0]),account=item?.accounts?.find(a=>a.account_id===p[1]);
  const role=money.smartFinance?.rules?.find(r=>r.account===p[2])?.role;
- if(item?.status!=='connected'||account?.bucket!==p[2]||account.bucketName!==p[3]||money.accounts[p[2]]!==p[3]||money.removedAccounts?.includes(p[2])||!['income','responsibilities','personal','other'].includes(role)||c.kind==='sale'&&role!=='income')throw Error('La cuenta requiere revisión.');
+ if(item?.status!=='connected'||account?.bucket!==p[2]||account.bucketName!==p[3]||money.accounts[p[2]]!==p[3]||money.removedAccounts?.includes(p[2])||!['income','responsibilities','personal','other'].includes(role)||c.kind==='sale'&&role!=='income'&&!businessProcessorNames.includes(p[5]))throw Error('La cuenta requiere revisión.');
  if(!previous){
   if(existing.length>=100)throw Error('Límite de reglas alcanzado.');
   if(typeof request.transaction_id!=='string'||bankMerchantRuleKey(item,request.transaction_id,money,doc.items,today)!==request.key)throw Error('El movimiento no admite esta regla.');
