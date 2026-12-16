@@ -287,3 +287,34 @@ assert.throws(()=>tp(transferMoney,{items:[{...transferDoc.items[0],transactions
 assert.throws(()=>tp({...transferMoney,bills:[{id:'b',name:'Pago',account:0,amount:4000,due:'2026-12-14'}]}),/no elegible/);
 assert.throws(()=>tp({...transferMoney,smartFinance:{...transferMoney.smartFinance,rules:[{account:0,role:'income'},{account:1,role:'managed'}]}}),/contraparte única/);
 console.log('Atomic transfer pairs, pending allocations, uniqueness and retry safeguards passed');
+
+// Business settlement origin is independent of the receiving bucket.
+import {bankBusinessSource} from './bank-reconciliation-draft.mjs';
+const businessMoney={...quickMoney,smartFinance:{rules:[{account:0,role:'responsibilities'},{account:1,role:'personal'}]}};
+const businessTx=(name,amount=-65,extra={})=>({...quickItem.transactions[0],name,amount,...extra});
+const businessDoc=tx=>({items:[{...quickItem,transactions:[tx]}]});
+for(const name of ['ATH MOVIL BUSINESS','  ATH Móvil  Business ','GlossGenius']){
+ const t=businessTx(name),doc=businessDoc(t),before=JSON.stringify({doc,businessMoney});
+ assert.ok(bankBusinessSource(t));
+ const approved=quick(doc,businessMoney,[selection[0]]);
+ assert.equal(approved.rows[0].account,0);
+ assert.equal(approved.money.entries[0].source,0);
+ assert.equal(approved.money.entries[0].businessSale,true);
+ assert.ok(bankLinkCurrent(approved.doc.items[0].transactions[0].reconciliation,approved.money));
+ const k=bankMerchantRuleKey(doc.items[0],'a1',businessMoney,doc.items,'2026-12-14');
+ assert.ok(k);
+ assert.deepEqual(updateBankMerchantRule(doc,businessMoney,{key:k,expected:null,choice:{kind:'sale'},transaction_id:'a1'},'2026-12-14'),[{key:k,kind:'sale'}]);
+ assert.equal(JSON.stringify({doc,businessMoney}),before);
+}
+assert.equal(bankBusinessSource(businessTx('ATM/POS')),null);
+assert.equal(bankBusinessSource(businessTx('ATH Móvil')),null);
+assert.equal(bankBusinessSource(businessTx('ATH Móvil Business refund',-65)),null);
+assert.equal(bankBusinessSource(businessTx('ATH Móvil Business',65)),null);
+assert.equal(bankBusinessSource(businessTx('random',-65,{merchant_name:'ATH MÓVIL BUSINESS'})),'ath movil business');
+assert.throws(()=>quick(businessDoc(businessTx('ATH Móvil')),businessMoney,[selection[0]]),/propósito/);
+assert.throws(()=>quick(businessDoc(businessTx('ATH Móvil Business',65)),businessMoney,[selection[0]]),/propósito/);
+assert.throws(()=>quick(businessDoc(businessTx('ATH Móvil Business',-65,{personal_finance_category:{primary:'TRANSFER_IN'}})),businessMoney,[selection[0]]),/transferencia/);
+assert.throws(()=>quick(businessDoc(businessTx('ATH Móvil Business')),{...businessMoney,entries:[{source:0,day:'2026-12-14',amount:6500}]},[selection[0]]),/duplicado/);
+assert.throws(()=>quick(businessDoc(businessTx('GlossGenius')),{...businessMoney,smartFinance:{rules:[{account:0,role:'managed'},{account:1,role:'personal'}]}},[selection[0]]),/propósito/);
+assert.throws(()=>quick(businessDoc(businessTx('GlossGenius')),{...businessMoney,entries:[{source:1,day:'2026-12-14',amount:6500,businessSale:true}]},[selection[0]]),/duplicado/);
+console.log('Business origin identification, receipt account, manual approval and duplicate guards passed');
