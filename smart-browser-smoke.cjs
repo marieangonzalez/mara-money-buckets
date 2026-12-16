@@ -19,6 +19,23 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       d.subBuckets=[{id:'fixture',name:'Apartado de prueba',account:1,target:20000,reserved:10000,priority:10,bill:null}];
       state=validate(d);cloudUser={id:'smoke-test',email:'fixture@example.invalid'};cloudUnlock();
     });
+    const dailyPlan=await page.evaluate(()=>{
+      const d=extendAccounts(initial(),['Ingresos','Pagos','Personal','Ahorro','Impuestos','Costos','Terceros','IVU']);
+      d.rates=[1000,6000,2000,500,0,500,0,0];
+      d.smartFinance={...state.smartFinance,rules:['income','responsibilities','personal','savings','tax','responsibilities','managed','ivu'].map((role,account)=>({account,role,target:null,protected:0,priority:50}))};
+      const bill=(account,amount,frequency)=>({account,amount,frequency,due:localDay()});
+      d.bills=[bill(1,27300,'monthly'),bill(1,39000,'monthly'),bill(1,5000,'weekly'),bill(1,6000,'weekly'),bill(1,42400,'biweekly'),bill(1,20000,'monthly'),bill(1,10000,'yearly'),bill(5,10000,'weekly'),bill(5,70000,'quarterly'),bill(5,200000,'once')];
+      const original=JSON.stringify(d),p=dailyReserveRates(d,25000,5);
+      let insufficient=false,unassigned=false,preserved=false;
+      try{dailyReserveRates(d,100,1);}catch{insufficient=true;}
+      try{dailyReserveRates({...d,bills:[...d.bills,bill(null,1000,'monthly')]},25000,5);}catch{unassigned=true;}
+      try{dailyReserveRates({...d,goalPlan:{}},25000,5);}catch{preserved=true;}
+      return {rates:p.rates,needs:p.needs,unchanged:original===JSON.stringify(d),insufficient,unassigned,preserved};
+    });
+    assert.deepEqual(dailyPlan.rates,[2000,4200,2000,500,0,1300,0,0]);
+    assert.equal(dailyPlan.needs[1],2720000);
+    assert.equal(dailyPlan.needs[5],800000);
+    assert.ok(dailyPlan.unchanged&&dailyPlan.insufficient&&dailyPlan.unassigned&&dailyPlan.preserved);
     const beforeSetup=await page.evaluate(()=>JSON.stringify(state));
     await page.evaluate(()=>smartOpen());
     assert.equal(await page.locator('#smart-modal #smart-detail-products').isVisible(),true,'Business questions must be inside Smart Setup');
