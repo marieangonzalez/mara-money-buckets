@@ -810,6 +810,27 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),quickBefore);
     await page.evaluate(()=>{bankAccess.quick=false;renderBank(bankData);});
     assert.equal(await page.locator('#bank-quick-toolbar').isHidden(),true);
+    await page.evaluate(()=>{
+      window.__businessOriginFixture={state,bankData};
+      const day=localDay(),item=bankData.items[0],account=item.accounts[0];
+      state=validate({...state,smartFinance:{...state.smartFinance,rules:state.smartFinance.rules.map(r=>r.account===0?{...r,role:'responsibilities'}:r)}});
+      const tx=(transaction_id,name,amount)=>({transaction_id,account_id:account.account_id,name,amount,date:day,iso_currency_code:'USD',pending:false});
+      bankAccess.quick=true;renderBank({items:[{...item,transactions:[tx('business-ath','ATH MOVIL BUSINESS',-50),tx('business-gloss','GlossGenius',-64.85),tx('outgoing-ath','ATH MOVIL BUSINESS',200),tx('personal-ath','ATH MOVIL',-12)]}]});
+    });
+    await page.waitForFunction(()=>document.querySelectorAll('.bank-quick-row[data-business-source]').length===2);
+    assert.equal(await page.locator('.bank-quick-row[data-business-source]').count(),2);
+    assert.equal(await page.locator('.bank-transaction summary').filter({hasText:'Ingreso del negocio sugerido'}).count(),2);
+    const businessPanel=page.locator('.bank-quick-row[data-business-source="ath movil business"]');
+    assert.equal(await businessPanel.locator('.bank-quick-kind').inputValue(),'','Processor origin should never select a payment automatically');
+    assert.match(await businessPanel.locator('.bank-quick-suggestion').innerText(),/Ingreso del negocio/);
+    await businessPanel.locator('.bank-quick-suggestion').click();
+    assert.equal(await businessPanel.locator('.bank-quick-kind').inputValue(),'sale');
+    const businessBefore=await page.evaluate(()=>JSON.stringify(state));
+    page.once('dialog',d=>{assert.match(d.message(),/Ingreso del negocio/);return d.dismiss();});
+    await businessPanel.locator('.bank-quick-single').click();
+    await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelado'));
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),businessBefore);
+    await page.evaluate(()=>{const f=window.__businessOriginFixture;state=f.state;bankAccess.quick=false;renderBank(f.bankData);delete window.__businessOriginFixture;});
     await page.evaluate(async()=>{
       const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
       const day=localDay(),item=bankData.items[0],account=item.accounts[0];
