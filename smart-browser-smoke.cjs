@@ -860,6 +860,45 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#bank-assistance-settings summary').click().catch(()=>{});
     await page.evaluate(()=>{localStorage.setItem('msb-bank-assistance:v1:'+cloudUser.id,'assisted');});
     await page.evaluate(()=>{const f=window.__businessOriginFixture;state=f.state;bankAccess.quick=false;renderBank(f.bankData);delete window.__businessOriginFixture;});
+    await page.evaluate(()=>{
+      window.__atmFixture={state,bankData,transferAtomic:bankAccess.transferAtomic};
+      const day=localDay(),item=bankData.items[0],account=item.accounts[0];
+      state=validate({...state,entries:[],expenses:[],manualTransfers:[],bills:[],billHistory:[],smartFinance:{...state.smartFinance,rules:state.smartFinance.rules.map(r=>r.account===0?{...r,role:'income'}:r.account===1?{...r,role:'personal'}:r)}});
+      bankAccess.quick=true;bankAccess.transferAtomic=true;
+      renderBank({items:[{...item,transactions_synced_at:new Date().toISOString(),accounts:[account],transactions:[{transaction_id:'atm-ambiguous',account_id:account.account_id,name:'ATM/POS',merchant_name:'ATM/POS',amount:-115,date:day,iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_IN'}}]}]});
+    });
+    const atmSale=page.locator('[data-bank-manual-sale="atm-ambiguous"]'),atmDraft=page.locator('[data-bank-draft-transfer="atm-ambiguous"]');
+    await atmSale.waitFor({state:'attached'});
+    assert.equal(await page.locator('.bank-quick-row').count(),0,'Ambiguous ATM/POS must never enter the batch selection');
+    assert.equal(await page.locator('#bank-quick-business').isHidden(),true);
+    await page.locator('#bank-review .bank-transaction summary').click();
+    await atmSale.waitFor({state:'visible'});
+    assert.match(await atmSale.innerText(),/cobro de clientas/);
+    assert.match(await atmDraft.innerText(),/transferencia propia/);
+    const atmBefore=await page.evaluate(()=>JSON.stringify(state));
+    page.once('dialog',d=>{assert.match(d.message(),/ATM\/POS/);assert.match(d.message(),/115\.00/);assert.match(d.message(),/cobros de clientas/);assert.match(d.message(),/ventas en efectivo ya registradas/);return d.dismiss();});
+    await atmSale.click();
+    await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelado'));
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),atmBefore);
+    page.once('dialog',d=>{assert.match(d.message(),/transferencia entre tus propias cuentas/);return d.dismiss();});
+    await atmDraft.click();
+    await page.waitForFunction(()=>!bankBusy);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),atmBefore);
+    await page.evaluate(()=>{
+      const item=bankData.items[0],account=item.accounts[0],credit=item.transactions[0];
+      renderBank({items:[{...item,accounts:[account,{...account,account_id:'counter-atm-account',bucket:1,bucketName:state.accounts[1],name:'Cuenta propia'}],transactions:[credit,{...credit,transaction_id:'atm-counter',account_id:'counter-atm-account',name:'Transferencia',merchant_name:null,amount:115,personal_finance_category:{primary:'TRANSFER_OUT'}}]}]});
+    });
+    const paired=page.locator('[data-bank-transfer="atm-ambiguous"]');
+    await paired.waitFor({state:'attached'});
+    assert.equal(await atmSale.count(),0,'Potential paired transfer must block the sale shortcut');
+    assert.equal(await atmDraft.count(),0,'A unique reciprocal transfer uses atomic review');
+    await page.locator('.bank-transaction summary').filter({hasText:'ATM/POS'}).click();
+    await paired.waitFor({state:'visible'});
+    page.once('dialog',d=>{assert.match(d.message(),/misma transferencia de dinero propio/);return d.dismiss();});
+    await paired.click();
+    await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),atmBefore);
+    await page.evaluate(()=>{const f=window.__atmFixture;state=f.state;bankAccess.quick=false;bankAccess.transferAtomic=f.transferAtomic;renderBank(f.bankData);delete window.__atmFixture;});
     await page.evaluate(async()=>{
       const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
       const day=localDay(),item=bankData.items[0],account=item.accounts[0];
