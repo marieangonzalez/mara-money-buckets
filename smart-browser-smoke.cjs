@@ -871,7 +871,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await atmSale.waitFor({state:'attached'});
     assert.equal(await page.locator('.bank-quick-row').count(),0,'Ambiguous ATM/POS must never enter the batch selection');
     assert.equal(await page.locator('#bank-quick-business').isHidden(),true);
-    await page.locator('#bank-review .bank-transaction summary').click();
+    await page.locator('#bank-review .bank-transaction > summary').click();
     await atmSale.waitFor({state:'visible'});
     assert.match(await atmSale.innerText(),/cobro de clientas/);
     assert.match(await atmDraft.innerText(),/transferencia propia/);
