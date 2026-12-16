@@ -139,6 +139,12 @@ export function bankBusinessSource(tx){
  return [normalize(tx.merchant_name),normalize(tx.name)].find(name=>businessProcessorNames.includes(name))||null;
 }
 
+// ATM/POS credits can be cash sales or transfers. Never infer their purpose,
+// learn a merchant rule, or prepare them in a batch based on this description.
+export function bankAmbiguousDeposit(tx){
+ return Boolean(tx&&typeof tx.amount==='number'&&Number.isFinite(tx.amount)&&tx.amount<0&&[tx.name,tx.merchant_name].some(v=>typeof v==='string'&&v.normalize('NFKC').trim().replace(/\s*\/\s*/g,'/').toUpperCase()==='ATM/POS'));
+}
+
 // Atomic, user-approved quick review. Input is a list of explicit bank IDs;
 // the server reconstructs every financial record from its own documents.
 // Known same-value payments may coexist only when earlier records retain
@@ -155,6 +161,10 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
   const draft=bankDraft(item,request.transaction_id,next),a=item.accounts.find(a=>a.account_id===tx.account_id);
   if(a.type!=='depository'||a.balances?.iso_currency_code!=='USD'||bank.items.flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===draft.account)).length!==1||draft.day>today)throw Error('Vínculo o fecha bancaria requiere revisión.');
   const role=next.smartFinance.rules.find(r=>r.account===draft.account)?.role;
+  const ambiguousDeposit=bankAmbiguousDeposit(tx),manualDeposit=request.manualDeposit==='client_payment';
+  // The opt-in is single-transaction, inbound ATM/POS, business bucket only.
+  // No automatic rule, bulk selection or arbitrary transfer-category override.
+  if(request.manualDeposit!==undefined&&!manualDeposit||manualDeposit&&(!ambiguousDeposit||request.kind!=='sale'||selections.length!==1||role!=='income')||ambiguousDeposit&&!manualDeposit)throw Error('Este depósito requiere confirmar individualmente si es un cobro de clientas o una transferencia propia.');
   if(!eligibleRoles.includes(role)||request.kind==='sale'&&role!=='income'&&!bankBusinessSource(tx)||(request.kind==='expense')!==(draft.direction==='outflow'))throw Error('El propósito de esta cuenta requiere un formulario especializado.');
   const kind=request.kind==='expense'?'expense':'income',collection=kind==='expense'?'expenses':'entries';
   if(request.mode!==undefined&&!['split','adaptive'].includes(request.mode)||kind==='expense'&&request.mode!==undefined)throw Error('Reparto inválido.');
@@ -167,8 +177,10 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
   const comparison={...next,[collection]:next[collection].map(r=>r.bankMovementId&&receipts.some(t=>t.transaction_id!==tx.transaction_id&&validReceipt(t,r,kind))?{...r,amount:0}:r)};
   const evidence=bankDraft(item,request.transaction_id,comparison);
   const hints=bankPlanningHints(item,request.transaction_id,comparison,bank.items,today);
-  const possibleBusinessDuplicate=Boolean(bankBusinessSource(tx)&&comparison.entries.some(r=>!r.archived&&r.businessSale&&r.amount===draft.amount&&Math.abs(Date.parse(r.day)-Date.parse(draft.day))<=3*86400000));
-   if(evidence.possibleDuplicate||possibleBusinessDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(tx.personal_finance_category?.primary))throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
+  const possibleBusinessDuplicate=Boolean((manualDeposit||bankBusinessSource(tx))&&comparison.entries.some(r=>!r.archived&&r.businessSale&&r.amount===draft.amount&&Math.abs(Date.parse(r.day)-Date.parse(draft.day))<=3*86400000));
+  const primary=tx.personal_finance_category?.primary;
+  const protectedCategory=['TRANSFER_IN','TRANSFER_OUT','LOAN_PAYMENTS'].includes(primary)&&!(manualDeposit&&primary==='TRANSFER_IN');
+  if(evidence.possibleDuplicate||possibleBusinessDuplicate||hints.transfers.length||hints.bills.length||hints.paid.length||protectedCategory)throw Error('Posible duplicado, transferencia o pago de responsabilidad. Revisa individualmente.');
   // Refuse an orphaned/changed receipt for the same financial facts. Valid
   // receipts for separate, explicitly selected bank IDs are not duplicates.
   if(receipts.some(t=>t.reconciliation&&t.reconciliation.account===draft.account&&t.reconciliation.day===draft.day&&t.reconciliation.amount===draft.amount&&t.reconciliation.direction===draft.direction&&!next[collection].some(r=>r.bankMovementId===t.reconciliation.movementId&&validReceipt(t,r,kind))))throw Error('Existe un vínculo anterior que requiere revisión.');
@@ -187,7 +199,7 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
    if(!categories.includes(request.category))throw Error('Selecciona una categoría de gasto.');
    record={day:draft.day,amount:draft.amount,account:draft.account,note:String(tx.merchant_name||tx.name||'Movimiento bancario').slice(0,120),category:request.category};
   }
-  const preview={account:draft.account,day:draft.day,amount:draft.amount,kind:request.kind,category:request.category??null,parts,...(adaptive?{mode:'adaptive'}:{})};
+  const preview={account:draft.account,day:draft.day,amount:draft.amount,kind:request.kind,category:request.category??null,parts,...(adaptive?{mode:'adaptive'}:{}),...(manualDeposit?{manualDeposit:'client_payment'}:{})};
   if(request.expected&&JSON.stringify(request.expected)!==JSON.stringify(preview))throw Error('Los datos del movimiento o reparto cambiaron.');
   const id=makeId();if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)||[...next.entries,...next.expenses,...next.manualTransfers].some(r=>r.bankMovementId===id))throw Error('Identificador de movimiento inválido.');
   record.bankMovementId=id;next[collection].push(record);next.smartSchema=3;
@@ -201,7 +213,7 @@ export function bankQuickPlan(doc,money,selections,today,makeId,adaptiveEntry=nu
 // mapped bank account. Never infer a payer from generic deposit descriptions.
 export function bankLearnedSuggestion(doc,itemId,transactionId,money,today){
  const item=doc.items.find(i=>i.id===itemId),tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
- if(!tx||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
+ if(!tx||bankAmbiguousDeposit(tx)||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
  const draft=bankDraft(item,transactionId,money);
  const merchant=t=>bankBusinessSource(t)||(typeof t.merchant_name==='string'?t.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'');
  const name=merchant(tx);
@@ -238,7 +250,7 @@ export function bankLearnedSuggestion(doc,itemId,transactionId,money,today){
 // to the exact institution item, account, bucket, direction and merchant.
 export function bankMerchantRuleKey(item,transactionId,money,items,today){
  const tx=item?.transactions?.find(t=>t.transaction_id===transactionId);
- if(!tx||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
+ if(!tx||bankAmbiguousDeposit(tx)||bankReviewHint(item,transactionId,money,today).kind!=='none')return null;
  const draft=bankDraft(item,transactionId,money);
  const merchant=bankBusinessSource(tx)||(typeof tx.merchant_name==='string'?tx.merchant_name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'');
  if(merchant.length<3||merchant.length>100||!bankBusinessSource(tx)&&/^(transfer|transferencia|deposit|depósito|deposito|payment|pago|cash|efectivo|ach|mobile deposit|atm|unknown|desconocido|p2p|zelle|ath móvil|ath movil|venmo|paypal|cash app)(\s|$)/i.test(merchant))return null;
