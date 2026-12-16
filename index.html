@@ -396,6 +396,10 @@ body.cloud-locked #home-overview { display:none; }
   .bank-quick-row label{margin:0;font-size:.86rem;}
   .bank-quick-row select{margin:4px 0 0;width:100%;}
   #bank-quick-toolbar{background:var(--surface,#fff);padding:8px;border-radius:10px;}
+  #bank-quick-business{width:100%;margin:4px 0;min-height:44px;}
+  #bank-quick-toolbar button[hidden],#bank-quick-scope[hidden]{display:none!important;}
+  #bank-quick-scope{font-size:.78rem;margin:4px 0 8px;}
+  #bank-quick-count{overflow-wrap:anywhere;}
   #bank-rule-manager{margin:8px 0;}
   #bank-rule-list{max-height:50vh;overflow:auto;overscroll-behavior:contain;}
 </style>
@@ -872,7 +876,7 @@ body.cloud-locked #home-overview { display:none; }
 <div id="bank-accounts-panel" data-bank-panel="accounts" hidden><details id="bank-compare-panel" class="smart-panel bank-compare-panel" hidden><summary>Comparar saldo bancario con un bucket</summary><p class="muted">Consulta de solo lectura. Selecciona la cuenta y el bucket que deseas comparar. No guarda vínculos ni cambia saldos.</p><div class="bank-compare-fields"><label>Cuenta bancaria<select id="bank-compare-account"><option value="">Selecciona una cuenta</option></select></label><label>Bucket<select id="bank-compare-bucket"><option value="">Selecciona un bucket</option></select></label></div><div id="bank-compare-result" role="status" aria-live="polite"></div></details><div id="bank-items"></div></div>
 <div data-bank-panel="transactions" hidden><div class="bank-review-switch" role="group" aria-label="Vista de movimientos"><button type="button" class="secondary" data-bank-status="" aria-pressed="true">Todos</button><button type="button" class="secondary" data-bank-status="review" aria-pressed="false">Por revisar</button><button type="button" class="secondary" data-bank-status="linked" aria-pressed="false">Conciliados</button></div><div class="bank-search"><label>Buscar<input id="bank-search" type="search" placeholder="Comercio o importe" autocomplete="off"></label></div>
 <details id="bank-filter-details"><summary>Filtros avanzados</summary><div class="bank-filters"><label>Mostrar<select id="bank-page-size"><option value="10">10 por página</option><option value="25">25 por página</option></select></label><label>Institución<select id="bank-filter-institution"><option value="">Todas</option></select></label><label>Cuenta<select id="bank-filter-account"><option value="">Todas</option></select></label><label>Desde<input type="date" id="bank-filter-from"></label><label>Hasta<input type="date" id="bank-filter-to"></label><label>Estado<select id="bank-filter-status"><option value="">Todos</option><option value="review">Por revisar</option><option value="pending">Pendiente</option><option value="recorded">Registrada</option><option value="changed">Modificada</option><option value="removed">Eliminada</option><option value="existing">Ya existente</option><option value="linked">Conciliada con vínculo</option><option value="ignore">Ignorada</option></select></label><label>Tipo<select id="bank-filter-direction"><option value="">Todos</option><option value="in">Entradas / créditos</option><option value="out">Salidas / débitos</option></select></label></div><button id="bank-clear-filters" type="button" class="secondary">Limpiar filtros</button></details>
-<p id="bank-review-mode" class="muted">Los movimientos recibidos no se registran automáticamente.</p><p id="bank-result-count" role="status" aria-live="polite"></p><div id="bank-quick-toolbar" hidden><details id="bank-assistance-settings"><summary>Preferencias de asistencia</summary><label>Asistencia bancaria <select id="bank-assistance-mode"><option value="manual">Manual · yo clasifico</option><option value="assisted" selected>Asistida · sugerencias</option><option value="prepared">Preparada · mis reglas preseleccionan</option></select></label><p id="bank-assistance-note" class="muted"></p><label class="muted"><input type="checkbox" id="bank-quick-learning" checked> Mostrar sugerencias y mis reglas</label></details><p id="bank-quick-count" role="status">Selecciona los movimientos que deseas registrar.</p><div class="bank-quick-actions"><button type="button" id="bank-quick-suggested" class="secondary" hidden>Seleccionar sugeridos</button><button type="button" id="bank-quick-confirm" disabled>Revisar selección</button></div><details id="bank-rule-manager" hidden><summary>Mis reglas de clasificación</summary><p id="bank-rule-storage-note" class="muted">Solo sugieren; tú confirmas cada registro.</p><div id="bank-rule-list"></div></details></div><div id="bank-review"></div>
+<p id="bank-review-mode" class="muted">Los movimientos recibidos no se registran automáticamente.</p><p id="bank-result-count" role="status" aria-live="polite"></p><div id="bank-quick-toolbar" hidden><details id="bank-assistance-settings"><summary>Preferencias de asistencia</summary><label>Asistencia bancaria <select id="bank-assistance-mode"><option value="manual">Manual · yo clasifico</option><option value="assisted" selected>Asistida · sugerencias</option><option value="prepared">Preparada · mis reglas preseleccionan</option></select></label><p id="bank-assistance-note" class="muted"></p><label class="muted"><input type="checkbox" id="bank-quick-learning" checked> Mostrar sugerencias y mis reglas</label></details><p id="bank-quick-count" role="status">Selecciona los movimientos que deseas registrar.</p><button type="button" id="bank-quick-business" class="secondary" hidden>Preparar ingresos del negocio</button><p id="bank-quick-scope" class="muted" hidden>Solo los movimientos elegibles de esta página. Revisa antes de confirmar.</p><div class="bank-quick-actions"><button type="button" id="bank-quick-suggested" class="secondary" hidden>Seleccionar sugeridos</button><button type="button" id="bank-quick-clear" class="secondary" hidden>Limpiar selección</button><button type="button" id="bank-quick-confirm" disabled>Revisar selección</button></div><details id="bank-rule-manager" hidden><summary>Mis reglas de clasificación</summary><p id="bank-rule-storage-note" class="muted">Solo sugieren; tú confirmas cada registro.</p><div id="bank-rule-list"></div></details></div><div id="bank-review"></div>
 <div class="bank-pagination"><button id="bank-prev" type="button" class="secondary">Anterior</button><span id="bank-page-label" aria-live="polite"></span><button id="bank-next" type="button" class="secondary">Siguiente</button></div></div>
 </section></section>
 <section class="workspace-group" aria-labelledby="preferences-title">
@@ -5402,6 +5406,15 @@ function rememberBankRule(panel){
  if(current.length>=100&&!current.some(r=>r.key===key)){el('bank-message').textContent='Elimina una regla antes de guardar otra.';return;}
  saveBankRuleChange(key,choice,panel.dataset.tx,'Regla guardada. Confirma el movimiento por separado.');
 }
+// Group only eligible, unselected processor credits whose current suggestion is business income.
+function bankQuickSuggestedGroups(){
+ const unselected=[...el('bank-review').querySelectorAll('.bank-quick-row[data-suggested-kind]')].filter(p=>!p.querySelector('.bank-quick-kind').value);
+ const business=unselected.filter(p=>p.dataset.businessSource&&p.dataset.suggestedKind==='sale');
+ return {business,other:unselected.filter(p=>!business.includes(p))};
+}
+function bankQuickTotals(rows){
+ return [['sale','Negocio'],['income','Otros ingresos'],['expense','Gastos']].map(([kind,label])=>({label,total:sum(rows.filter(r=>r.kind===kind).map(r=>r.amount))})).filter(r=>r.total>0).map(r=>r.label+': '+money(r.total)).join(' · ');
+}
 function updateBankQuickToolbar(){
  const rows=bankQuickSelection(),enabled=bankCanQuick()&&el('bank-review').querySelector('.bank-quick-row');
  for(const panel of el('bank-review').querySelectorAll('.bank-quick-row')){const kind=panel.querySelector('.bank-quick-kind').value;panel.hidden=!enabled;panel.querySelector('.bank-quick-single').disabled=!enabled||bankBusy||!kind;const cat=panel.querySelector('.bank-quick-category'),mode=panel.querySelector('.bank-quick-mode');if(cat)cat.closest('label').hidden=kind!=='expense';if(mode)mode.closest('label').hidden=!['sale','income'].includes(kind);}
@@ -5410,13 +5423,19 @@ function updateBankQuickToolbar(){
  el('bank-quick-toolbar').hidden=!bankCanQuick()||(!enabled&&!rules.length&&!el('bank-review').querySelector('.bank-transaction'));
  el('bank-assistance-mode').value=assistance;el('bank-assistance-mode').disabled=bankBusy;
  el('bank-assistance-note').textContent=({manual:'Clasifica tú. Se mantienen las alertas de seguridad.',assisted:'Elige las sugerencias que quieras usar.',prepared:'Tus reglas guardadas preparan movimientos elegibles en esta página. Revisa y confirma antes de guardar.'})[assistance]+' Preferencia de este dispositivo.';
- const suggested=[...el('bank-review').querySelectorAll('.bank-quick-row[data-suggested-kind]')].filter(p=>!p.querySelector('.bank-quick-kind').value);
+ const {business,other}=bankQuickSuggestedGroups();
  el('bank-quick-learning').checked=learning;el('bank-quick-learning').disabled=assistance==='manual'||bankBusy;
- el('bank-quick-suggested').hidden=!enabled||!learning||!suggested.length;
+ el('bank-quick-business').hidden=!enabled||!learning||!business.length;
+ el('bank-quick-business').disabled=bankBusy;
+ el('bank-quick-business').textContent='Preparar '+business.length+' '+(business.length===1?'ingreso':'ingresos')+' del negocio · '+money(sum(business.map(p=>Number(p.dataset.amount))));
+ el('bank-quick-scope').hidden=!enabled||(!rows.length&&(!learning||!business.length&&!other.length));
+ el('bank-quick-suggested').hidden=!enabled||!learning||!other.length;
  el('bank-quick-suggested').disabled=bankBusy;
- el('bank-quick-suggested').textContent='Seleccionar '+suggested.length+' sugeridos';
+ el('bank-quick-suggested').textContent='Seleccionar '+other.length+(business.length?' otros sugeridos':' sugeridos');
+ el('bank-quick-clear').hidden=!enabled||!rows.length;el('bank-quick-clear').disabled=bankBusy;
  el('bank-quick-confirm').disabled=!enabled||!rows.length||bankBusy;
- el('bank-quick-count').textContent=rows.length?rows.length+' movimientos seleccionados · '+money(sum(rows.map(r=>r.amount))):'Selecciona los movimientos que quieras registrar.';
+ el('bank-quick-confirm').textContent=rows.length>1?'Revisar selección ('+rows.length+')':'Revisar selección';
+ el('bank-quick-count').textContent=rows.length?rows.length+' '+(rows.length===1?'movimiento seleccionado':'movimientos seleccionados')+' · '+bankQuickTotals(rows):'Selecciona los movimientos que quieras registrar.';
 }
 el('bank-review').addEventListener('change',event=>{if(event.target.closest('.bank-quick-row'))updateBankQuickToolbar();});
 function confirmBankQuick(single=null){void bankTask(async()=>{
@@ -5429,9 +5448,14 @@ function confirmBankQuick(single=null){void bankTask(async()=>{
  const plan=bankQuickPlan({items:source.items},financial,selections,localDay(),bankQuickPreviewIds(financial),bankQuickAdaptiveEntry);
  validate(plan.money);
  const totals=financial.accounts.map((_,i)=>sum(plan.rows.map(r=>r.parts?.[i]||0)));
- const detail=plan.rows.map(r=>(r.kind==='expense'?'Gasto: ':r.kind==='sale'?'Ingreso del negocio · venta sin IVU: ':'Ingreso: ')+money(r.amount)+' · '+financial.accounts[r.account]+' · '+r.day).join('\n');
+ const detail=plan.rows.map((r,i)=>{
+  const request=selections[i],tx=source.items.find(item=>item.id===request.item_id)?.transactions.find(t=>t.transaction_id===request.transaction_id);
+  const name=String(tx?.name||tx?.merchant_name||'Movimiento bancario').replace(/\s+/g,' ').slice(0,80);
+  return (r.kind==='expense'?'Gasto: ':r.kind==='sale'?'Ingreso del negocio · venta sin IVU: ':'Ingreso: ')+money(r.amount)+' · '+name+' · '+financial.accounts[r.account]+' · '+r.day;
+ }).join('\n');
+ const heading=plan.rows.length>1?plan.rows.length+' movimientos\n'+bankQuickTotals(plan.rows)+'\n\n':'';
  const allocation=totals.map((v,i)=>v?financial.accounts[i]+': '+money(v):'').filter(Boolean).join('\n');
- if(!confirm(detail+(allocation?'\n\nReparto propuesto (inteligente o porcentajes elegidos):\n'+allocation:'')+'\n\nConfirma que son movimientos distintos, que no están incluidos en saldos iniciales, y que los ingresos no incluyen IVU, préstamos, reembolsos ni transferencias. Se registrarán y vincularán juntos. Las transferencias del reparto seguirán pendientes; no se moverá dinero real. ¿Confirmar?'))return 'Registro cancelado.';
+ if(!confirm(heading+detail+(allocation?'\n\nReparto propuesto (inteligente o porcentajes elegidos):\n'+allocation:'')+'\n\nConfirma que son movimientos distintos, que no están incluidos en saldos iniciales, y que los ingresos no incluyen IVU, préstamos, reembolsos ni transferencias. Se registrarán y vincularán juntos. Las transferencias del reparto seguirán pendientes; no se moverá dinero real. ¿Confirmar?'))return 'Registro cancelado.';
  if(!current())throw Error('Los datos cambiaron.');
  bankReviewWriting=true;
  try{
@@ -5466,8 +5490,17 @@ el('bank-quick-learning').addEventListener('change',()=>{
  try{localStorage.setItem('msb-bank-learning:'+cloudUser.id,el('bank-quick-learning').checked?'on':'off');}catch{el('bank-message').textContent='No se pudo guardar esta preferencia en el dispositivo.';}
  updateBankQuickToolbar();
 });
+el('bank-quick-business').addEventListener('click',()=>{
+ for(const panel of bankQuickSuggestedGroups().business)applyBankLearnedSuggestion(panel);
+ updateBankQuickToolbar();
+});
 el('bank-quick-suggested').addEventListener('click',()=>{
- for(const panel of el('bank-review').querySelectorAll('.bank-quick-row[data-suggested-kind]'))applyBankLearnedSuggestion(panel);
+ for(const panel of bankQuickSuggestedGroups().other)applyBankLearnedSuggestion(panel);
+ updateBankQuickToolbar();
+});
+el('bank-quick-clear').addEventListener('click',()=>{
+ if(!bankCanQuick()||bankBusy)return;
+ for(const panel of el('bank-review').querySelectorAll('.bank-quick-row'))panel.querySelector('.bank-quick-kind').value='';
  updateBankQuickToolbar();
 });
 el('bank-quick-confirm').addEventListener('click',()=>confirmBankQuick());
