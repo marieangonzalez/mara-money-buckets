@@ -618,3 +618,22 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .daily-rate-list div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #efe5f1;padding:5px 0;font-size:.82rem}
 .daily-rate-list dd{margin:0;text-align:right}
 #daily-rate-apply[hidden]{display:none}
+
+/* Daily income is a compact batch, with individual receipts behind disclosure. */
+.daily-income-card[hidden],.daily-income-card [hidden]{display:none!important}
+.smart-home .daily-income-card{margin-bottom:10px;border-color:#ded1e8}
+.daily-income-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.smart-home .daily-income-header h3{font-size:.9rem;margin:0 0 3px}
+.daily-income-header strong{font-size:1.85rem;line-height:1.1;color:#326d50;font-variant-numeric:tabular-nums}
+.daily-income-header label{font-size:.75rem;margin:0;min-width:0;max-width:100%}
+.daily-income-header input{font-size:.8rem;padding:5px;max-width:150px;margin:3px 0}
+.daily-income-card p{margin:5px 0;font-size:.79rem;line-height:1.4}
+.daily-income-card h4{font-size:.89rem;margin:10px 0 3px;color:#4b285a}
+.daily-income-card ul{list-style:none;padding:0;margin:0}
+.daily-income-card li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #efe5f1;padding:6px 0;font-size:.85rem;overflow-wrap:anywhere}
+.daily-income-card li small{display:block;font-size:.72rem;color:#67596e}
+.daily-income-card li strong{flex-shrink:0}
+.daily-income-card #daily-income-confirm{width:100%;margin:8px 0;min-height:44px}
+.daily-income-card details summary{font-size:.8rem;cursor:pointer;font-weight:700;color:#7b1766;padding:6px 0}
+.daily-income-footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px}
+.daily-income-footer button{font-size:.77rem;min-height:40px}
