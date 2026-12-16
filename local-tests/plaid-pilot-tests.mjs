@@ -28,7 +28,7 @@ globalThis.fetch=async(url,options)=>{
  case '/item/get':data={item:{institution_id:institution}};break;
  case '/institutions/get_by_id':if(failInfo)return Response.json({error_code:'FIXTURE_FAILURE'},{status:400});data={institution:{name:'Banco ficticio'}};break;
  case '/accounts/balance/get':assert.equal(body.access_token,token);if(timeoutBalance)throw new DOMException('fixture timed out','TimeoutError');if(failBalance)return Response.json({error_code:'FIXTURE_BALANCE_FAILURE'},{status:400});data={accounts:[{account_id:'a',name:'Ficticia',mask:'0000',type:'depository',balances:{current:balanceValue,available:null,iso_currency_code:'USD'}},...(transferFixture?[{account_id:'b',name:'Destino ficticio',type:'depository',balances:{current:50,available:50,iso_currency_code:'USD'}}]:[])]};break;
- case '/transactions/sync':if(failTransactions)return Response.json({error_code:'FIXTURE_TRANSACTIONS_FAILURE'},{status:400});data={added:[{transaction_id:'t',account_id:'a',merchant_name:'Comercio ficticio',amount:5,date:'2026-12-10',iso_currency_code:'USD',pending:false},{transaction_id:'bill-t',account_id:'a',merchant_name:'Servicio ficticio',amount:8,date:'2026-12-10',iso_currency_code:'USD',pending:false},...(transferFixture?[...[[40,'new'],[60,'split']].flatMap(([amount,id])=>[{transaction_id:id+'-out',account_id:'a',name:'Transferencia',amount,date:'2026-12-10',iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_OUT'}},{transaction_id:id+'-in',account_id:'b',name:'Transferencia',amount:-amount,date:'2026-12-10',iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_IN'}}])]:[])],modified:[],removed:[],has_more:false,next_cursor:'private-cursor'};break;
+ case '/transactions/sync':if(failTransactions)return Response.json({error_code:'FIXTURE_TRANSACTIONS_FAILURE'},{status:400});data={added:[{transaction_id:'t',account_id:'a',merchant_name:'Comercio ficticio',amount:5,date:'2026-12-10',iso_currency_code:'USD',pending:false},{transaction_id:'bill-t',account_id:'a',merchant_name:'Servicio ficticio',amount:8,date:'2026-12-10',iso_currency_code:'USD',pending:false},...(transferFixture?[{transaction_id:'atm-manual',account_id:'a',name:'ATM/POS',amount:-115,date:'2026-12-10',iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_IN'}},...[[40,'new'],[60,'split']].flatMap(([amount,id])=>[{transaction_id:id+'-out',account_id:'a',name:'Transferencia',amount,date:'2026-12-10',iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_OUT'}},{transaction_id:id+'-in',account_id:'b',name:'Transferencia',amount:-amount,date:'2026-12-10',iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_IN'}}])]:[])],modified:[],removed:[],has_more:false,next_cursor:'private-cursor'};break;
  case '/item/remove':removes++;if(failCleanup)return Response.json({error_code:'FIXTURE_CLEANUP_FAILURE'},{status:400});data={};break;
  default:throw Error('Unexpected provider endpoint '+u.pathname);
  }return Response.json(data);
@@ -221,6 +221,28 @@ assert.ok(splitPair.length===2&&splitPair.every(t=>t.reconciliation?.movementId=
 assert.equal((await call({...splitRequest,money_revision:afterSplit.updated_at})).status,400);
 assert.deepEqual(await readMoney(),afterSplit);
 assert.equal(calls.length,transferCalls,'Confirming transfers must not call the bank provider');
+const atmConfigured={...afterSplit.data,smartFinance:{...afterSplit.data.smartFinance,rules:afterSplit.data.smartFinance.rules.map(r=>r.account===0?{...r,role:'income'}:r)}};
+assert.ok((await admin('mara_money_data?user_id=eq.'+a.user.id,'PATCH',{data:atmConfigured})).ok);
+const beforeATM=await readMoney();
+const atmSelection={item_id:map.item_id,transaction_id:'atm-manual',kind:'sale',mode:'split',manualDeposit:'client_payment',expected:{account:0,day:'2026-12-10',amount:11500,kind:'sale',category:null,parts:[5750,5750],manualDeposit:'client_payment'}};
+const atmRequest={action:'review',kind:'quick_batch',money_revision:beforeATM.updated_at,selections:[atmSelection]};
+assert.equal((await call(atmRequest,b.access_token)).status,403);
+assert.equal((await call({...atmRequest,selections:[{...atmSelection,manualDeposit:undefined}]})).status,400);
+assert.equal((await call({...atmRequest,selections:[{...atmSelection,expected:{...atmSelection.expected,manualDeposit:undefined}}]})).status,400);
+assert.equal((await call({...atmRequest,selections:[atmSelection,{...atmSelection,transaction_id:'absent'}]})).status,400);
+assert.deepEqual(await readMoney(),beforeATM);
+assert.equal((await getFirst()).transactions.find(t=>t.transaction_id==='atm-manual').reconciliation,undefined);
+const atmDone=await call(atmRequest);assert.equal(atmDone.status,200,JSON.stringify(atmDone.data));
+const afterATM=await readMoney();
+assert.equal(afterATM.data.entries.length,beforeATM.data.entries.length+1);
+assert.equal(afterATM.data.entries.at(-1).amount,11500);
+assert.equal(afterATM.data.entries.at(-1).businessSale,true);
+assert.equal(afterATM.data.entries.at(-1).source,0);
+assert.equal((await getFirst()).transactions.find(t=>t.transaction_id==='atm-manual').reconciliation.movementId,afterATM.data.entries.at(-1).bankMovementId);
+assert.deepEqual(afterATM.data.manualTransfers,beforeATM.data.manualTransfers);
+assert.equal((await call({...atmRequest,money_revision:afterATM.updated_at})).status,400);
+assert.deepEqual(await readMoney(),afterATM);
+assert.equal(calls.length,transferCalls,'Manual deposit review must not contact the bank provider');
 delete env.PLAID_PILOT_QUICK_REVIEW_ENABLED;
 delete env.PLAID_PILOT_REVIEW_ENABLED;
 
