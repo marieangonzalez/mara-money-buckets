@@ -5790,13 +5790,13 @@ async function openBankLink(session,receivedRedirectUri) {
   if(epoch!==cloudEpoch)return;
   sessionStorage.removeItem('msb-plaid-oauth');
   if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');
-  void bankTask(async()=>renderBank(await bankRequest(session.mode==='update'?{action:'finish_reconnect',session_id:session.session_id,item_id:session.item_id}:{action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id})));
+  void bankTask(async()=>renderBank(await bankRequest(session.update_mode===true?{action:'finish_reconnect',session_id:session.session_id,item_id:session.item_id}:{action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id})));
  },onExit:()=>{if(epoch!==cloudEpoch)return;sessionStorage.removeItem('msb-plaid-oauth');if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');if(epoch===cloudEpoch){el('bank-message').textContent='Link cerrado.';if(session.session_id)void bankTask(async()=>{await bankRequest({action:'cancel_link',session_id:session.session_id});});}}});bankLink.open();
 }
 async function reconnectBank(itemId){
  await bankTask(async()=>{
   const session=await bankRequest({action:'reconnect',item_id:itemId});
-  if(session.mode!=='update'||session.item_id!==itemId)throw Error('La sesión de reconexión no coincide con el banco seleccionado.');
+  if(session.update_mode!==true||session.item_id!==itemId)throw Error('La sesión de reconexión no coincide con el banco seleccionado.');
   if(bankMode()==='production')sessionStorage.setItem('msb-plaid-oauth',JSON.stringify({...session,user:cloudUser.id,mode:bankMode(),expires:Date.now()+25*60*1000}));
   await openBankLink(session);
  });
