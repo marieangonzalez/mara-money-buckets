@@ -341,7 +341,7 @@ export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
  const clone=v=>JSON.parse(JSON.stringify(v)),bank=clone(doc),financial=clone(money);
  const roles=['income','responsibilities','personal','savings','other'];
  const candidate=(item,t)=>{
-  if(item.status!=='connected'||!t)return null;
+  if(item.status!=='connected'||!t||t.reconciliationHistory?.some(r=>r.kind==='allocation-group'))return null;
   const stamp=Date.parse(Object.hasOwn(item,'transactions_synced_at')?item.transactions_synced_at:item.synced_at);
   if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000||t.date>today)return null;
   const primary=t.personal_finance_category?.primary;
@@ -373,6 +373,8 @@ export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
   if(!byDay.has(r.day))byDay.set(r.day,[]);
   byDay.get(r.day).push(i);
  }
+ const completedGroups=[...byDay.values()].filter(indices=>indices.length>=2&&indices.every(i=>financial.entries[i].done?.[destination]&&financial.entries[i].completedOn?.[destination]===day)&&indices.reduce((n,i)=>n+financial.entries[i].parts[destination],0)===amount);
+ if(completedGroups.length)throw Error('Ya hay repartos completados relacionados. Revisa manualmente.');
  const groups=[...byDay.values()].filter(indices=>indices.length>=2&&indices.length<=25&&indices.every(i=>!financial.entries[i].done?.[destination])&&indices.reduce((n,i)=>n+financial.entries[i].parts[destination],0)===amount);
  // A group must include every eligible pending allocation from its income day.
  // Never try combinations, mix days, or guess after a previously reviewed leg.
