@@ -393,7 +393,8 @@ assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,{...split
 assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,...groupedMoney.entries.map(r=>({...r,day:'2026-12-12'}))]}),/varios repartos/);
 assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,...splitTransferMoney.entries.map(r=>({...r,day:'2026-12-12'}))]}),/sin coincidencia exacta|varios repartos|cubre todos/);
 const groupReopened=structuredClone(grouped.doc);for(const t of groupReopened.items[0].transactions){t.reconciliationHistory=[t.reconciliation];delete t.reconciliation;t.decision='review';}
-assert.throws(()=>tp(grouped.money,groupReopened),/sin coincidencia exacta/);
+assert.throws(()=>tp(grouped.money,groupReopened),/no elegible/);
+assert.throws(()=>tp(grouped.money,transferDoc),/completados relacionados/);
 // Prevent linking any component to a new pair after a grouped reconciliation.
 const componentDoc=structuredClone(grouped.doc);
 const extraPair=transferDoc.items[0].transactions.map(t=>({...t,transaction_id:t.transaction_id+'-component',amount:t.amount/2}));
