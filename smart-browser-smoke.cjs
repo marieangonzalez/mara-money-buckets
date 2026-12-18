@@ -36,6 +36,37 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(dailyPlan.needs[1],2720000);
     assert.equal(dailyPlan.needs[5],800000);
     assert.ok(dailyPlan.unchanged&&dailyPlan.insufficient&&dailyPlan.unassigned&&dailyPlan.preserved);
+    const pace=await page.evaluate(()=>{
+      const d=extendAccounts(initial(),['Ingresos','Pagos','Fondos ajenos']);
+      d.rates=[5000,5000,0]; d.opening=[0,0,500000];
+      d.smartFinance={...state.smartFinance,rules:['income','responsibilities','managed'].map((role,account)=>({role,account,target:null,protected:0,priority:50}))};
+      const day='2026-12-17',bill=(id,due,amount,account=1)=>({id,name:id,account,amount,due,anchor:Number(due.slice(8)),frequency:'once',category:'',lastPaid:null});
+      d.bills=[bill('pago','2026-12-19',10000)];
+      const p={daily:25000,weekdays:[2,3,4,5,6]},before=JSON.stringify(d),r=incomePaceProjection(d,day,p);
+      const timing=incomePaceProjection({...d,bills:[bill('temprano','2026-12-18',10000)]},day,p);
+      const unassigned=incomePaceProjection({...d,bills:[bill('sin-cuenta','2026-12-19',10000,null)]},day,p);
+      const bank={items:[{status:'connected',balance_synced_at:'2026-12-10T14:00:00Z',accounts:[{bucket:1,bucketName:'Pagos',type:'depository',balances:{current:100,available:100,iso_currency_code:'USD'}}]}],now:Date.parse(day+'T15:00:00Z')};
+      const stale=incomePaceProjection(d,day,p,bank);
+      return {r,timing,unassigned,stale,unchanged:before===JSON.stringify(d),duplicate:validIncomePace({daily:25000,weekdays:[2,2]})};
+    });
+    assert.equal(pace.r.status,'estimate');
+    assert.equal(pace.r.income,250000);
+    assert.equal(pace.r.baseline,10000);
+    assert.equal(pace.r.projected,0);
+    assert.equal(pace.timing.projected,10000,'same-day payment comes before projected receipt');
+    assert.equal(pace.unassigned.unassigned,10000);
+    assert.equal(pace.stale.status,'bankReview');
+    assert.ok(pace.unchanged&&!pace.duplicate);
+    const paceBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#home-income-pace>summary').click();
+    await page.locator('#pace-daily').fill('250');
+    for(const day of [2,3,4,5,6])await page.locator('#pace-form input[value="'+day+'"]').check();
+    await page.locator('#pace-form button[type=submit]').click();
+    assert.match(await page.locator('#pace-summary').innerText(),/1,250/);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),paceBefore,'Saving pace must not change financial records');
+    await page.locator('#pace-clear').click();
+    assert.equal(await page.locator('#pace-clear').isHidden(),true);
+    await page.locator('#home-income-pace>summary').click();
     const dailyGroup=await page.evaluate(async()=>{
       const quick=await import('./bank-reconciliation-draft.mjs'),day='2026-12-16',now=Date.parse(day+'T15:00:00Z');
       const d=extendAccounts(initial(),['Negocio','Responsabilidades','Personal','IVU']);
