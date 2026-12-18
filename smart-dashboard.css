@@ -637,3 +637,19 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .daily-income-card details summary{font-size:.8rem;cursor:pointer;font-weight:700;color:#7b1766;padding:6px 0}
 .daily-income-footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px}
 .daily-income-footer button{font-size:.77rem;min-height:40px}
+
+/* Optional scenario; future income is never shown as cash. */
+.income-pace-panel[hidden],.income-pace-panel [hidden]{display:none!important}
+.income-pace-panel #pace-summary{font-size:.76rem;color:#67596e;font-weight:500}
+.income-pace-panel #pace-result p{font-size:.82rem;line-height:1.45;margin:8px 0}
+.income-pace-panel #pace-form{margin:8px 0}
+.income-pace-panel #pace-form label,.income-pace-panel legend{font-size:.82rem}
+.pace-weekdays{padding:6px 0;border:0;margin:6px 0}
+.pace-day-list{display:flex;flex-wrap:wrap;gap:6px}
+.pace-day-list label{display:flex;align-items:center;gap:4px;border:1px solid #ded1e8;border-radius:9px;padding:5px 8px;min-height:36px;cursor:pointer;margin:0}
+.pace-day-list input[type=checkbox]{width:auto;min-width:16px;min-height:16px;margin:0;accent-color:#7b1766}
+.pace-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pace-actions button{font-size:.8rem;min-height:44px}
+.pace-breakdown{margin:6px 0;display:grid;gap:4px;font-size:.82rem}
+.pace-breakdown div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #efe5f1;padding:5px 0}
+.pace-breakdown dd{margin:0;font-weight:700;text-align:right}
