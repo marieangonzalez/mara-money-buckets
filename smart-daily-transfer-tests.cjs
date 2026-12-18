@@ -37,3 +37,34 @@ assert.ok(calc(guarded).every(r=>r.status==='protected'));
 assert.equal(JSON.stringify([d,item,moves]),before);
 assert.deepEqual(calc(d,{items:[item]},[{source:0,destination:1,pending:0,prepared:5000}]),[]);
 console.log('Daily transfer coverage: dated obligations, protected funds, other pending, conservative balances, stale data, possible prior debit, and no mutation passed.');
+
+// Dashboard proposals use the very same two-sided plan as the bank screen.
+(async()=>{
+ const quick=await import('./bank-reconciliation-draft.mjs');
+ const helpers=vm.runInNewContext(code.slice(0,code.indexOf('const el = id =>'))+'\n'+code.slice(code.indexOf('function pendingTransfer('),code.indexOf('function recordTouchesRemoved('))+'\n'+code.slice(code.indexOf('function bankQuickPreviewIds('),code.indexOf('function bankQuickSelection('))+'\n'+code.slice(code.indexOf('function dailyTransferReviewCandidates('),code.indexOf('// Read-only daily overview.'))+'\n({dailyTransferReviewCandidates,dailyCompletedAllocations,bankQuickPreviewIds})');
+ const data={...d,smartSchema:3,bills:[],billHistory:[],entries:[entry(day,[2000,3000,0,0,0]),entry(day,[2000,3000,0,0,0])]};
+ const tx=(id,amount,account,primary,date=day)=>({transaction_id:id,account_id:'a'+account,name:'Transferencia',amount,date,iso_currency_code:'USD',personal_finance_category:{primary}});
+ const bank={items:[{...item,transactions:[tx('out',60,0,'TRANSFER_OUT'),tx('in',-60,1,'TRANSFER_IN')]}]};
+ const routes=[{source:0,destination:1,pending:6000,prepared:5000}];
+ const before=JSON.stringify([data,bank]);
+ const review=(m=data,b=bank,selected=day,rows=routes)=>JSON.parse(JSON.stringify(helpers.dailyTransferReviewCandidates(m,b,selected,today,now,quick,rows)));
+ const eligible=i=>i<3;
+ const completed=(m,b)=>JSON.parse(JSON.stringify(helpers.dailyCompletedAllocations(m,b,day,quick,eligible)));
+ const proposed=review();
+ assert.equal(proposed.length,1);
+ assert.equal(proposed[0].preview.kind,'allocation-group-pending');
+ assert.equal(proposed[0].preview.amount,6000);
+ assert.deepEqual(proposed[0].members,[0,1]);
+ assert.equal(JSON.stringify([data,bank]),before);
+ const finished=quick.bankTransferPlan(bank,data,{...proposed[0].request,expected:proposed[0].preview},today,helpers.bankQuickPreviewIds(data),now);
+ assert.deepEqual(completed(finished.money,finished.doc),[{source:0,destination:1,completed:6000,linked:6000}]);
+ assert.deepEqual(completed(finished.money,{items:[]}),[{source:0,destination:1,completed:6000,linked:0}]);
+ assert.equal(review(finished.money,finished.doc).length,0);
+ assert.equal(review(data,{items:[{...bank.items[0],transactions:bank.items[0].transactions.slice(0,1)}]}).length,0);
+ assert.equal(review(data,{items:[{...bank.items[0],transactions_synced_at:'2026-12-10T15:00:00Z'}]}).length,0);
+ assert.equal(review(data,bank,'2026-12-16').length,0);
+ const prior='2026-12-16',earlier={...data,entries:data.entries.map(r=>({...r,day:prior}))};
+ const competing={items:[{...bank.items[0],transactions:[...bank.items[0].transactions,tx('out-prior',60,0,'TRANSFER_OUT',prior),tx('in-prior',-60,1,'TRANSFER_IN',prior)]}]};
+ assert.equal(review(earlier,competing,prior).length,0);
+ console.log('Dashboard transfer proposals: exact pair, date scope, competing pairs, stale data, no mutation, and verified completed totals passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
