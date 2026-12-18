@@ -167,7 +167,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.deepEqual(guidance.result,['overdue','unassigned','tax','ownAccount','setup','recordBills','personalRole','review']);
     assert.equal(guidance.unchanged,true);
     assert.equal(await page.locator('#home-diagnosis').getAttribute('data-status'),'incomplete');
-    assert.match(await page.locator('#home-summary').innerText(),/Por revisar/);
+    assert.match(await page.locator('#home-summary').innerText(),/Por verificar/);
     const diagnoses=await page.evaluate(()=>{
       const original=JSON.stringify(state),d=smartDashboard(state,localDay());
       const billData={...state,bills:[{due:localDay(),account:1}]};
