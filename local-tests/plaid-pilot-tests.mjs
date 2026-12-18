@@ -66,6 +66,8 @@ const reconnect=await call({action:'reconnect',item_id:done.data.items[0].id});
 assert.equal(reconnect.status,200,JSON.stringify(reconnect.data));
 assert.equal(reconnect.data.update_mode,true);
 assert.equal(reconnect.data.item_id,done.data.items[0].id);
+assert.equal((await exchange(first,reconnect.data.session_id)).status,400,'Update-mode sessions cannot exchange public tokens');
+assert.equal(exchanges,2,'Rejected exchange must not create a Plaid Item');
 assert.equal((await call({action:'reconnect',item_id:done.data.items[0].id})).status,400,'Concurrent update sessions blocked');
 assert.equal((await call({action:'finish_reconnect',item_id:done.data.items[1].id,session_id:reconnect.data.session_id})).status,400);
 institution=first;
