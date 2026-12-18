@@ -1919,11 +1919,18 @@ function smartProposalInput(data,amount,day,config) {
   const rates=day>=nextPlanStart&&data.nextRates?data.nextRates:data.rates;
   const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
   const bills=billForecast(data.bills,posted,data.removedAccounts||[],day,plan.horizon);
+  // Keep the full planning horizon for limits and protected cash. Only already
+  // reserved funds and payments due within the next week displace base rates.
+  const upcoming=Array.from({length:Math.min(billSoonDays,plan.horizon)+1},(_,offset)=>billForecast(data.bills,posted,data.removedAccounts||[],day,offset));
   return {income:amount,overflowId:plan.overflow===null?null:String(plan.overflow),accounts:active.map(i=>{
     const r=plan.rules.find(r=>r.account===i);
     const managed=['managed','ivu'].includes(r?.role);
     const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==i? n : n+e.parts.reduce((s,p,j)=>s+(j!==i&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
-    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,bills.rows,true)+subBucketCoupleReserve(data,i),priority:r?.priority??0,managed};
+    const protectedCash=(r?.protected||0)+subBucketCoupleReserve(data,i);
+    const requiredFor=(forecast,goals)=>protectedCash+(forecast.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,forecast.rows,goals);
+    const required=managed?0:requiredFor(bills,true);
+    const urgentSchedule=upcoming.map(forecast=>managed?0:requiredFor(forecast,false));
+    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required,urgentSchedule,priority:r?.priority??0,managed};
   })};
 }
 
@@ -2085,7 +2092,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine,recovery
   if(overflow!==undefined)input.overflowId=overflow===null?null:String(overflow);
   const incoming=data.accounts.map(()=>0);
   for(const e of data.entries)if(!e.archived&&!e.external&&!isManaged(data,e.source))for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))incoming[i]+=e.parts[i];
-  const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required}));
+  const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required,urgentRequired:a.urgentSchedule.at(-1)}));
   for(const a of input.accounts)if(!a.managed)a.balance+=incoming[Number(a.id)];
   const proposal=engine(input);let parts=data.accounts.map(()=>0);
   for(const r of proposal.rows)parts[Number(r.id)]=r.allocated;
@@ -2094,7 +2101,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine,recovery
   parts=recoveryResult.parts;
   if(parts.some((p,i)=>p&&(isManaged(data,i)||isIvu(data,i)||data.removedAccounts?.includes(i))))throw Error('El reparto incluye una cuenta no elegible.');
   const rates=exactPartRates(parts,amount);
-  const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)])}));
+  const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)]),urgentAfterNewTransfer:Math.max(0,a.urgentRequired-a.balance-parts[Number(a.id)])}));
   return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained-recoveryResult.used,recovery:recoveryResult};
 }
 
@@ -4844,7 +4851,7 @@ function renderAdaptivePreview(){
   const select=el('adaptive-overflow'),previous=select.value;
   select.innerHTML='<option value="default">Usar mi regla guardada</option><option value="retain">Dejar excedente en origen</option>'+options(activeIndices().filter(i=>!isManaged(state,i)&&!isIvu(state,i)));
   select.value=[...select.options].some(o=>o.value===previous)?previous:'default';
-  el('plan').textContent='Distribución adaptativa según tus metas, reservas y vencimientos. El saldo de origen no incluye este ingreso hasta registrarlo.'+(state.provisional?' Tu reparto habitual es provisional; revisa Planificación > Metas para calcular porcentajes personalizados.':'');
+  el('plan').textContent='Primero los pagos vencidos y próximos (hasta 7 días), luego tus porcentajes habituales. El saldo de origen no incluye este ingreso hasta registrarlo.'+(state.provisional?' Tu reparto habitual es provisional; revisa Planificación > Metas para calcular porcentajes personalizados.':'');
   el('save-entry').textContent='Registrar distribución aprobada';el('save-entry').disabled=true;
   try{
     if(!ready||!cloudUser||cloudConflict)throw Error('Inicia sesión y revisa la sincronización.');
@@ -4854,12 +4861,12 @@ function renderAdaptivePreview(){
     const recovery=el('adaptive-recovery').checked;
     const r=adaptiveIncomeProposal(state,{amount,source,day,overflow,engine:SmartFinance.proposeAllocation,recovery,bank:recovery?redistributionBankContext():null});
     const rows=r.proposal.rows.map(x=>{const i=Number(x.id);return row([bucketLabel(i),cash(x.base),cash(r.entry.parts[i]),x.target===null?'Sin meta':money(x.target),i===source?'Dejar en cuenta':r.entry.parts[i]?'Transferencia pendiente':'Sin movimiento']);});
-    const pending=r.gaps.filter(g=>g.pending>0),short=r.gaps.filter(g=>g.afterNewTransfer>0);
+    const pending=r.gaps.filter(g=>g.pending>0),short=r.gaps.filter(g=>g.urgentAfterNewTransfer>0);
     const personalReduced=r.proposal.rows.filter(x=>state.smartFinance.rules.some(rule=>rule.account===Number(x.id)&&rule.role==='personal')&&r.entry.parts[Number(x.id)]<x.base);
     el('preview').innerHTML='<h4>Propuesta inteligente</h4>'+table(['Bucket','Habitual','Propuesto exacto','Meta','Acción'],rows)+'<p>Excedente antes de redistribuir: '+money(r.proposal.overflowBefore)+' · Sin reasignar (permanece en origen): '+money(r.retained)+'.</p>'
       +(recovery?'<p class="note">'+(r.recovery.used?'De tu excedente sin asignar, '+money(r.recovery.used)+' se destinarían a responsabilidades por fecha: '+r.recovery.rows.map(x=>safe(state.accounts[x.account])+' · '+safe(x.day)+' · '+money(x.amount)).join('; ')+'.':'No encontramos excedente elegible adicional para recuperar pagos.')+' Se mantienen las demás asignaciones de la propuesta. Los saldos manuales no están verificados en el banco.</p>':'')
       +(pending.length?'<p class="note">Se consideraron '+money(sum(pending.map(g=>g.pending)))+' de transferencias entrantes pendientes para no reservar dos veces la misma meta. No son saldo bancario confirmado; complétalas o revísalas antes de gastar.</p>':'')
-      +(short.length?'<p class="error">Aun completando las nuevas asignaciones, las obligaciones y reservas requieren atención: '+short.map(g=>safe(state.accounts[g.account])+' ('+money(g.afterNewTransfer)+')').join(', ')+'. No se cuentan entradas pendientes como saldo confirmado en este aviso.</p>':'')
+      +(short.length?'<p class="error">Pendiente para pagos próximos y reservas protegidas: '+short.map(g=>safe(state.accounts[g.account])+' ('+money(g.urgentAfterNewTransfer)+')').join(', ')+'. No se cuentan entradas pendientes como saldo confirmado en este aviso.</p>':'')
       +(personalReduced.length?'<p class="note">Tu aportación personal queda por debajo del reparto habitual en '+money(sum(personalReduced.map(x=>x.base-r.entry.parts[Number(x.id)])))+'. Revisa si se debe a una meta completada o a obligaciones prioritarias antes de aprobar.</p>':'')
       +'<p class="muted">Las contribuciones se priorizan si están registradas en el calendario o en reservas protegidas; el estimador anual no genera aportaciones por sí solo.</p>';
     adaptiveTicket={entry:r.entry,epoch:cloudEpoch,user:cloudUser.id,state:JSON.stringify(state),day,amount,source,overflow:select.value,recovery};
@@ -6896,7 +6903,7 @@ el('smart-calculate').addEventListener('click',()=>{
     const amount=units(el('smart-test-income').value);if(!boundedInt(amount,1,maxIncome))throw Error('Indica un ingreso válido.');
     const result=SmartFinance.proposeAllocation(smartProposalInput(state,amount,localDay(),config));
     el('smart-result').innerHTML=table(['Cuenta','Reparto habitual','Propuesto','Saldo proyectado','Faltante urgente'],result.rows.map(r=>row([safe(state.accounts[Number(r.id)]),money(r.base),money(r.allocated),money(r.projected),money(r.urgentShortfall)])))+'<p>Sin distribuir: <strong>'+money(result.retained)+'</strong>. No se ha registrado ningún movimiento.</p>';
-    el('smart-message').textContent='Propuesta calculada con los saldos registrados y vencimientos del calendario.';
+    el('smart-message').textContent='Propuesta calculada con saldos registrados: próximos 7 días primero, después tus porcentajes habituales.';
   }catch(e){el('smart-message').textContent=e.message;}
 });
 

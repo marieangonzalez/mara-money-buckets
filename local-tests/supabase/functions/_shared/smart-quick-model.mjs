@@ -17,6 +17,7 @@ function proposeAllocation({income,accounts,overflowId=null}){
   const ids=new Set();
   for(const a of accounts){
     if(!a||typeof a.id!=="string"||!a.id||ids.has(a.id)||!valid(a.rate)||a.rate>10000||!valid(a.balance,-1000000000)||!(a.target===null||valid(a.target))||!valid(a.required)||!valid(a.priority)||typeof a.managed!=="boolean"||(a.managed&&(a.rate!==0||a.required!==0)))throw Error("Revisa las reglas de las cuentas.");
+    if(a.urgentSchedule!==undefined&&(!Array.isArray(a.urgentSchedule)||a.urgentSchedule.length<1||a.urgentSchedule.length>8||a.urgentSchedule.some((n,i,list)=>!valid(n)||n>a.required||(i>0&&n<list[i-1]))))throw Error("Revisa los vencimientos próximos.");
     ids.add(a.id);
   }
   if(accounts.reduce((s,a)=>s+a.rate,0)!==10000)throw Error("Los porcentajes elegibles deben sumar 100%.");
@@ -25,10 +26,18 @@ function proposeAllocation({income,accounts,overflowId=null}){
   const allocated=accounts.map(()=>0);
   let remaining=income;
   const limit=accounts.map(a=>a.managed?0:a.target===null?income:Math.max(0,Math.max(a.target,a.required)-a.balance));
-  const urgent=accounts.map(a=>a.managed?0:Math.max(0,a.required-a.balance));
+  const schedules=accounts.map(a=>a.urgentSchedule??[a.required]);
+  const urgent=accounts.map((a,i)=>a.managed?0:Math.max(0,schedules[i].at(-1)-a.balance));
   const assign=(i,n)=>{const amount=Math.min(n,remaining,Math.max(0,limit[i]-allocated[i]));allocated[i]+=amount;remaining-=amount;};
   const order=accounts.map((_,i)=>i).sort((a,b)=>accounts[b].priority-accounts[a].priority||a-b);
-  for(const i of order)assign(i,urgent[i]);
+  // Cumulative obligations: the earliest day wins, then account priority.
+  // No future income is assumed; the full reserve still determines the target cap.
+  for(let day=0;day<Math.max(...schedules.map(s=>s.length))&&remaining;day++){
+    for(const i of order)if(!accounts[i].managed){
+      const due=schedules[i][Math.min(day,schedules[i].length-1)];
+      assign(i,Math.max(0,due-accounts[i].balance-allocated[i]));
+    }
+  }
   const demands=base.map((n,i)=>Math.max(0,Math.min(n-allocated[i],limit[i]-allocated[i])));
   const desired=demands.reduce((s,n)=>s+n,0);
   const parts=apportion(Math.min(remaining,desired),demands);
@@ -908,11 +917,18 @@ function smartProposalInput(data,amount,day,config) {
   const rates=day>=nextPlanStart&&data.nextRates?data.nextRates:data.rates;
   const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
   const bills=billForecast(data.bills,posted,data.removedAccounts||[],day,plan.horizon);
+  // Keep the full planning horizon for limits and protected cash. Only already
+  // reserved funds and payments due within the next week displace base rates.
+  const upcoming=Array.from({length:Math.min(billSoonDays,plan.horizon)+1},(_,offset)=>billForecast(data.bills,posted,data.removedAccounts||[],day,offset));
   return {income:amount,overflowId:plan.overflow===null?null:String(plan.overflow),accounts:active.map(i=>{
     const r=plan.rules.find(r=>r.account===i);
     const managed=['managed','ivu'].includes(r?.role);
     const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==i? n : n+e.parts.reduce((s,p,j)=>s+(j!==i&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
-    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required:managed?0:(r?.protected||0)+(bills.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,bills.rows,true)+subBucketCoupleReserve(data,i),priority:r?.priority??0,managed};
+    const protectedCash=(r?.protected||0)+subBucketCoupleReserve(data,i);
+    const requiredFor=(forecast,goals)=>protectedCash+(forecast.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,forecast.rows,goals);
+    const required=managed?0:requiredFor(bills,true);
+    const urgentSchedule=upcoming.map(forecast=>managed?0:requiredFor(forecast,false));
+    return {id:String(i),rate:rates[i],balance:posted[i]-pendingOut,target:r?.target??null,required,urgentSchedule,priority:r?.priority??0,managed};
   })};
 }
 
@@ -1074,7 +1090,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine,recovery
   if(overflow!==undefined)input.overflowId=overflow===null?null:String(overflow);
   const incoming=data.accounts.map(()=>0);
   for(const e of data.entries)if(!e.archived&&!e.external&&!isManaged(data,e.source))for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))incoming[i]+=e.parts[i];
-  const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required}));
+  const confirmed=input.accounts.map(a=>({id:a.id,balance:a.balance,required:a.required,urgentRequired:a.urgentSchedule.at(-1)}));
   for(const a of input.accounts)if(!a.managed)a.balance+=incoming[Number(a.id)];
   const proposal=engine(input);let parts=data.accounts.map(()=>0);
   for(const r of proposal.rows)parts[Number(r.id)]=r.allocated;
@@ -1083,7 +1099,7 @@ function adaptiveIncomeProposal(data,{amount,source,day,overflow,engine,recovery
   parts=recoveryResult.parts;
   if(parts.some((p,i)=>p&&(isManaged(data,i)||isIvu(data,i)||data.removedAccounts?.includes(i))))throw Error('El reparto incluye una cuenta no elegible.');
   const rates=exactPartRates(parts,amount);
-  const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)])}));
+  const gaps=confirmed.filter(a=>!isManaged(data,Number(a.id))).map(a=>({account:Number(a.id),pending:incoming[Number(a.id)],shortfall:Math.max(0,a.required-a.balance),afterNewTransfer:Math.max(0,a.required-a.balance-parts[Number(a.id)]),urgentAfterNewTransfer:Math.max(0,a.urgentRequired-a.balance-parts[Number(a.id)])}));
   return {entry:{day,amount,source,rates,parts,done:data.accounts.map(()=>false),adaptive:true},proposal,gaps,retained:proposal.retained-recoveryResult.used,recovery:recoveryResult};
 }
 

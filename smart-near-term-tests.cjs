@@ -1,0 +1,67 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const engine=require('./smart-finance.js');
+const {proposeAllocation}=engine;
+const day='2026-12-17';
+const account=(id,rate,required,schedule,more={})=>({id,rate,required,balance:0,target:null,priority:50,managed:false,...(schedule===undefined?{}:{urgentSchedule:schedule}),...more});
+const allocate=(income,accounts)=>proposeAllocation({income,accounts});
+const parts=r=>r.rows.map(x=>x.allocated);
+// Earlier payments outrank a higher-priority later account.
+const dueEarly=account('early',4200,60000,[10000,10000,10000],{priority:10});
+const dueLater=account('late',3300,40000,[0,20000,30000],{priority:90});
+const personal=account('personal',2500,0,[0,0,0]);
+assert.deepEqual(parts(allocate(15000,[dueLater,dueEarly,personal])),[5000,10000,0]);
+assert.deepEqual(parts(allocate(25000,[account('business',3300,80000,[0]),account('bills',4200,60000,[0]),personal])),[8250,10500,6250]);
+assert.deepEqual(parts(allocate(25000,[account('business',3300,80000,[10000],{balance:10000}),account('bills',4200,60000,[0]),personal])),[8250,10500,6250]);
+// A future reserve remains relevant to the target cap; it isn't automatically urgent.
+const target=allocate(25000,[account('business',10000,80000,[0],{target:10000,balance:20000}),account('other',0,0,[0])]);
+assert.equal(target.rows[0].effectiveTarget,80000);
+assert.equal(target.rows[0].urgentShortfall,0);
+assert.equal(target.rows[0].allocated,25000);
+assert.deepEqual(parts(allocate(15000,[account('legacy',0,10000,undefined),account('other',10000,0,undefined)])),[10000,5000]);
+assert.throws(()=>allocate(100,[account('bad',10000,10,[11])]),/vencimientos/);
+assert.throws(()=>allocate(100,[account('bad',10000,10,[10,0])]),/vencimientos/);
+assert.throws(()=>allocate(100,[account('bad',10000,10,[])]),/vencimientos/);
+(async()=>{
+ const {quickAdaptiveEntry,validateQuickMoney}=await import('./local-tests/supabase/functions/_shared/smart-quick-model.mjs');
+ const code=fs.readFileSync('index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+ // The browser model and generated server model must produce identical entries.
+ const model=vm.runInNewContext(code.slice(0,code.indexOf('const el = id =>'))+'\n({initial,extendAccounts,smartProposalInput,adaptiveIncomeProposal,smartDashboard})',{SmartFinance:engine});
+ const data=model.extendAccounts(model.initial(),['Negocio','Responsabilidades','Personal','Ahorros','Viajes','Terceros']);
+ data.rates=[3300,4200,1500,500,500,0];
+ data.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['income','responsibilities','personal','savings','savings','managed'].map((role,account)=>({account,role,target:null,protected:0,priority:account===0?100:50})),overflow:null,allocationMode:'adaptive',tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+ const bill=(id,account,amount,due,frequency='once')=>({id,name:id,account,amount,due,frequency,anchor:Number(due.slice(8)),lastPaid:null});
+ data.bills=[bill('Futuro',0,70000,'2026-12-28'),bill('Telefono',1,27300,'2026-12-28')];
+ data.opening[5]=100000;
+ const plain=x=>JSON.parse(JSON.stringify(x));
+ const check=(d,amount)=>{
+   validateQuickMoney(plain(d));
+   const before=JSON.stringify(d),draft={amount,account:0,day};
+   const browser=model.adaptiveIncomeProposal(d,{amount,source:0,day,engine:proposeAllocation});
+   assert.deepEqual(quickAdaptiveEntry(plain(d),draft),plain(browser.entry));
+   assert.equal(JSON.stringify(d),before);
+   assert.equal(browser.entry.parts.reduce((a,b)=>a+b,0),amount);
+   assert.equal(browser.entry.parts[5],0);
+   assert.ok(browser.entry.done.every(x=>!x));
+   return plain(browser);
+ };
+ const result=check(data,25000);
+ assert.deepEqual(result.entry.parts,[8250,10500,3750,1250,1250,0]);
+ assert.equal(model.smartProposalInput(data,25000,day,data.smartFinance).accounts[0].required,70000);
+ assert.equal(result.gaps.find(x=>x.account===0).urgentAfterNewTransfer,0);
+ assert.equal(result.gaps.find(x=>x.account===0).afterNewTransfer,61750);
+ const urgent={...data,bills:[bill('Tarde',0,30000,'2026-12-23'),bill('Hoy',1,10000,day),...data.bills]};
+ assert.deepEqual(check(urgent,15000).entry.parts,[5000,10000,0,0,0,0]);
+ const recurrence={...data,bills:[bill('Semanal',1,5000,'2026-12-14','weekly')]};
+ const schedule=model.smartProposalInput(recurrence,25000,day,data.smartFinance).accounts[1];
+ assert.deepEqual(plain(schedule.urgentSchedule),[5000,5000,5000,5000,10000,10000,10000,10000]);
+ assert.equal(schedule.required,25000);
+ const reserve={...data,subBuckets:[{id:'s',account:3,name:'Ahorro',target:20000,reserved:1000,priority:20,bill:null}]};
+ const saved=model.smartProposalInput(reserve,25000,day,data.smartFinance).accounts[3];
+ assert.equal(saved.required,20000);
+ assert.equal(saved.urgentSchedule[0],1000);
+ assert.deepEqual(check(reserve,25000).entry.parts,[8250,10500,3750,1250,1250,0]);
+ console.log('Near-term allocation: chronological priority, recurring and overdue payments, reserves, baseline percentages, third-party protection, preview parity and no mutation passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
