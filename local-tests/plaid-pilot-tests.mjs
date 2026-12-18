@@ -170,9 +170,6 @@ assert.deepEqual(await readMoney(),prior,'Disabled direct imports cannot modify 
 console.log('PASS: disabled financial import rejects writes and preserves financial data');
 delete env.PLAID_PILOT_QUICK_REVIEW_ENABLED;
 delete env.PLAID_PILOT_REVIEW_ENABLED;
- }
- delete env.PLAID_PILOT_QUICK_REVIEW_ENABLED;
- delete env.PLAID_PILOT_REVIEW_ENABLED;
 
 assert.equal((await call({action:'disconnect',item_id:done.data.items[1].id})).status,200);
 assert.equal((await call({action:'link'})).status,400,'Revocation does not restore capacity');
