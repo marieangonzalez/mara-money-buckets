@@ -711,6 +711,22 @@ function suggestedAccountRole(name,config){
 // Fetch the saved connection list, then refresh each eligible institution independently.
 // Never retries a failed provider call or creates/reconnects an Item.
 // Never display raw provider payloads, credentials, or request headers.
+const bankRecoveryCodes=['ITEM_LOGIN_REQUIRED','ITEM_LOCKED','RATE_LIMIT'];
+function bankRecoveryCode(reason){const code=typeof reason==='string'?reason.match(/^(?:Plaid(?: Production)?: )([A-Z_]+)$/)?.[1]:null;return bankRecoveryCodes.includes(code)?code:null;}
+function bankCooldown(item,now=Date.now()){return Number(item?.connection_health?.retry_after)>now;}
+function bankNeedsLogin(item){return item?.connection_health?.needs_reconnect===true;}
+function bankSyncPaused(item,now=Date.now()){return bankCooldown(item,now)||bankNeedsLogin(item);}
+function bankConnectionStale(item){return !!item?.connection_health;}
+function bankRecoveryText(code){
+ return code==='RATE_LIMIT'?'Demasiados intentos. Plaid recomienda esperar antes de volver a conectar.':code==='ITEM_LOCKED'?'El banco requiere recuperar el acceso. Abre la app oficial del banco antes de volver a conectar.':code==='ITEM_LOGIN_REQUIRED'?'Necesitas volver a conectar este banco antes de actualizarlo.':null;
+}
+function bankConnectionLabel(item){
+ if(bankCooldown(item))return 'En pausa por seguridad';
+ if(bankNeedsLogin(item))return 'Requiere reconexión';
+ if(bankConnectionStale(item))return 'Pendiente de actualización';
+ if([bankBalanceStamp(item),bankTransactionStamp(item)].some(v=>!Number.isFinite(Date.parse(v))||Date.now()-Date.parse(v)>86400000))return 'Datos desactualizados';
+ return 'Conectado';
+}
 function bankSyncErrorLabel(message,status){
  const code=typeof message==='string'?message.match(/^Plaid Production: ([A-Z][A-Z0-9_]{1,79})$/)?.[1]:null;
  if(code)return 'Plaid: '+code;
@@ -739,7 +755,10 @@ async function refreshConnectedBanks({request,canSync,isCurrent,onData,itemId=nu
  for(const id of ids){
   check();
   if(!canSync())return report('blocked');
-  let successes=0;
+  const existing=data.items.find(i=>i.id===id);
+  if(data.reconnect_pending?.item_id===id&&Number(data.reconnect_pending.expires)>Date.now()){failed++;onFailure({itemId:id,institution:existing?.institution_name||'Institución bancaria',action:'sync',reason:'Reconexión pendiente; termina o cancela la sesión.'});continue;}
+  if(bankSyncPaused(existing)){failed++;onFailure({itemId:id,institution:existing?.institution_name||'Institución bancaria',action:'sync',reason:bankRecoveryText(bankCooldown(existing)?'RATE_LIMIT':existing?.connection_health?.code)||'Necesita reconexión.'});continue;}
+  let successes=0,needsRefresh=false;
   for(const action of split?['sync_balance','sync_transactions']:['sync']){
    check();
    if(!canSync())return report('blocked');
@@ -749,8 +768,13 @@ async function refreshConnectedBanks({request,canSync,isCurrent,onData,itemId=nu
     data=result;onData(data);successes++;
     if(action==='sync_balance')balances++;
     if(action==='sync_transactions')transactions++;
-   }catch(e){check();onFailure({itemId:id,institution:data.items.find(i=>i.id===id)?.institution_name||'Institución bancaria',action,reason:typeof e?.bankSyncReason==='string'?e.bankSyncReason:'No se pudo confirmar la actualización.'});}
+   }catch(e){
+    check();const code=bankRecoveryCode(e?.bankSyncReason);
+    onFailure({itemId:id,institution:data.items.find(i=>i.id===id)?.institution_name||'Institución bancaria',action,reason:bankRecoveryText(code)||(typeof e?.bankSyncReason==='string'?e.bankSyncReason:'No se pudo confirmar la actualización.')});
+    if(code){needsRefresh=true;break;} // Do not make a second provider call for the same bank.
+   }
   }
+  if(needsRefresh){check();try{const latest=await request({action:'list'});check();if(Array.isArray(latest?.items)){data=latest;onData(data);}}catch{check();}}
   if(successes===(split?2:1))updated++;
   else {failed++;if(successes)partial++;}
  }
@@ -768,7 +792,7 @@ function linkedBucketEvidence(data,bucket,items,now){
  if(item.status!=='connected'||a.bucketName!==data.accounts[bucket]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {status:'review'};
  const cents=value=>Number.isFinite(value)&&Number.isSafeInteger(Math.round(value*100))?Math.round(value*100):null;
  const current=cents(a.balances.current),available=cents(a.balances.available);
- if(!Number.isFinite(stamp)||!Number.isFinite(now)||stamp>now||now-stamp>86400000)return {status:'stale',current,available,stamp:bankBalanceStamp(item)};
+ if(bankConnectionStale(item)||!Number.isFinite(stamp)||!Number.isFinite(now)||stamp>now||now-stamp>86400000)return {status:'stale',current,available,stamp:bankBalanceStamp(item)};
  return {status:current===null?'missing':'fresh',current,available,stamp:bankBalanceStamp(item)};
 }
 // Draft only: use scheduled commitments, not bank balances, to determine a funding target.
@@ -778,7 +802,7 @@ function redistributionBankLimit(data,account,items,now){
  if(links.length!==1)return {kind:'review',limit:0};
  const {item,a}=links[0],stamp=Date.parse(bankBalanceStamp(item));
  if(item.status!=='connected'||a.bucketName!==data.accounts[account]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {kind:'review',limit:0};
- if(!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
+ if(bankConnectionStale(item)||!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
  const current=a.balances.current,available=a.balances.available;
  if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
  const cents=Math.floor(Math.min(current,available)*100);
