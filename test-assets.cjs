@@ -10,14 +10,15 @@ exports.configureAssets=async(page,{fonts=false}={})=>{
   const url=new URL(route.request().url());
   if(url.hostname==='smart-money.test'){
    const asset=url.pathname.slice(1);
-   const type=asset==='academic.css'?'text/css'
+   const type=['academic.css','smart-dashboard.css'].includes(asset)?'text/css'
+    : ['smart-finance.js','bank-reconciliation-draft.mjs'].includes(asset)?'application/javascript'
     : /^images\/[a-z]+\.png$/.test(asset)?'image/png'
     : /^fonts\/(dynapuff|quicksand)\.woff2$/.test(asset)?'font/woff2':null;
    if(type){
     const file=path.join(root,asset);if(fs.existsSync(file))return route.fulfill({body:fs.readFileSync(file),contentType:type});
    }
   }
-  if(fonts && url.hostname==='cdn.jsdelivr.net' && url.pathname.endsWith('.css'))return route.continue();
+  // Tests never contact production or any CDN.
   return route.abort();
  });
 };

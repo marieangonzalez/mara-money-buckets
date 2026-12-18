@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const code=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const boundary=code.indexOf('const el = id =>');
+if(boundary<0)throw Error('Missing model boundary');
+const engine=fs.readFileSync(path.join(root,'smart-finance.js'),'utf8');
+const marker="if(typeof module==='object'&&module.exports)module.exports=api;else root.SmartFinance=Object.freeze(api);\n})(typeof globalThis==='object'?globalThis:this);";
+if(!engine.includes(marker))throw Error('Engine boundary changed');
+const source=engine.slice(engine.indexOf('(function(root)')).replace(marker,'return api;\n})();');
+const out="// Generated from index.html and smart-finance.js. Do not edit; run node local-tests/generate-quick-model.cjs.\nconst SmartFinance="+source+"\n"+code.slice(0,boundary)+"\nexport function quickAdaptiveEntry(data,draft){\n if([...data.entries,...data.expenses,...data.manualTransfers].some(r=>!r.archived&&r.day>draft.day))throw Error('Revisa los movimientos con fecha futura antes de usar el reparto inteligente.');\n return adaptiveIncomeProposal(validate(data),{amount:draft.amount,source:draft.account,day:draft.day,engine:SmartFinance.proposeAllocation}).entry;\n}\nexport function validateQuickMoney(data){validate(data);}\nexport function quickCalendarProposal(data,draft,hints,matches,today){return bankCalendarProposal(data,draft,hints,matches,today);}\n";
+const file=path.join(__dirname,'supabase/functions/_shared/smart-quick-model.mjs');
+if(process.argv.includes('--check')){if(fs.readFileSync(file,'utf8')!==out)throw Error('Regenerate the server model before release.');}else fs.writeFileSync(file,out);
