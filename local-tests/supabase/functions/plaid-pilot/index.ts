@@ -47,7 +47,19 @@ async function crypt(value:string,decrypt=false) {
  const iv=crypto.getRandomValues(new Uint8Array(12)), encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value)));
  return btoa(String.fromCharCode(...iv,...encrypted));
 }
-function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item),merchant_rules:document.merchant_rules??[]};}
+// Persist only a whitelisted status, never credentials, error text or provider identifiers.
+const reconnectErrors=['ITEM_LOGIN_REQUIRED','ITEM_LOCKED','RATE_LIMIT'];
+const cooldownMs=48*60*60*1000;
+function providerCode(e:unknown){return e instanceof Error&&'code' in e&&typeof e.code==='string'?e.code:'';}
+function healthBlocked(item:any){const h=item.connection_health;return h?.needs_reconnect===true||Number(h?.retry_after)>Date.now();}
+function noteHealth(item:any,code:string,fromLink=false){
+ if(!reconnectErrors.includes(code))return false;
+ const old=item.connection_health,now=Date.now();
+ item.connection_health={code,observed_at:now,needs_reconnect:fromLink||code!=='RATE_LIMIT'||old?.needs_reconnect===true,retry_after:code==='RATE_LIMIT'?Math.max(now+cooldownMs,Number(old?.retry_after)||0):Number(old?.retry_after)||0};
+ return true;
+}
+function pendingReconnect(document:any){const s=document.link;return s?.mode==='update'&&typeof s.item_id==='string'&&Number.isFinite(s.expires)&&s.expires>Date.now()?{item_id:s.item_id,expires:s.expires}:null;}
+function sanitized(document:any){return {items:document.items.map(({token,cursor,...item}:any)=>item),merchant_rules:document.merchant_rules??[],reconnect_pending:pendingReconnect(document)};}
 Deno.serve(async req=>{
  const origin=req.headers.get('origin') || '';
  const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:headers(origin)});
@@ -77,13 +89,21 @@ Deno.serve(async req=>{
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
    return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_reconnect:true,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_merchant_rules:pilotQuick,pilot_calendar_atomic:pilotQuick,pilot_transfer_atomic:pilotQuick,pilot_split_sync:true});
   }
-  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:((!pilotConnect && !['reconnect','finish_reconnect','cancel_link'].includes(body.action)) || !['link','cancel_link','exchange','reconnect','finish_reconnect','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:((!pilotConnect && !['reconnect','finish_reconnect','cancel_link','cancel_reconnect'].includes(body.action)) || !['link','cancel_link','cancel_reconnect','exchange','reconnect','finish_reconnect','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0],doc=row.document;
-  if(body.action==='cancel_link') {
-   if(!doc.link || doc.link.session_id!==body.session_id)throw Error('Link session unavailable');
+  if(body.action==='cancel_link'||body.action==='cancel_reconnect') {
+   if(!doc.link)throw Error('Link session unavailable');
+   if(body.action==='cancel_reconnect'){
+    // Explicitly cancel only the displayed session, even after a browser restart.
+    if(doc.link.mode!=='update'||doc.link.item_id!==body.item_id||doc.link.expires!==body.expires)throw Error('Reconnect session changed; refresh connections');
+   }else if(doc.link.session_id!==body.session_id)throw Error('Link session unavailable');
    if(!pilotConnect && doc.link.mode!=='update')return reply({error:'Pilot action disabled'},403);
+   if(body.action==='cancel_link'&&doc.link.mode==='update'&&Date.now()<doc.link.expires){
+    const existing=doc.items.find((i:any)=>i.id===doc.link.item_id&&i.status==='connected');
+    if(existing&&typeof body.exit_code==='string')noteHealth(existing,body.exit_code,true);
+   }
    delete doc.link;
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply(sanitized(doc));
@@ -91,14 +111,17 @@ Deno.serve(async req=>{
   if(body.action==='reconnect') {
    const item=doc.items.find((i:any)=>i.id===body.item_id&&i.status==='connected'&&policy.ids.includes(i.institution_id)&&typeof i.token==='string');
    if(!item)throw Error('Existing pilot connection unavailable');
+   if(Number(item.connection_health?.retry_after)>Date.now())return reply({error:'Plaid Production: RATE_LIMIT'},400);
    if(doc.link&&Date.now()<doc.link.expires)throw Error('Link session already in progress');
    if(doc.items.some((i:any)=>['reserved','verification_required'].includes(i.status)))throw Error('Pending connection requires review');
    const access_token=await crypt(item.token,true);
-   const link=await plaid('/link/token/create',{user:{client_user_id:user.id},client_name:'Money Smart Buckets',access_token,country_codes:['US'],language:'es',redirect_uri:redirect});
+   let link;
+   try{link=await plaid('/link/token/create',{user:{client_user_id:user.id},client_name:'Money Smart Buckets',access_token,country_codes:['US'],language:'es',redirect_uri:redirect});}
+   catch(e){if(noteHealth(item,providerCode(e),true))await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});throw e;}
    const session_id=crypto.randomUUID();
    doc.link={session_id,item_id:item.id,mode:'update',expires:Date.now()+25*60*1000};
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
-   return reply({link_token:link.link_token,session_id,item_id:item.id,update_mode:true,redirect_uri:redirect});
+   return reply({link_token:link.link_token,session_id,item_id:item.id,update_mode:true,redirect_uri:redirect,reconnect_expires:doc.link.expires});
   }
   if(body.action==='link') {
    assertPilotCapacity(doc,policy);
@@ -155,6 +178,8 @@ Deno.serve(async req=>{
    const verified=await plaid('/item/get',{access_token:await crypt(item.token,true)});
    if(verified.item?.item_id!==item.id||verified.item?.institution_id!==item.institution_id)throw Error('Original bank connection mismatch');
    if(verified.item.error)throw Error('Bank connection still requires attention');
+   // Auth restored; keep previous observations visibly stale until refreshed.
+   if(item.connection_health)item.connection_health={code:'REFRESH_REQUIRED',observed_at:Date.now(),needs_reconnect:false,retry_after:0};
    delete doc.link;
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply(sanitized(doc));
@@ -187,6 +212,10 @@ Deno.serve(async req=>{
    // A saved encrypted token must remain revocable after partial exchange failure.
    if(item.status!=='connected' && !(body.action==='disconnect' && item.token))throw Error('Institution disconnected; private operator review required');
    if(['sync','sync_balance','sync_transactions'].includes(body.action)) {
+    if(pendingReconnect(doc)?.item_id===item.id)return reply({error:'Link session already in progress'},400);
+    if(healthBlocked(item))return reply({error:'Plaid Production: '+(Number(item.connection_health?.retry_after)>Date.now()?'RATE_LIMIT':item.connection_health?.code==='ITEM_LOCKED'?'ITEM_LOCKED':'ITEM_LOGIN_REQUIRED')},400);
+    const before=structuredClone(item);
+    try{
     const access_token=await crypt(item.token,true);
     // Legacy timestamps are copied once before either independent refresh.
     // A transaction-only refresh must never make cached bank balances appear fresh.
@@ -205,6 +234,15 @@ Deno.serve(async req=>{
     // Keep the combined timestamp compatible with older clients, but never
     // advance it for a transaction-only call.
     if(body.action!=='sync_transactions')item.synced_at=item.balance_synced_at;
+    if(item.connection_health&&Date.parse(item.balance_synced_at)>=item.connection_health.observed_at&&Date.parse(item.transactions_synced_at)>=item.connection_health.observed_at)delete item.connection_health;
+    }catch(e){
+     // Fail atomically: restore the complete previous cache, adding only health metadata.
+     if(noteHealth(before,providerCode(e))){
+      doc.items[doc.items.indexOf(item)]=before;
+      await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
+     }
+     throw e;
+    }
    } else if(body.action==='map' || body.action==='review') {
     const moneyRow=(await db('mara_money_data?user_id=eq.'+user.id))[0];
     if(!moneyRow)throw Error('Create a bucket first');
