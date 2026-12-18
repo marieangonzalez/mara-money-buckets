@@ -75,7 +75,7 @@ Deno.serve(async req=>{
   // Financial import needs its own explicit capability in addition to review.
   if(body.action==='list'){
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
-   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_merchant_rules:pilotQuick,pilot_calendar_atomic:pilotQuick,pilot_transfer_atomic:pilotQuick,pilot_split_sync:true});
+   return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_reconnect:true,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_merchant_rules:pilotQuick,pilot_calendar_atomic:pilotQuick,pilot_transfer_atomic:pilotQuick,pilot_split_sync:true});
   }
   if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:((!pilotConnect && !['reconnect','finish_reconnect','cancel_link'].includes(body.action)) || !['link','cancel_link','exchange','reconnect','finish_reconnect','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
