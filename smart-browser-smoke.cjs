@@ -645,7 +645,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
 
     assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
     assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
-    assert.match(await page.locator('#home-summary').innerText(),/Dinero que falta reservar/);
+    assert.match(await page.locator('#home-summary').innerText(),/Pagos de los próximos 7 días/);
+    assert.match(await page.locator('#home-summary').innerText(),/Excedente para otras metas/);
+    assert.equal(await page.locator('.home-details').getByText('Dinero que falta reservar según registros',{exact:true}).isHidden(),true);
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     await page.locator('.home-details > summary').click();
