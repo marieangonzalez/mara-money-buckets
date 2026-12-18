@@ -661,3 +661,22 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .daily-income-card .daily-transfer-review{display:block;font-size:.76rem;min-height:40px;margin:5px 0 0;padding:5px 9px;text-align:left;max-width:100%;white-space:normal}
 .daily-income-card .daily-completed{margin-top:8px;border-top:1px solid #efe5f1}
 .daily-income-card .daily-completed summary{color:#326d50}
+
+/* Home: time-sensitive cash needs and compact, neutral summaries. */
+.smart-home .home-reserve-card{background:#fff;border:1px solid #e7d8eb;border-radius:14px;padding:14px;margin:8px 0;display:grid;gap:10px;text-align:left}
+.smart-home .home-reserve-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.smart-home .home-reserve-heading span,.smart-home .home-reserve-split span{display:block;color:#67596e;font-size:.82rem}
+.smart-home .home-reserve-heading strong{display:block;font-size:1.6rem;color:#542762;line-height:1.3}
+.smart-home .home-reserve-heading small{font-size:.75rem;color:#67596e;text-align:right}
+.smart-home .home-reserve-card progress{width:100%;height:8px;accent-color:#7b4995}
+.smart-home .home-reserve-split{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.smart-home .home-reserve-split b{font-size:1.1rem;color:#4b285a}
+.smart-home .home-reserve-today{border-top:1px solid #e7d8eb;padding-top:8px;display:grid;gap:3px;font-size:.82rem;color:#67596e}
+.smart-home .home-reserve-today[data-urgent=true]{color:#91410e}
+.smart-home .home-reserve-card>a{display:flex;min-height:36px;align-items:center;width:fit-content;font-size:.85rem}
+.smart-home .home-money-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.smart-home .home-money-grid .smart-tile{min-width:0;padding:9px;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:space-between;gap:5px}
+.smart-home .home-money-grid .smart-tile span{font-size:.75rem}
+.smart-home .home-money-grid .smart-tile strong{font-size:1rem}
+.smart-home .home-money-caption{font-size:.75rem;color:#67596e;margin:0 0 6px;text-align:left}
+@media(max-width:420px){.smart-home .home-money-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-home .home-money-grid .smart-tile:first-child{grid-column:1/-1;flex-direction:row;align-items:center}}

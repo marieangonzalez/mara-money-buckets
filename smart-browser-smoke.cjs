@@ -167,7 +167,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.deepEqual(guidance.result,['overdue','unassigned','tax','ownAccount','setup','recordBills','personalRole','review']);
     assert.equal(guidance.unchanged,true);
     assert.equal(await page.locator('#home-diagnosis').getAttribute('data-status'),'incomplete');
-    assert.match(await page.locator('#home-summary').innerText(),/Por revisar/);
+    assert.match(await page.locator('#home-summary').innerText(),/Por verificar/);
     const diagnoses=await page.evaluate(()=>{
       const original=JSON.stringify(state),d=smartDashboard(state,localDay());
       const billData={...state,bills:[{due:localDay(),account:1}]};
@@ -645,7 +645,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
 
     assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
     assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
-    assert.match(await page.locator('#home-summary').innerText(),/Dinero que falta reservar/);
+    assert.match(await page.locator('#home-summary').innerText(),/Pagos de los próximos 7 días/);
+    assert.match(await page.locator('#home-summary').innerText(),/Excedente para otras metas/);
+    assert.equal(await page.locator('.home-details').getByText('Dinero que falta reservar según registros',{exact:true}).isHidden(),true);
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     await page.locator('.home-details > summary').click();
