@@ -96,6 +96,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(dailyGroup.taxBill,false);
     assert.equal(await page.locator('#home-daily-income').isVisible(),true);
     assert.match(await page.locator('#daily-income-label').innerText(),/Ingresos registrados del día/);
+    await page.evaluate(()=>{
+      const data=extendAccounts(initial(),['Origen','Destino']);
+      const today=localDay();
+      paintDailyIncome(data,{day:today,total:15000,registered:10000,prepared:5000,connected:1,selections:[],rows:[],moves:[{source:0,destination:1,pending:6000,prepared:3000}],funding:[{source:0,destination:1,status:'limited',covered:2500}]},false);
+    });
+    const dailyTransferText=await page.locator('#daily-income-moves').innerText();
+    assert.match(dailyTransferText,/Transferencias pendientes/);
+    assert.match(dailyTransferText,/Reparto por confirmar/);
+    assert.match(dailyTransferText,/Saldo para este reparto/);
+    assert.equal(await page.locator('#daily-income-moves a[href="#moves"]').count(),1);
+    assert.equal(await page.locator('#daily-income-moves li').count(),2);
+    await page.evaluate(()=>renderDailyIncome());
     const beforeSetup=await page.evaluate(()=>JSON.stringify(state));
     await page.evaluate(()=>smartOpen());
     assert.equal(await page.locator('#smart-modal #smart-detail-products').isVisible(),true,'Business questions must be inside Smart Setup');

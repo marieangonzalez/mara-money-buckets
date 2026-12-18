@@ -3534,7 +3534,8 @@ function redistributionBankContext(){
  return bankUnavailableBuckets.length?{items:[{status:'unavailable',accounts:bankUnavailableBuckets.map(bucket=>({bucket}))}],now:Date.now()}:null;
 }
 function preventiveFreshnessKey(day,bank){
- return JSON.stringify([day,bank?bank.items.map(item=>[item.status,bankBalanceStamp(item),Number.isFinite(Date.parse(bankBalanceStamp(item)))&&Date.parse(bankBalanceStamp(item))<=bank.now&&bank.now-Date.parse(bankBalanceStamp(item))<=86400000]):null]);
+ const fresh=stamp=>Number.isFinite(Date.parse(stamp))&&Date.parse(stamp)<=bank.now&&bank.now-Date.parse(stamp)<=86400000;
+ return JSON.stringify([day,bank?bank.items.map(item=>[item.status,bankBalanceStamp(item),fresh(bankBalanceStamp(item)),bankTransactionStamp(item),fresh(bankTransactionStamp(item))]):null]);
 }
 let preventiveLastKey='';
 function refreshPreventiveFreshness(){
@@ -3883,6 +3884,60 @@ function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d
   (focus&&focus.getClientRects().length?focus:panel.querySelector('summary'))?.focus({preventScroll:true});
  }
 }
+// Compare already-registered transfers with current evidence. A bank total is
+// never added to recorded cash, nor is a prepared receipt treated as spendable.
+function dailyTransferCoverage(data,doc,moves,day,today,now){
+ const pending=moves.filter(m=>m.pending>0),items=doc.items||[];
+ if(!pending.length)return [];
+ const future=[data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>today));
+ const cfg=data.smartFinance,linked=i=>items.flatMap(item=>(item.accounts||[]).filter(a=>a.bucket===i).map(a=>({item,a})));
+ const freshTx=item=>{const t=Date.parse(bankTransactionStamp(item));return Number.isFinite(t)&&Number.isFinite(now)&&t<=now&&now-t<=86400000;};
+ const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
+ const forecast=billForecast(data.bills,posted,data.removedAccounts||[],today,Math.min(billSoonDays,cfg?.horizon||billSoonDays));
+ const coupled=coupleLedger(data.coupleFinances||[]).locations;
+ const unassigned=forecast.accounts.some(g=>g.inactive&&g.required>0)||(coupled.get(null)?.balance||0)>0;
+ const allOut=data.accounts.map(()=>0),individual=new Map();
+ for(const r of data.entries)if(!r.archived)for(let i=0;i<r.parts.length;i++)if(pendingTransfer(r,i)){
+  allOut[r.source]+=r.parts[i];
+  if(r.day===day&&!r.external){
+   const key=r.source+':'+i,amounts=individual.get(key)||new Set();amounts.add(r.parts[i]);individual.set(key,amounts);
+  }
+ }
+ const rows=pending.map(m=>{
+  const src=redistributionBankLimit(data,m.source,items,now),dst=redistributionBankLimit(data,m.destination,items,now);
+  const l=linked(m.source),target=linked(m.destination),rule=cfg?.rules.find(r=>r.account===m.source);
+  const goal=(data.goalPlan?.items||[]).some(g=>g.account===m.source&&(g.amount>0||g.funded>0));
+  let status='check';
+  if(future||unassigned||!cfg)status='review';
+  else if(!['income','responsibilities','personal'].includes(rule?.role)||goal)status='protected';
+  else if(src.kind!=='bank'||dst.kind!=='bank')status=src.kind!=='bank'?src.kind:dst.kind;
+  else if(!freshTx(l[0].item)||!freshTx(target[0].item))status='stale';
+  else{
+   const amounts=individual.get(m.source+':'+m.destination)||new Set();
+   // Look for an already posted or held debit with an individual or grouped
+   // pending amount. A match is only a reason to review, never proof.
+   const possible=(l[0].item.transactions||[]).some(t=>t.account_id===l[0].a.account_id&&!t.removed&&t.iso_currency_code==='USD'&&Number.isFinite(t.amount)&&t.amount>0&&billDay(t.date)&&t.date>=day&&t.date<=today&&(Math.round(t.amount*100)===m.pending||amounts.has(Math.round(t.amount*100)))&&t.reconciliation?.kind!=='expense');
+   if(possible)status='possible';
+  }
+  return {source:m.source,destination:m.destination,pending:m.pending,status,covered:null};
+ });
+ for(const source of new Set(rows.map(r=>r.source))){
+  const group=rows.filter(r=>r.source===source),rule=cfg?.rules.find(r=>r.account===source);
+  if(!group.some(r=>r.status==='check'))continue;
+  const evidence=redistributionBankLimit(data,source,items,now);
+  const floor=Math.max(rule?.target||0,(rule?.protected||0)+(forecast.accounts.find(g=>g.account===source)?.required||0)+subBucketExtra(data,source,forecast.rows)+(coupled.get(source)?.balance||0));
+  // Other days, excluded allocations (including IVU), and possible already
+  // executed routes retain their commitments before these rows are evaluated.
+  const other=Math.max(0,allOut[source]-sum(group.filter(r=>r.status==='check').map(r=>r.pending)));
+  let available=Math.max(0,Math.min(posted[source],evidence.limit)-floor-other);
+  for(const row of group){
+   if(row.status!=='check')continue;
+   row.covered=Math.min(row.pending,available);available-=row.covered;
+   row.status=row.covered===row.pending?'covered':'limited';
+  }
+ }
+ return rows;
+}
 // Read-only daily overview. Keep each receipt individually reconcilable even
 // though the customer sees a single daily total and confirms one batch.
 function dailyIncomeOverview(data,doc,day,today,now,quick,adaptiveEntry,enabled=true){
@@ -3922,6 +3977,7 @@ function dailyIncomeOverview(data,doc,day,today,now,quick,adaptiveEntry,enabled=
   const due=i=>(data.bills||[]).filter(b=>b.account===i&&b.due).map(b=>b.due).sort()[0]||'9999-12-31';
   return due(a.destination).localeCompare(due(b.destination))||priority(b.destination)-priority(a.destination)||a.source-b.source||a.destination-b.destination;
  });
+ out.funding=dailyTransferCoverage(data,doc,out.moves,day,today,now);
  return out;
 }
 let dailyIncomeTicket=null,dailyIncomeOwner=null,dailyIncomeGeneration=0;
@@ -3932,7 +3988,17 @@ function paintDailyIncome(data,overview,canPrepare){
  el('daily-income-meta').textContent=p.prepared?money(p.registered)+' registrados · '+money(p.prepared)+' por confirmar':p.connected?'Solo ingresos ya registrados':'Sin datos bancarios consultados; solo tus registros';
  el('daily-income-note').textContent=[p.stale?'Hay movimientos bancarios por actualizar.':null,p.excluded?p.excluded+' cobro(s) requieren revisión individual.':null,p.extra?'Hay más cobros; se preparará el siguiente grupo después de confirmar este.':null,p.prepared&&p.day!==localDay()?'Para días anteriores se usan los porcentajes base.':null].filter(Boolean).join(' ');
  const list=el('daily-income-moves');
- list.innerHTML=p.moves.length?'<h4>Transferencias sugeridas</h4><ul>'+p.moves.map(r=>'<li><div><b>'+safe(data.accounts[r.destination])+'</b><small>Desde '+safe(data.accounts[r.source])+(r.pending&&r.prepared?' · '+money(r.pending)+' ya pendiente':r.pending?' · Ya pendiente':' · Por preparar')+'</small></div><strong>'+money(r.pending+r.prepared)+'</strong></li>').join('')+'</ul><p class="smart-muted">Verifica el disponible en el banco antes de transferir. No se moverá dinero automáticamente.</p>':p.total?'<p class="smart-muted">No hay transferencias pendientes o preparadas de ese día.</p>':'';
+ const pending=p.moves.filter(r=>r.pending),prepared=p.moves.filter(r=>r.prepared);
+ const label=r=>'<div><b>'+safe(data.accounts[r.destination])+'</b><small>Desde '+safe(data.accounts[r.source])+'</small>';
+ const reviewText={possible:'Posible salida ya realizada · revisa en Banca',stale:'Actualiza saldos y movimientos',manual:'Cuenta sin saldo bancario vinculado',missing:'Saldo bancario no disponible',review:'Revisa cuentas o registros',protected:'Reservas protegidas · revisar antes de mover'};
+ const coverage=r=>{
+  const f=p.funding.find(x=>x.source===r.source&&x.destination===r.destination);
+  const msg=f?.status==='covered'?'Saldo suficiente según registros y banco':f?.status==='limited'?'Saldo para este reparto: '+money(f.covered):reviewText[f?.status]||'Saldo por verificar';
+  return '<small class="daily-funding" data-status="'+safe(f?.status||'review')+'">'+safe(msg)+'</small>';
+ };
+ list.innerHTML=(pending.length?'<h4>Transferencias pendientes · '+money(sum(pending.map(r=>r.pending)))+'</h4><ul>'+pending.map(r=>'<li>'+label(r)+coverage(r)+'</div><strong>'+money(r.pending)+'</strong></li>').join('')+'</ul><p class="smart-muted">Son importes ya registrados. Comprueba que no los hayas transferido antes.</p><a class="daily-transfer-link" href="#moves" data-finance-link>Ver transferencias pendientes</a>':'')+
+  (prepared.length?'<h4>Reparto por confirmar · '+money(sum(prepared.map(r=>r.prepared)))+'</h4><ul>'+prepared.map(r=>'<li>'+label(r)+'</div><strong>'+money(r.prepared)+'</strong></li>').join('')+'</ul><p class="smart-muted">Confirma los ingresos primero; todavía no son transferencias pendientes.</p>':'')+
+  (!pending.length&&!prepared.length&&p.total?'<p class="smart-muted">No hay transferencias pendientes o preparadas de ese día.</p>':'');
  el('daily-income-confirm').hidden=!canPrepare||!p.selections.length;
  el('daily-income-confirm').disabled=bankBusy||cloudPending||cloudInFlight||cloudWriting||cloudFailed||cloudConflict;
  el('daily-income-confirm').textContent='Revisar y confirmar '+money(p.prepared);
@@ -3952,7 +4018,7 @@ function renderDailyIncome(){
  if(dailyIncomeOwner!==owner){dailyIncomeOwner=owner;date.value=today;el('daily-income-status').textContent='';el('daily-income-breakdown').open=false;}
  panel.hidden=false;date.max=today;
  if(!billDay(date.value)||date.value>today)date.value=today;
- const day=date.value,context=redistributionBankContext(),doc=context?source:{items:[]};
+ const day=date.value,context=redistributionBankContext(),doc={items:context?.items||[]};
  const canPrepare=!!context&&bankCanQuick()&&bankAssistanceMode()!=='manual';
  const basic=dailyIncomeOverview(financial,doc,day,today,Date.now(),null,null,false);
  paintDailyIncome(financial,basic,false);
