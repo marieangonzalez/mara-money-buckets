@@ -161,7 +161,7 @@ const ruleRequest={action:'review',kind:'merchant_rule',key:merchantKey,choice:{
 const ruleCalls=calls.length;
 assert.equal((await call(ruleRequest,b.access_token)).status,403);
 assert.equal((await call({...ruleRequest,money_revision:'2000-01-01'})).status,400);
-const createdRule=await call(ruleRequest);assert.equal(createdRule.status,200,JSON.stringify(createdRule.data));
+const createdRule=await call(ruleRequest);assert.equal(createdRule.status,200,JSON.stringify({response:createdRule.data,itemIds:(await call({action:'list'})).data.items.map(i=>i.id),requestedItem:map.item_id}));
 assert.deepEqual((await call({action:'list'})).data.merchant_rules,[{key:merchantKey,kind:'expense',category:'Salud'}]);
 assert.equal((await call(ruleRequest)).status,400,'Stale device cannot overwrite rule');
 const editedRule=await call({...ruleRequest,expected:createdRule.data.merchant_rules[0],choice:{kind:'expense',category:'Transporte'},transaction_id:null});
