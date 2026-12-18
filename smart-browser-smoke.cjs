@@ -81,6 +81,19 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const manual=dailyIncomeOverview(d,doc,day,day,now,quick,null,false);
       return {total:p.total,prepared:p.prepared,count:p.selections.length,moves:p.moves,unchanged:before===JSON.stringify([d,doc]),recordedTotal:recorded.total,recordedPrepared:recorded.prepared,recordedPending:recorded.moves.reduce((n,r)=>n+r.pending,0),stale:stale.total,staleFlag:stale.stale,manual:manual.total,dec:yearEndTaxPlanning(d,day),jan:yearEndTaxPlanning(d,'2027-01-01'),taxBill:yearEndTaxPlanning({...d,smartFinance:{...d.smartFinance,rules:[...d.smartFinance.rules,{account:4,role:'tax'}]},bills:[{account:4,due:'2026-12-20'}]},day)};
     });
+    const groupedBankTransfer=await page.evaluate(async()=>{
+      const q=await import('./bank-reconciliation-draft.mjs'),day='2026-12-16',now=Date.parse(day+'T15:00:00Z');
+      const d=extendAccounts(initial(),['Negocio','Responsabilidades','Personal','IVU']);
+      d.smartSchema=3;d.rates=[2000,6000,2000,0];d.smartFinance={...state.smartFinance,allocationMode:'split',rules:['income','responsibilities','personal','ivu'].map((role,account)=>({role,account,target:null,protected:0,priority:50}))};
+      d.entries=[1,2].map(()=>({day,amount:5000,source:0,rates:[2000,6000,2000,0],parts:[1000,3000,1000,0],done:[false,false,false,false]}));
+      const accounts=d.accounts.slice(0,2).map((bucketName,bucket)=>({bucket,bucketName,account_id:'group-account-'+bucket,type:'depository',balances:{iso_currency_code:'USD'}}));
+      const tx=(id,amount,account,primary)=>({transaction_id:id,name:'Transferencia',amount,account_id:accounts[account].account_id,date:day,iso_currency_code:'USD',personal_finance_category:{primary}});
+      const doc={items:[{id:'bank',status:'connected',transactions_synced_at:day+'T14:00:00Z',accounts,transactions:[tx('out',60,0,'TRANSFER_OUT'),tx('in',-60,1,'TRANSFER_IN')]}]};
+      const plan=q.bankTransferPlan(doc,d,{item_id:'bank',transaction_id:'out'},day,bankQuickPreviewIds(d),now);
+      const receipts=plan.doc.items[0].transactions.map(t=>t.reconciliation);
+      return {kind:plan.preview.kind,count:plan.preview.members.length,validated:receipts.every(r=>bankGroupReceiptCurrent(r,plan.money)&&q.bankLinkCurrent(r,plan.money)),notDuplicated:plan.money.entries.length===2&&plan.money.manualTransfers.length===0,otherPending:plan.money.entries.every(r=>!r.done[2])};
+    });
+    assert.deepEqual(groupedBankTransfer,{kind:'allocation-group-pending',count:2,validated:true,notDuplicated:true,otherPending:true});
     assert.equal(dailyGroup.total,13985);
     assert.equal(dailyGroup.prepared,13985);
     assert.equal(dailyGroup.count,2);
