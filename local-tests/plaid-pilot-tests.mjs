@@ -136,6 +136,7 @@ assert.equal((await call({...map,money_revision:'2000-01-01'})).status,400);
 assert.equal((await call({...map,bucket_name:'Incorrecto'})).status,400);
 env.PLAID_PILOT_CONNECT_ENABLED='false';
 assert.equal((await call({action:'link'})).status,403,'New connections remain disabled');
+assert.equal((await call({action:'list'})).data.pilot_reconnect,true);
 const cancelledReconnect=await call({action:'reconnect',item_id:map.item_id});
 assert.equal(cancelledReconnect.status,200);
 assert.equal((await call({action:'cancel_link',session_id:cancelledReconnect.data.session_id},b.access_token)).status,403);
