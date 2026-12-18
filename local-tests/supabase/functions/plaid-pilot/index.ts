@@ -77,12 +77,13 @@ Deno.serve(async req=>{
    const rows=await db('bank_production_state?user_id=eq.'+user.id);
    return reply({...sanitized(rows[0]?.document || {items:[]}),pilot_read_only:!pilotConnect,pilot_connect:pilotConnect,pilot_max_items:policy.max,pilot_map:pilotMap,pilot_review:pilotReview,pilot_quick_review:pilotQuick,pilot_merchant_rules:pilotQuick,pilot_calendar_atomic:pilotQuick,pilot_transfer_atomic:pilotQuick,pilot_split_sync:true});
   }
-  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:((!pilotConnect && !['reconnect','finish_reconnect'].includes(body.action)) || !['link','cancel_link','exchange','reconnect','finish_reconnect','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
+  if(body.action==='review'?!pilotReview:body.action==='map'?!pilotMap:((!pilotConnect && !['reconnect','finish_reconnect','cancel_link'].includes(body.action)) || !['link','cancel_link','exchange','reconnect','finish_reconnect','sync','sync_balance','sync_transactions','disconnect'].includes(body.action)))return reply({error:'Pilot action disabled'},403);
   let rows=await db('bank_production_state?user_id=eq.'+user.id);
   if(!rows.length) {await db('bank_production_state?on_conflict=user_id','POST',{user_id:user.id});rows=await db('bank_production_state?user_id=eq.'+user.id);}
   const row=rows[0],doc=row.document;
   if(body.action==='cancel_link') {
    if(!doc.link || doc.link.session_id!==body.session_id)throw Error('Link session unavailable');
+   if(!pilotConnect && doc.link.mode!=='update')return reply({error:'Pilot action disabled'},403);
    delete doc.link;
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply(sanitized(doc));
@@ -157,8 +158,7 @@ Deno.serve(async req=>{
    delete doc.link;
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply(sanitized(doc));
-  }
-  if(body.action==='exchange') {
+  } else if(body.action==='exchange') {
    if(typeof body.public_token!=='string' || !body.public_token.startsWith('public-production-'))throw Error('Production public token required');
    if(!doc.link || body.session_id!==doc.link.session_id || Date.now()>doc.link.expires)throw Error('Link expired or consumed');
    if(doc.link.mode==='update')throw Error('Update mode cannot exchange a public token');
