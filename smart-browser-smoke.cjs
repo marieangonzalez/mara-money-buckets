@@ -804,6 +804,42 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
     assert.match(await page.locator('#bank-connected-summary').textContent(),/Banco ficticio/);
     assert.match(await page.locator('#bank-connected-summary').textContent(),/1 cuentas · 1 movimientos/);
+    const reconnectUI=await page.evaluate(async()=>{
+      const priorAccess=bankAccess,priorClient=cloudClient,priorData=bankData,priorPlaid=window.Plaid,priorLink=bankLink,priorSession=sessionStorage.getItem('msb-plaid-oauth'),before=JSON.stringify(state),calls=[];
+      let handlers,opened=0;
+      try{
+        bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:false,reconnect:false};
+        renderBank(priorData);
+        const hiddenOnLegacy=!document.querySelector('[data-bank-action="reconnect"]');
+        bankAccess.reconnect=true;renderBank(priorData);
+        const visibleExisting=!!document.querySelector('[data-bank-action="reconnect"]');
+        const allowed=bankLinkSessionAllowed({update_mode:true,item_id:'fixture'});
+        const newAllowed=bankLinkSessionAllowed({update_mode:false});
+        const missingId=bankLinkSessionAllowed({update_mode:true});
+        window.Plaid={create:options=>{handlers=options;return {open:()=>{opened++;},destroy:()=>{}};}};
+        cloudClient={functions:{invoke:async(name,{body})=>{
+          calls.push({...body});
+          if(body.action==='reconnect')return {data:{link_token:'fixture-link',session_id:'fixture-session',item_id:'fixture',update_mode:true,redirect_uri:location.origin+location.pathname}};
+          if(['finish_reconnect','cancel_link'].includes(body.action))return {data:priorData};
+          throw Error('Unexpected call '+body.action);
+        }}};
+        let blocked=false;try{await bankRequest({action:'link'});}catch{blocked=true;}
+        await reconnectBank('fixture');
+        handlers.onSuccess('unused-public-token',{});
+        await new Promise(resolve=>setTimeout(resolve,0));
+        await reconnectBank('fixture');
+        handlers.onExit();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        return {hiddenOnLegacy,visibleExisting,allowed,newAllowed,missingId,blocked,opened,calls,unchanged:before===JSON.stringify(state)};
+      }finally{
+        bankLink?.destroy();bankLink=priorLink;window.Plaid=priorPlaid;cloudClient=priorClient;bankAccess=priorAccess;
+        if(priorSession===null)sessionStorage.removeItem('msb-plaid-oauth');else sessionStorage.setItem('msb-plaid-oauth',priorSession);
+        renderBank(priorData);
+      }
+    });
+    assert.ok(reconnectUI.hiddenOnLegacy&&reconnectUI.visibleExisting&&reconnectUI.allowed&&!reconnectUI.newAllowed&&!reconnectUI.missingId&&reconnectUI.blocked&&reconnectUI.unchanged);
+    assert.equal(reconnectUI.opened,2);
+    assert.deepEqual(reconnectUI.calls,[{action:'reconnect',item_id:'fixture'},{action:'finish_reconnect',session_id:'fixture-session',item_id:'fixture'},{action:'reconnect',item_id:'fixture'},{action:'cancel_link',session_id:'fixture-session'}]);
     const comparisons=await page.evaluate(()=>{
       const snapshot=JSON.stringify(state),day=localDay();
       const fixture={...state,opening:state.accounts.map((_,i)=>i===0?8000:0),entries:[],expenses:[],manualTransfers:[]};
