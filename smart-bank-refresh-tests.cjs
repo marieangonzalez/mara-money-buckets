@@ -37,11 +37,13 @@ const model=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\nretur
  assert.equal(model.bankBalanceStamp(separate),old);
  assert.equal(model.bankTransactionStamp(separate),stamp);
  assert.equal(model.bankBalanceStamp({...separate,balance_synced_at:null}),null);
- const diagnostics=[];
- const failureResult=await model.refreshConnectedBanks({request:async b=>{if(b.action==='sync_balance'){const e=Error('fixture');e.bankSyncReason=await model.readBankSyncError({context:{status:400,clone:()=>({json:async()=>({error:'Plaid Production: ITEM_LOGIN_REQUIRED'})})}},null);throw e;}return split;},canSync:()=>true,isCurrent:()=>true,onData:()=>{},itemId:'A',onFailure:f=>diagnostics.push(f)});
- assert.equal(failureResult.balances,0);assert.equal(failureResult.transactions,1);
+ const diagnostics=[],diagnosticCalls=[];
+ const failureResult=await model.refreshConnectedBanks({request:async b=>{diagnosticCalls.push(b.action);if(b.action==='sync_balance'){const e=Error('fixture');e.bankSyncReason=await model.readBankSyncError({context:{status:400,clone:()=>({json:async()=>({error:'Plaid Production: ITEM_LOGIN_REQUIRED'})})}},null);throw e;}return split;},canSync:()=>true,isCurrent:()=>true,onData:()=>{},itemId:'A',onFailure:f=>diagnostics.push(f)});
+ assert.equal(failureResult.balances,0);assert.equal(failureResult.transactions,0);
+ assert.deepEqual(diagnosticCalls,['list','sync_balance','list'],'Authentication failures stop both requests for that bank');
  assert.equal(diagnostics.length,1);assert.equal(diagnostics[0].action,'sync_balance');
- assert.equal(diagnostics[0].reason,'Plaid: ITEM_LOGIN_REQUIRED');
+ assert.match(diagnostics[0].reason,/volver a conectar/);
+ assert.equal(model.linkedBucketEvidence(data,0,[{...items[0],connection_health:{code:'ITEM_LOGIN_REQUIRED',needs_reconnect:true}}],now).status,'stale');
  assert.equal(model.bankSyncErrorLabel('access-token-private',400),'Solicitud rechazada (HTTP 400).');
  assert.equal(await model.readBankSyncError({context:{status:503,clone:()=>({json:async()=>{throw Error('fixture')}})}},null),'Solicitud rechazada (HTTP 503).');
  console.log('30 comprobaciones de actualización bancaria y evidencia superadas');
