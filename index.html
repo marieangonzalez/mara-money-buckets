@@ -3938,9 +3938,80 @@ function dailyTransferCoverage(data,doc,moves,day,today,now){
  }
  return rows;
 }
+// Read-only daily reconciliation. Only use the same exact two-leg plan
+// as Banca, and never suggest a new financial transfer from the dashboard.
+function dailyTransferReviewCandidates(data,doc,day,today,now,quick,moves){
+ const routes=new Map();
+ for(const r of moves.filter(r=>r.pending>0)){
+  const amounts=new Set([r.pending]);
+  for(const e of data.entries)if(e.day===day&&!e.external&&e.source===r.source&&pendingTransfer(e,r.destination))amounts.add(e.parts[r.destination]);
+  if(!routes.has(r.source))routes.set(r.source,new Set());
+  for(const amount of amounts)routes.get(r.source).add(amount);
+ }
+ if(!routes.size)return [];
+ const candidates=[];
+ for(const item of doc.items||[]){
+  const stamp=Date.parse(bankTransactionStamp(item));
+  if(item.status!=='connected'||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)continue;
+  for(const t of item.transactions||[]){
+   if(t.pending||t.removed||t.recorded||t.reconciliation||t.decision&&t.decision!=='review'||t.iso_currency_code!=='USD'||!Number.isFinite(t.amount)||t.amount<=0||!billDay(t.date)||t.date<day||t.date>today||Date.parse(t.date)-Date.parse(day)>3*86400000)continue;
+   const a=(item.accounts||[]).find(a=>a.account_id===t.account_id);
+   if(!a||!routes.get(a.bucket)?.has(Math.round(t.amount*100)))continue;
+   if(t.personal_finance_category?.primary!=='TRANSFER_OUT'&&!/\b(transfer|transferencia|traspaso|xfer)\b/i.test(String(t.name||'').normalize('NFKC')))continue;
+   candidates.push({item_id:item.id,transaction_id:t.transaction_id});
+  }
+ }
+ // Avoid unbounded repeated planning on unusually large imports.
+ if(candidates.length>30)return [];
+ const proposed=[];
+ for(const request of candidates){
+  try{
+   const plan=quick.bankTransferPlan(doc,data,request,today,bankQuickPreviewIds(data),now),p=plan.preview;
+   if(!['allocation-pending','allocation-group-pending'].includes(p.kind))continue;
+   const members=data.entries.flatMap((r,i)=>pendingTransfer(r,p.destination)&&plan.money.entries[i]?.done?.[p.destination]?[i]:[]);
+   if(!members.length||members.some(i=>data.entries[i].day!==day||data.entries[i].source!==p.source||data.entries[i].external||data.entries[i].ivu)||sum(members.map(i=>data.entries[i].parts[p.destination]))!==p.amount)continue;
+   proposed.push({request,preview:p,members});
+  }catch{/* Keep stale, incomplete and ambiguous transfers in Banca. */}
+ }
+ // Two different bank pairs must never be offered for the same allocation,
+ // including pairs with different posting dates.
+ return proposed.filter((r,i)=>!proposed.some((x,j)=>i!==j&&(x.preview.destination===r.preview.destination&&x.members.some(m=>r.members.includes(m))||x.preview.inItem===r.preview.inItem&&x.preview.inTx===r.preview.inTx||x.preview.outItem===r.preview.outItem&&x.preview.outTx===r.preview.outTx)));
+}
+function dailyCompletedAllocations(data,doc,day,quick,eligible){
+ const rows=new Map(),legs=new Map(),verified=new Set();
+ // Only mark a recorded allocation bank-linked if both active, reciprocal
+ // receipts still match the actual bank transactions and financial history.
+ if(quick)for(const item of doc.items||[]){
+  if(item.status!=='connected')continue;
+  for(const t of item.transactions||[]){
+   const r=t.reconciliation;
+   if(!r||!['allocation-transfer','allocation-group'].includes(r.kind)||t.decision!=='linked'||t.pending||t.removed||t.iso_currency_code!=='USD'||!Number.isFinite(t.amount)||Math.round(Math.abs(t.amount)*100)!==r.amount||t.date!==r.day||(t.amount<0?'inflow':'outflow')!==r.direction||!quick.bankLinkCurrent(r,data))continue;
+   const a=(item.accounts||[]).find(a=>a.account_id===t.account_id);
+   if(a?.bucket!==r.account||a.bucketName!==r.bucketName)continue;
+   const source=r.kind==='allocation-group'?r.source:data.entries.find(e=>e.bankMovementId===r.movementId)?.source;
+   if(r.account!==(r.direction==='outflow'?source:r.destination))continue;
+   const members=r.kind==='allocation-group'?r.members:[{movementId:r.movementId,amount:r.amount}];
+   const key=JSON.stringify([r.kind,source,r.destination,r.day,r.amount,members]);
+   const group=legs.get(key)||{inflow:0,outflow:0,destination:r.destination,members};
+   group[r.direction]++;legs.set(key,group);
+  }
+ }
+ for(const g of legs.values())if(g.inflow===1&&g.outflow===1)for(const m of g.members)verified.add(JSON.stringify([m.movementId,g.destination]));
+ for(const e of data.entries){
+  if(e.archived||e.external||e.day!==day||!eligible(e.source))continue;
+  for(let i=0;i<e.parts.length;i++){
+   if(i===e.source||!eligible(i)||!e.parts[i]||!e.done?.[i]||e.cancelled?.includes(i))continue;
+   const key=e.source+':'+i,r=rows.get(key)||{source:e.source,destination:i,completed:0,linked:0};
+   r.completed+=e.parts[i];
+   if(verified.has(JSON.stringify([e.bankMovementId,i])))r.linked+=e.parts[i];
+   rows.set(key,r);
+  }
+ }
+ return [...rows.values()];
+}
 // Read-only daily overview. Keep each receipt individually reconcilable even
 // though the customer sees a single daily total and confirms one batch.
-function dailyIncomeOverview(data,doc,day,today,now,quick,adaptiveEntry,enabled=true){
+function dailyIncomeOverview(data,doc,day,today,now,quick,adaptiveEntry,enabled=true,transferEnabled=false){
  const eligible=i=>Number.isInteger(i)&&i>=0&&i<data.accounts.length&&!data.removedAccounts?.includes(i)&&!['managed','ivu'].includes(data.smartFinance?.rules.find(r=>r.account===i)?.role);
  const ownEntries=data.entries.filter(r=>!r.archived&&!r.external&&r.day===day&&eligible(r.source));
  const registered=sum(ownEntries.map(r=>r.amount-(r.ivu?.amount||0)));
@@ -3978,9 +4049,11 @@ function dailyIncomeOverview(data,doc,day,today,now,quick,adaptiveEntry,enabled=
   return due(a.destination).localeCompare(due(b.destination))||priority(b.destination)-priority(a.destination)||a.source-b.source||a.destination-b.destination;
  });
  out.funding=dailyTransferCoverage(data,doc,out.moves,day,today,now);
+ out.completed=dailyCompletedAllocations(data,doc,day,quick,eligible);
+ out.detected=transferEnabled&&quick?dailyTransferReviewCandidates(data,doc,day,today,now,quick,out.moves):[];
  return out;
 }
-let dailyIncomeTicket=null,dailyIncomeOwner=null,dailyIncomeGeneration=0;
+let dailyIncomeTicket=null,dailyTransferTickets=[],dailyIncomeOwner=null,dailyIncomeGeneration=0;
 function paintDailyIncome(data,overview,canPrepare){
  const p=overview;
  el('daily-income-amount').textContent=money(p.total);
@@ -3988,17 +4061,22 @@ function paintDailyIncome(data,overview,canPrepare){
  el('daily-income-meta').textContent=p.prepared?money(p.registered)+' registrados · '+money(p.prepared)+' por confirmar':p.connected?'Solo ingresos ya registrados':'Sin datos bancarios consultados; solo tus registros';
  el('daily-income-note').textContent=[p.stale?'Hay movimientos bancarios por actualizar.':null,p.excluded?p.excluded+' cobro(s) requieren revisión individual.':null,p.extra?'Hay más cobros; se preparará el siguiente grupo después de confirmar este.':null,p.prepared&&p.day!==localDay()?'Para días anteriores se usan los porcentajes base.':null].filter(Boolean).join(' ');
  const list=el('daily-income-moves');
- const pending=p.moves.filter(r=>r.pending),prepared=p.moves.filter(r=>r.prepared);
+ const pending=p.moves.filter(r=>r.pending),prepared=p.moves.filter(r=>r.prepared),completed=p.completed||[],detected=p.detected||[];
+ const disabled=bankBusy||cloudPending||cloudInFlight||cloudWriting||cloudFailed||cloudConflict;
+ const reviews=r=>detected.map((d,i)=>({...d,ticketIndex:i})).filter(d=>d.preview.source===r.source&&d.preview.destination===r.destination);
  const label=r=>'<div><b>'+safe(data.accounts[r.destination])+'</b><small>Desde '+safe(data.accounts[r.source])+'</small>';
  const reviewText={possible:'Posible salida ya realizada · revisa en Banca',stale:'Actualiza saldos y movimientos',manual:'Cuenta sin saldo bancario vinculado',missing:'Saldo bancario no disponible',review:'Revisa cuentas o registros',protected:'Reservas protegidas · revisar antes de mover'};
  const coverage=r=>{
+  const found=reviews(r);
+  if(found.length){const total=sum(found.map(d=>d.preview.amount));return '<small class="daily-funding" data-status="detected">Detectado en el banco: '+money(total)+(total<r.pending?' · Resto por verificar: '+money(r.pending-total):'')+'</small>'+found.map(d=>'<button type="button" class="secondary daily-transfer-review" data-daily-transfer="'+d.ticketIndex+'" '+(disabled?'disabled':'')+'>Revisar '+money(d.preview.amount)+(d.members.length>1?' · '+d.members.length+' repartos':'')+'</button>').join('');}
   const f=p.funding.find(x=>x.source===r.source&&x.destination===r.destination);
   const msg=f?.status==='covered'?'Saldo suficiente según registros y banco':f?.status==='limited'?'Saldo para este reparto: '+money(f.covered):reviewText[f?.status]||'Saldo por verificar';
   return '<small class="daily-funding" data-status="'+safe(f?.status||'review')+'">'+safe(msg)+'</small>';
  };
  list.innerHTML=(pending.length?'<h4>Transferencias pendientes · '+money(sum(pending.map(r=>r.pending)))+'</h4><ul>'+pending.map(r=>'<li>'+label(r)+coverage(r)+'</div><strong>'+money(r.pending)+'</strong></li>').join('')+'</ul><p class="smart-muted">Son importes ya registrados. Comprueba que no los hayas transferido antes.</p><a class="daily-transfer-link" href="#moves" data-finance-link>Ver transferencias pendientes</a>':'')+
   (prepared.length?'<h4>Reparto por confirmar · '+money(sum(prepared.map(r=>r.prepared)))+'</h4><ul>'+prepared.map(r=>'<li>'+label(r)+'</div><strong>'+money(r.prepared)+'</strong></li>').join('')+'</ul><p class="smart-muted">Confirma los ingresos primero; todavía no son transferencias pendientes.</p>':'')+
-  (!pending.length&&!prepared.length&&p.total?'<p class="smart-muted">No hay transferencias pendientes o preparadas de ese día.</p>':'');
+  (completed.length?'<details class="daily-completed"><summary>Repartos completados · '+money(sum(completed.map(r=>r.completed)))+'</summary><ul>'+completed.map(r=>'<li>'+label(r)+'<small>'+safe(r.linked===r.completed?'Conciliado con el banco':r.linked?money(r.linked)+' conciliados con el banco':'Marcado completado en tus registros')+'</small></div><strong>'+money(r.completed)+'</strong></li>').join('')+'</ul></details>':'')+
+  (!pending.length&&!prepared.length&&p.total?'<p class="smart-muted">No hay repartos pendientes de ese día.</p>':'');
  el('daily-income-confirm').hidden=!canPrepare||!p.selections.length;
  el('daily-income-confirm').disabled=bankBusy||cloudPending||cloudInFlight||cloudWriting||cloudFailed||cloudConflict;
  el('daily-income-confirm').textContent='Revisar y confirmar '+money(p.prepared);
@@ -4010,11 +4088,11 @@ function paintDailyIncome(data,overview,canPrepare){
 }
 function renderDailyIncome(){
  const panel=el('home-daily-income'),date=el('daily-income-day'),generation=++dailyIncomeGeneration;
- dailyIncomeTicket=null;
+ dailyIncomeTicket=null;dailyTransferTickets=[];
  if(!ready||!cloudUser||!state.accounts.length){
   panel.hidden=true;dailyIncomeOwner=null;el('daily-income-status').textContent='';el('daily-income-moves').replaceChildren();el('daily-income-breakdown-list').replaceChildren();el('daily-income-breakdown').open=false;el('daily-income-amount').textContent='';return;
  }
- const today=localDay(),owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state;
+ const today=localDay(),owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state,attempt=bankAccessAttempt;
  if(dailyIncomeOwner!==owner){dailyIncomeOwner=owner;date.value=today;el('daily-income-status').textContent='';el('daily-income-breakdown').open=false;}
  panel.hidden=false;date.max=today;
  if(!billDay(date.value)||date.value>today)date.value=today;
@@ -4026,8 +4104,9 @@ function renderDailyIncome(){
  el('daily-income-refresh').disabled=bankBusy;
  if(!canPrepare)return;
  void import('./bank-reconciliation-draft.mjs').then(quick=>{
-  if(generation!==dailyIncomeGeneration||!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||cloudRevision!==revision||bankData!==source||state!==financial||date.value!==day||localDay()!==today||!bankCanQuick())return;
-  const p=dailyIncomeOverview(financial,source,day,today,Date.now(),quick,bankQuickAdaptiveEntry);
+  if(generation!==dailyIncomeGeneration||!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||cloudRevision!==revision||bankData!==source||state!==financial||date.value!==day||localDay()!==today||bankAccessAttempt!==attempt||!bankCanQuick()||bankAssistanceMode()==='manual')return;
+  const p=dailyIncomeOverview(financial,source,day,today,Date.now(),quick,bankQuickAdaptiveEntry,true,bankAccess?.transferAtomic===true);
+  dailyTransferTickets=p.detected.map(d=>({...d,owner,epoch,revision,source,financial,day,today,attempt}));
   if(p.selections.length){
    // Reconstruct the exact entire batch as the server will; mismatch fails closed.
    const plan=quick.bankQuickPlan({items:source.items},financial,p.selections,today,bankQuickPreviewIds(financial),bankQuickAdaptiveEntry);
@@ -4036,11 +4115,12 @@ function renderDailyIncome(){
    dailyIncomeTicket={owner,epoch,revision,source,financial,day,today,selections:p.selections,rows:p.rows};
   }
   paintDailyIncome(financial,p,true);
- }).catch(()=>{if(generation===dailyIncomeGeneration){dailyIncomeTicket=null;el('daily-income-note').textContent='No se pudo preparar el grupo. Revisa Banca antes de registrar.';}});
+ }).catch(()=>{if(generation===dailyIncomeGeneration){dailyIncomeTicket=null;dailyTransferTickets=[];el('daily-income-note').textContent='No se pudo preparar el grupo. Revisa Banca antes de registrar.';}});
 }
 el('daily-income-day').addEventListener('change',()=>{el('daily-income-status').textContent='';renderDailyIncome();});
 el('daily-income-refresh').addEventListener('click',()=>{el('daily-income-status').textContent='Consultando movimientos…';void bankTask(()=>refreshBankSelection(),'daily-income-status');});
 el('daily-income-confirm').addEventListener('click',()=>{if(dailyIncomeTicket)confirmBankQuick(null,null,dailyIncomeTicket);});
+el('daily-income-moves').addEventListener('click',event=>{const button=event.target.closest('[data-daily-transfer]');if(!button||button.disabled)return;const ticket=dailyTransferTickets[Number(button.dataset.dailyTransfer)];if(ticket)confirmBankTransfer(ticket.request,ticket);});
 // Annual estimates are planning information at year-end, not evidence of an
 // overdue bill. Do not implicitly defer any explicitly scheduled payment.
 function yearEndTaxPlanning(data,day){
@@ -5618,7 +5698,7 @@ async function bankTask(work,statusId=null) {
  if(bankBusy||!ready||!cloudUser)return;bankBusy=true;const epoch=cloudEpoch,user=cloudUser.id;
  try{const message=await work();if(epoch===cloudEpoch&&cloudUser?.id===user){const text=typeof message==='string'?message:'Operación completada. Los balances bancarios son informativos.';el('bank-message').textContent=text;if(statusId)el(statusId).textContent=text;}}
  catch(e){if(epoch===cloudEpoch&&cloudUser?.id===user){el('bank-message').textContent=e.message;if(statusId)el(statusId).textContent=e.message;}}
- finally{bankBusy=false;refreshBankDraft();updateBankQuickToolbar();if(statusId)renderDailyIncome();}
+ finally{bankBusy=false;refreshBankDraft();updateBankQuickToolbar();if(ready)renderDailyIncome();}
 }
 async function refreshBankSelection(itemId=null){
  const epoch=cloudEpoch,user=cloudUser.id,attempt=bankAccessAttempt;
@@ -5889,7 +5969,7 @@ el('bank-assistance-mode').addEventListener('change',()=>{
  if(!['manual','assisted','prepared'].includes(mode))return;
  if(bankQuickSelection().length&&!confirm('Cambiar el nivel descartará la selección pendiente de esta página. ¿Continuar?')){el('bank-assistance-mode').value=bankAssistanceMode();return;}
  try{localStorage.setItem('msb-bank-assistance:v1:'+cloudUser.id,mode);}catch{el('bank-message').textContent='No se pudo guardar esta preferencia.';el('bank-assistance-mode').value=bankAssistanceMode();return;}
- renderBankTransactions();
+ renderBankTransactions();renderDailyIncome();
 });
 el('bank-quick-learning').addEventListener('change',()=>{
  if(!bankCanQuick()||bankAssistanceMode()==='manual')return;
@@ -5910,28 +5990,17 @@ el('bank-quick-clear').addEventListener('click',()=>{
  updateBankQuickToolbar();
 });
 el('bank-quick-confirm').addEventListener('click',()=>confirmBankQuick());
-el('bank-review').addEventListener('click',event=>{
- const remember=event.target.closest('.bank-quick-rule-save');if(remember){rememberBankRule(remember.closest('.bank-quick-row'));return;}
- const suggestion=event.target.closest('.bank-quick-suggestion');if(suggestion){applyBankLearnedSuggestion(suggestion.closest('.bank-quick-row'));updateBankQuickToolbar();return;}
- const single=event.target.closest('.bank-quick-single');if(single){confirmBankQuick(single.closest('.bank-quick-row'));return;}
- const manualSale=event.target.closest('[data-bank-manual-sale]');if(manualSale){confirmBankQuick(null,manualSale);return;}
- const draftTransfer=event.target.closest('[data-bank-draft-transfer]');if(draftTransfer){
-  if(!bankCanQuick()||bankBusy)return;
-  const form=draftTransfer.closest('.bank-transaction')?.querySelector('form[data-bank-review]');
-  if(form&&form.dataset.bankReview===draftTransfer.dataset.bankDraftTransfer){form.querySelector('select[name="kind"]').value='draft-transfer';form.requestSubmit();}
-  return;
- }
- const transfer=event.target.closest('[data-bank-transfer]');
- if(transfer){
-  void bankTask(async()=>{
+function confirmBankTransfer(request,daily=null){void bankTask(async()=>{
    if(!bankCanQuick()||bankAccess?.transferAtomic!==true||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa tus permisos y la sincronización.');
    const owner=cloudUser.id,epoch=cloudEpoch,revision=cloudRevision,source=bankData,financial=state,attempt=bankAccessAttempt;
+   const dailyCurrent=()=>!daily||(dailyTransferTickets.includes(daily)&&daily.owner===owner&&daily.epoch===epoch&&daily.revision===revision&&daily.source===source&&daily.financial===financial&&daily.attempt===attempt&&daily.today===localDay()&&daily.day===el('daily-income-day').value&&bankAssistanceMode()!=='manual');
+   if(!dailyCurrent())throw Error('El resumen del día cambió. Revísalo nuevamente.');
    const {bankTransferPlan}=await import('./bank-reconciliation-draft.mjs');
-   const current=()=>ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanQuick()&&bankAccess?.transferAtomic===true&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
+   const current=()=>dailyCurrent()&&ready&&cloudUser?.id===owner&&cloudEpoch===epoch&&cloudRevision===revision&&bankData===source&&state===financial&&bankAccessAttempt===attempt&&bankCanQuick()&&bankAccess?.transferAtomic===true&&!cloudWriting&&!cloudPending&&!cloudInFlight&&!cloudFailed&&!cloudConflict;
    if(!current())throw Error('Los datos cambiaron. Revisa nuevamente.');
-   const request={item_id:transfer.dataset.item,transaction_id:transfer.dataset.bankTransfer};
    const plan=bankTransferPlan(source,financial,request,localDay(),bankQuickPreviewIds(financial)),p=plan.preview;
    validate(plan.money);
+   if(daily&&JSON.stringify(p)!==JSON.stringify(daily.preview))throw Error('La transferencia detectada cambió. Revisa nuevamente.');
    const action=p.kind==='allocation-group-pending'?'Se completarán '+p.members.length+' repartos del día '+p.incomeDay+' sin duplicar ingresos ni gastos.':p.kind==='allocation-pending'?'Se marcará como completado el reparto pendiente.':p.kind==='new'?'Se registrará una transferencia nueva. Confirma que no está incluida en los saldos iniciales ni registrada por otra vía.':'Se vinculará la transferencia existente sin duplicarla.';
    if(!confirm(financial.accounts[p.source]+' → '+financial.accounts[p.destination]+' · '+money(p.amount)+' · '+p.day+'\n'+action+'\nConfirma que ambos movimientos corresponden a la misma transferencia de dinero propio. No es ingreso ni gasto, no se enviará dinero al banco. ¿Confirmar?'))return 'Transferencia cancelada.';
    if(!current())throw Error('Los datos o permisos cambiaron.');
@@ -5946,9 +6015,20 @@ el('bank-review').addEventListener('click',event=>{
     if(ready&&cloudUser?.id===owner)await cloudLoad(cloudUser,null);
     throw Error('Revisa los movimientos actualizados antes de volver a intentar. '+e.message);
    }finally{bankReviewWriting=false;updateBankQuickToolbar();}
-  });
+},daily?'daily-income-status':null);}
+el('bank-review').addEventListener('click',event=>{
+ const remember=event.target.closest('.bank-quick-rule-save');if(remember){rememberBankRule(remember.closest('.bank-quick-row'));return;}
+ const suggestion=event.target.closest('.bank-quick-suggestion');if(suggestion){applyBankLearnedSuggestion(suggestion.closest('.bank-quick-row'));updateBankQuickToolbar();return;}
+ const single=event.target.closest('.bank-quick-single');if(single){confirmBankQuick(single.closest('.bank-quick-row'));return;}
+ const manualSale=event.target.closest('[data-bank-manual-sale]');if(manualSale){confirmBankQuick(null,manualSale);return;}
+ const draftTransfer=event.target.closest('[data-bank-draft-transfer]');if(draftTransfer){
+  if(!bankCanQuick()||bankBusy)return;
+  const form=draftTransfer.closest('.bank-transaction')?.querySelector('form[data-bank-review]');
+  if(form&&form.dataset.bankReview===draftTransfer.dataset.bankDraftTransfer){form.querySelector('select[name="kind"]').value='draft-transfer';form.requestSubmit();}
   return;
  }
+ const transfer=event.target.closest('[data-bank-transfer]');
+ if(transfer){confirmBankTransfer({item_id:transfer.dataset.item,transaction_id:transfer.dataset.bankTransfer});return;}
  const button=event.target.closest('[data-bank-calendar]');if(!button)return;
  void bankTask(async()=>{
   if(!bankCanReview()||!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Revisa el permiso y el guardado antes de conciliar.');

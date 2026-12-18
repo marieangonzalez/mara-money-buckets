@@ -91,9 +91,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const doc={items:[{id:'bank',status:'connected',transactions_synced_at:day+'T14:00:00Z',accounts,transactions:[tx('out',60,0,'TRANSFER_OUT'),tx('in',-60,1,'TRANSFER_IN')]}]};
       const plan=q.bankTransferPlan(doc,d,{item_id:'bank',transaction_id:'out'},day,bankQuickPreviewIds(d),now);
       const receipts=plan.doc.items[0].transactions.map(t=>t.reconciliation);
-      return {kind:plan.preview.kind,count:plan.preview.members.length,validated:receipts.every(r=>bankGroupReceiptCurrent(r,plan.money)&&q.bankLinkCurrent(r,plan.money)),notDuplicated:plan.money.entries.length===2&&plan.money.manualTransfers.length===0,otherPending:plan.money.entries.every(r=>!r.done[2])};
+      const before=JSON.stringify([d,doc]);
+      const overview=(money,bank,selected=day,allow=true)=>dailyIncomeOverview(money,bank,selected,day,now,q,null,true,allow);
+      const prepared=overview(d,doc),finished=overview(plan.money,plan.doc);
+      const missing={items:[{...doc.items[0],transactions:[doc.items[0].transactions[0]]}]};
+      const stale={items:[{...doc.items[0],transactions_synced_at:'2026-12-10T14:00:00Z'}]};
+      const oneLeg={items:[{...plan.doc.items[0],transactions:[plan.doc.items[0].transactions[0]]}]};
+      const prior=shiftBillDay(day,-1),duplicate=structuredClone(doc);
+      duplicate.items[0].transactions.push(...doc.items[0].transactions.map(t=>({...t,transaction_id:t.transaction_id+'-prior',date:prior})));
+      const earlier={...d,entries:d.entries.map(r=>({...r,day:prior}))};
+      return {kind:plan.preview.kind,count:plan.preview.members.length,validated:receipts.every(r=>bankGroupReceiptCurrent(r,plan.money)&&q.bankLinkCurrent(r,plan.money)),notDuplicated:plan.money.entries.length===2&&plan.money.manualTransfers.length===0,otherPending:plan.money.entries.every(r=>!r.done[2]),detected:prepared.detected.map(x=>[x.preview.amount,x.members.length]),completed:finished.completed.map(r=>[r.completed,r.linked]),remaining:finished.moves.filter(r=>r.pending).map(r=>r.pending),missing:overview(d,missing).detected.length,stale:overview(d,stale).detected.length,manual:overview(d,doc,day,false).detected.length,wrongDay:overview(d,doc,prior).detected.length,oneLeg:overview(plan.money,oneLeg).completed.map(r=>r.linked),duplicate:overview(earlier,duplicate,prior).detected.length,unchanged:before===JSON.stringify([d,doc])};
     });
-    assert.deepEqual(groupedBankTransfer,{kind:'allocation-group-pending',count:2,validated:true,notDuplicated:true,otherPending:true});
+    assert.deepEqual(groupedBankTransfer,{kind:'allocation-group-pending',count:2,validated:true,notDuplicated:true,otherPending:true,detected:[[6000,2]],completed:[[6000,6000]],remaining:[2000],missing:0,stale:0,manual:0,wrongDay:0,oneLeg:[0],duplicate:0,unchanged:true});
     assert.equal(dailyGroup.total,13985);
     assert.equal(dailyGroup.prepared,13985);
     assert.equal(dailyGroup.count,2);
@@ -1026,7 +1035,36 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await paired.click();
     await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),atmBefore);
-    await page.evaluate(()=>{const f=window.__atmFixture;state=f.state;bankAccess.quick=false;bankAccess.transferAtomic=f.transferAtomic;renderBank(f.bankData);delete window.__atmFixture;});
+    await page.evaluate(()=>{
+      const day=localDay(),item=bankData.items[0],accounts=item.accounts,parts=state.accounts.map((_,i)=>i===0?2000:i===1?3000:0),rates=state.accounts.map((_,i)=>i===0?4000:i===1?6000:0);
+      const entries=[1,2].map(()=>({day,amount:5000,source:0,rates,parts,done:parts.map(()=>false)}));
+      state=validate({...state,entries});
+      const tx=(id,amount,account,primary)=>({transaction_id:id,name:'Transferencia',amount,account_id:accounts[account].account_id,date:day,iso_currency_code:'USD',personal_finance_category:{primary}});
+      renderBank({items:[{...item,transactions:[tx('home-group-out',60,0,'TRANSFER_OUT'),tx('home-group-in',-60,1,'TRANSFER_IN')]}]});
+      history.replaceState(null,'','#inicio');showView();el('daily-income-day').value=day;renderDailyIncome();
+    });
+    const homeGroup=page.locator('[data-daily-transfer]');
+    await homeGroup.waitFor({state:'visible'});
+    assert.equal(await homeGroup.count(),1,'Both bank legs produce one dashboard review');
+    assert.match(await homeGroup.innerText(),/Revisar.*60\.00.*2 repartos/);
+    assert.match(await page.locator('#daily-income-moves').innerText(),/Detectado en el banco/);
+    const homeGroupBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
+    page.once('dialog',d=>{assert.match(d.message(),/2 repartos/);assert.match(d.message(),/no se enviará dinero al banco/);return d.dismiss();});
+    await homeGroup.click();
+    await page.waitForFunction(()=>!bankBusy&&el('daily-income-status').textContent.includes('cancelada'));
+    assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),homeGroupBefore);
+    await page.evaluate(async()=>{
+      const q=await import('./bank-reconciliation-draft.mjs'),day=localDay();
+      const plan=q.bankTransferPlan(bankData,state,{item_id:bankData.items[0].id,transaction_id:'home-group-out'},day,bankQuickPreviewIds(state));
+      state=validate(plan.money);renderBank(plan.doc);
+    });
+    await page.waitForFunction(()=>document.querySelector('.daily-completed')?.textContent.includes('Conciliado con el banco'));
+    assert.equal(await homeGroup.count(),0);
+    assert.match(await page.locator('.daily-completed summary').innerText(),/60\.00/);
+    await page.locator('.daily-completed summary').click();
+    assert.match(await page.locator('.daily-completed').innerText(),/Conciliado con el banco/);
+    await page.evaluate(()=>{const f=window.__atmFixture;state=f.state;bankAccess.quick=false;bankAccess.transferAtomic=f.transferAtomic;renderBank(f.bankData);delete window.__atmFixture;history.replaceState(null,'','#bank-review');showView();});
+
     await page.evaluate(async()=>{
       const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
       const day=localDay(),item=bankData.items[0],account=item.accounts[0];

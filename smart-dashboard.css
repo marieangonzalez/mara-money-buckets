@@ -657,3 +657,7 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .daily-income-card .daily-funding{margin-top:3px;color:#67596e;line-height:1.35}
 .daily-income-card .daily-funding[data-status="covered"]{color:#326d50}
 .daily-income-card .daily-transfer-link{display:inline-block;font-size:.78rem;font-weight:700;margin:3px 0;color:#7b1766}
+.daily-income-card .daily-funding[data-status="detected"]{color:#326d50;font-weight:700}
+.daily-income-card .daily-transfer-review{display:block;font-size:.76rem;min-height:40px;margin:5px 0 0;padding:5px 9px;text-align:left;max-width:100%;white-space:normal}
+.daily-income-card .daily-completed{margin-top:8px;border-top:1px solid #efe5f1}
+.daily-income-card .daily-completed summary{color:#326d50}
