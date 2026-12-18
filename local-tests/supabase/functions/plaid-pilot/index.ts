@@ -153,6 +153,7 @@ Deno.serve(async req=>{
    if(!item)throw Error('Original bank connection unavailable');
    const verified=await plaid('/item/get',{access_token:await crypt(item.token,true)});
    if(verified.item?.item_id!==item.id||verified.item?.institution_id!==item.institution_id)throw Error('Original bank connection mismatch');
+   if(verified.item.error)throw Error('Bank connection still requires attention');
    delete doc.link;
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply(sanitized(doc));
