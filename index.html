@@ -5749,7 +5749,7 @@ function renderBank(data){
  const used=data.items.some(other=>other.status==='connected'&&other.accounts.some(b=>!(other.id===item.id&&b.account_id===a.account_id)&&b.bucket===i));
  return '<option value="'+i+'"'+(i===bankMappedBucket(a)?' selected':'')+(used?' disabled':'')+'>'+safe(state.accounts[i])+(used?' · Ya vinculado':'')+'</option>';
  }).join('');
- el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Saldo: '+safe(bankDate(bankBalanceStamp(item)))+' · Movimientos: '+safe(bankDate(bankTransactionStamp(item)))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> <button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||!bankCanMap()||(!bankLocal()&&(a.type!=='depository'||a.balances?.iso_currency_code!=='USD')&&a.bucket==null)?'disabled':'')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&bankMappedBucket(a)===null?'Vínculo anterior requiere revisión.':bankMappedBucket(a)!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
+ el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Saldo: '+safe(bankDate(bankBalanceStamp(item)))+' · Movimientos: '+safe(bankDate(bankTransactionStamp(item)))+'</p>'+(item.status==='connected'?'<button data-bank-action="sync" data-item="'+safe(item.id)+'">Sincronizar</button> '+(bankCanConnect()&&!bankLocal()?'<button data-bank-action="reconnect" data-item="'+safe(item.id)+'">Volver a conectar</button> ':'')+'<button data-bank-action="disconnect" data-item="'+safe(item.id)+'">Desconectar</button>':'')+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||!bankCanMap()||(!bankLocal()&&(a.type!=='depository'||a.balances?.iso_currency_code!=='USD')&&a.bucket==null)?'disabled':'')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&bankMappedBucket(a)===null?'Vínculo anterior requiere revisión.':bankMappedBucket(a)!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
  renderBankOverview(data);renderBankTransactions();refreshBankComparison();renderBucketBankEvidence();if(ready)renderSmartDashboard();
 }
 async function bankTask(work,statusId=null) {
@@ -5790,8 +5790,16 @@ async function openBankLink(session,receivedRedirectUri) {
   if(epoch!==cloudEpoch)return;
   sessionStorage.removeItem('msb-plaid-oauth');
   if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');
-  void bankTask(async()=>renderBank(await bankRequest({action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id})));
+  void bankTask(async()=>renderBank(await bankRequest(session.mode==='update'?{action:'finish_reconnect',session_id:session.session_id,item_id:session.item_id}:{action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id})));
  },onExit:()=>{if(epoch!==cloudEpoch)return;sessionStorage.removeItem('msb-plaid-oauth');if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');if(epoch===cloudEpoch){el('bank-message').textContent='Link cerrado.';if(session.session_id)void bankTask(async()=>{await bankRequest({action:'cancel_link',session_id:session.session_id});});}}});bankLink.open();
+}
+async function reconnectBank(itemId){
+ await bankTask(async()=>{
+  const session=await bankRequest({action:'reconnect',item_id:itemId});
+  if(session.mode!=='update'||session.item_id!==itemId)throw Error('La sesión de reconexión no coincide con el banco seleccionado.');
+  if(bankMode()==='production')sessionStorage.setItem('msb-plaid-oauth',JSON.stringify({...session,user:cloudUser.id,mode:bankMode(),expires:Date.now()+25*60*1000}));
+  await openBankLink(session);
+ });
 }
 el('bank-connect').onclick=()=>bankTask(async()=>{
  const session=await bankRequest({action:'link'});
@@ -5815,6 +5823,7 @@ el('bank-items').addEventListener('click',event=>{
  const b=event.target.closest('[data-bank-action]');if(!b)return;
  if(b.dataset.bankAction==='disconnect'&&!confirm('¿Desconectar esta institución? Se conservan los movimientos registrados.'))return;
  if(b.dataset.bankAction==='sync')return void bankTask(()=>refreshBankSelection(b.dataset.item));
+ if(b.dataset.bankAction==='reconnect')return void reconnectBank(b.dataset.item);
  void bankTask(async()=>renderBank(await bankRequest({action:b.dataset.bankAction,item_id:b.dataset.item})));
 });
 el('bank-items').addEventListener('change',event=>{
