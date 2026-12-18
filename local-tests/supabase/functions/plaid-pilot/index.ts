@@ -160,6 +160,7 @@ Deno.serve(async req=>{
   if(body.action==='exchange') {
    if(typeof body.public_token!=='string' || !body.public_token.startsWith('public-production-'))throw Error('Production public token required');
    if(!doc.link || body.session_id!==doc.link.session_id || Date.now()>doc.link.expires)throw Error('Link expired or consumed');
+   if(doc.link.mode==='update')throw Error('Update mode cannot exchange a public token');
    const institution=body.institution_id;
    if(!policy.ids.includes(institution))throw Error('Institution not authorized in this pilot');
    assertPilotCapacity(doc,policy);
