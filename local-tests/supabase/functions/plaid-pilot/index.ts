@@ -97,7 +97,7 @@ Deno.serve(async req=>{
    const session_id=crypto.randomUUID();
    doc.link={session_id,item_id:item.id,mode:'update',expires:Date.now()+25*60*1000};
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
-   return reply({link_token:link.link_token,session_id,item_id:item.id,mode:'update',redirect_uri:redirect});
+   return reply({link_token:link.link_token,session_id,item_id:item.id,update_mode:true,redirect_uri:redirect});
   }
   if(body.action==='link') {
    assertPilotCapacity(doc,policy);
