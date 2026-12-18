@@ -840,6 +840,39 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(reconnectUI.hiddenOnLegacy&&reconnectUI.visibleExisting&&reconnectUI.allowed&&!reconnectUI.newAllowed&&!reconnectUI.missingId&&reconnectUI.blocked&&reconnectUI.unchanged);
     assert.equal(reconnectUI.opened,2);
     assert.deepEqual(reconnectUI.calls,[{action:'reconnect',item_id:'fixture'},{action:'finish_reconnect',session_id:'fixture-session',item_id:'fixture'},{action:'reconnect',item_id:'fixture'},{action:'cancel_link',session_id:'fixture-session'}]);
+    const recoveryUI=await page.evaluate(async()=>{
+      const priorAccess=bankAccess,priorClient=cloudClient,priorData=bankData,priorPlaid=window.Plaid,priorLink=bankLink,priorSession=sessionStorage.getItem('msb-plaid-oauth');
+      const calls=[],now=Date.now(),first=structuredClone(priorData.items[0]),second={...structuredClone(first),id:'fixture-other',institution_name:'Otro banco'};
+      const expires=now+25*60*1000,data={...priorData,items:[first,second],reconnect_pending:null};
+      const paused={...data,items:[{...first,connection_health:{code:'RATE_LIMIT',observed_at:now,needs_reconnect:true,retry_after:now+48*60*60*1000}},second]};
+      try{
+        bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:true,reconnect:true};
+        renderBank({...data,reconnect_pending:{item_id:first.id,expires}});
+        const cancelVisible=!!document.querySelector('[data-bank-action="cancel_reconnect"]');
+        const pendingSyncDisabled=document.querySelector('[data-bank-action="sync"][data-item="'+first.id+'"]').disabled;
+        renderBank(data);
+        window.Plaid={create:options=>({open:()=>options.onExit({error_code:'RATE_LIMIT'},{}) ,destroy:()=>{}})};
+        cloudClient={functions:{invoke:async(name,{body})=>{
+          calls.push({...body});
+          if(body.action==='reconnect')return {data:{link_token:'fixture-link',session_id:'fixture-rate',item_id:first.id,update_mode:true,reconnect_expires:expires,redirect_uri:location.origin+location.pathname}};
+          if(body.action==='cancel_link')return {data:paused};
+          throw Error('Unexpected '+body.action);
+        }}};
+        await reconnectBank(first.id);
+        while(bankBusy)await bankIdle;
+        const syncDisabled=document.querySelector('[data-bank-action="sync"][data-item="'+first.id+'"]').disabled;
+        const retryDisabled=document.querySelector('[data-bank-action="reconnect"][data-item="'+first.id+'"]').disabled;
+        const otherEnabled=!document.querySelector('[data-bank-action="sync"][data-item="'+second.id+'"]').disabled;
+        return {cancelVisible,pendingSyncDisabled,syncDisabled,retryDisabled,otherEnabled,calls,message:el('bank-message').textContent};
+      }finally{
+        bankLink?.destroy();bankLink=priorLink;window.Plaid=priorPlaid;cloudClient=priorClient;bankAccess=priorAccess;
+        if(priorSession===null)sessionStorage.removeItem('msb-plaid-oauth');else sessionStorage.setItem('msb-plaid-oauth',priorSession);
+        renderBank(priorData);
+      }
+    });
+    assert.ok(recoveryUI.cancelVisible&&recoveryUI.pendingSyncDisabled&&recoveryUI.syncDisabled&&recoveryUI.retryDisabled&&recoveryUI.otherEnabled);
+    assert.match(recoveryUI.message,/Demasiados intentos/);
+    assert.deepEqual(recoveryUI.calls,[{action:'reconnect',item_id:'fixture'},{action:'cancel_link',session_id:'fixture-rate',exit_code:'RATE_LIMIT'}]);
     const comparisons=await page.evaluate(()=>{
       const snapshot=JSON.stringify(state),day=localDay();
       const fixture={...state,opening:state.accounts.map((_,i)=>i===0?8000:0),entries:[],expenses:[],manualTransfers:[]};
