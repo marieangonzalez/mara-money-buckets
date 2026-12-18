@@ -238,7 +238,7 @@ const atmConfigured={...afterSplit.data,smartFinance:{...afterSplit.data.smartFi
 assert.ok((await admin('mara_money_data?user_id=eq.'+a.user.id,'PATCH',{data:atmConfigured})).ok);
 const beforeATM=await readMoney();
 const atmSelection={item_id:map.item_id,transaction_id:'atm-manual',kind:'sale',mode:'split',manualDeposit:'client_payment',expected:{account:0,day:'2026-12-10',amount:11500,kind:'sale',category:null,parts:[5750,5750],manualDeposit:'client_payment'}};
-const atmRequest={action:'review',kind:'quick_batch',money_revision:beforeATM.updated_at,selections:[atmSelection]};
+const atmRequest={action:'review',item_id:map.item_id,kind:'quick_batch',money_revision:beforeATM.updated_at,selections:[atmSelection]};
 assert.equal((await call(atmRequest,b.access_token)).status,403);
 assert.equal((await call({...atmRequest,selections:[{...atmSelection,manualDeposit:undefined}]})).status,400);
 assert.equal((await call({...atmRequest,selections:[{...atmSelection,expected:{...atmSelection.expected,manualDeposit:undefined}}]})).status,400);
