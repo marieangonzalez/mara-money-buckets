@@ -46,7 +46,24 @@ export function bankMatches(draft,money) {
 
 // Persistent reconciliation: only adds a movement identifier and a review receipt.
 // The caller must commit both documents atomically with their observed revisions.
+// A grouped receipt refers to the original income records, not a new transfer.
+export function bankGroupReceiptCurrent(receipt,money){
+ if(!receipt||receipt.kind!=='allocation-group'||!['inflow','outflow'].includes(receipt.direction)||!Array.isArray(receipt.members)||receipt.members.length<2||receipt.members.length>25||receipt.movementId!==receipt.members[0]?.movementId||receipt.source===receipt.destination||receipt.account!==(receipt.direction==='inflow'?receipt.destination:receipt.source)||money.accounts[receipt.account]!==receipt.bucketName||money.removedAccounts?.includes(receipt.source)||money.removedAccounts?.includes(receipt.destination))return false;
+ const ids=new Set();let total=0;
+ for(const member of receipt.members){
+  if(!member||typeof member.movementId!=='string'||ids.has(member.movementId)||!Number.isSafeInteger(member.amount)||member.amount<=0)return false;
+  ids.add(member.movementId);total+=member.amount;
+  const matches=money.entries.filter(r=>r.bankMovementId===member.movementId);
+  if(matches.length!==1)return false;
+  const r=matches[0];
+  if(r.archived||r.external||r.ivu||r.day!==receipt.incomeDay||r.source!==receipt.source||r.parts?.[receipt.destination]!==member.amount||!r.done?.[receipt.destination]||r.cancelled?.includes(receipt.destination)||r.completedOn?.[receipt.destination]!==receipt.day)return false;
+ }
+ return total===receipt.amount;
+}
+const bankReceipts=doc=>doc.items.flatMap(i=>(i.transactions||[]).flatMap(t=>[t.reconciliation,...(t.reconciliationHistory||[])].filter(Boolean)));
+const groupContains=(receipt,id,destination)=>receipt.kind==='allocation-group'&&receipt.destination===destination&&receipt.members?.some(m=>m.movementId===id);
 export function bankLinkCurrent(receipt, money) {
+ if(receipt?.kind==='allocation-group')return bankGroupReceiptCurrent(receipt,money);
  if(!receipt || !['income','expense','transfer','allocation-transfer'].includes(receipt.kind))return false;
  const rows=receipt.kind==='expense'?money.expenses:receipt.kind==='transfer'?money.manualTransfers:money.entries;
  const records=(rows||[]).filter(r=>r.bankMovementId===receipt.movementId);
@@ -69,6 +86,7 @@ export function linkBankExisting(doc,item,body,money,makeId) {
  if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))throw Error('Invalid movement identifier');
  const all=[...(money.entries||[]),...(money.expenses||[]),...(money.manualTransfers||[])];
  if(all.some(r=>r!==record&&typeof r.bankMovementId==='string'&&r.bankMovementId.toLowerCase()===id))throw Error('Duplicate movement identifier');
+ if(m.kind==='allocation-transfer'&&bankReceipts(doc).some(r=>groupContains(r,id,m.destination)))throw Error('Este reparto ya forma parte de una conciliación agrupada.');
  const receipt={movementId:id,kind:m.kind,account:draft.account,bucketName:money.accounts[draft.account],day:draft.day,amount:draft.amount,direction:draft.direction,...(m.destination===undefined?{}:{destination:m.destination})};
  const leg=r=>r.kind==='income'||r.kind==='expense'?r.kind:r.kind+':'+(r.destination??'manual')+':'+r.direction;
  if(doc.items.some(i=>i.transactions?.some(t=>t.reconciliation&&leg(t.reconciliation)===leg(receipt)&&(t.reconciliation.movementId===id||['account','bucketName','day','amount','direction'].every(k=>t.reconciliation[k]===receipt[k])))))throw Error('Financial movement leg already linked');
@@ -323,7 +341,7 @@ export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
  const clone=v=>JSON.parse(JSON.stringify(v)),bank=clone(doc),financial=clone(money);
  const roles=['income','responsibilities','personal','savings','other'];
  const candidate=(item,t)=>{
-  if(item.status!=='connected'||!t)return null;
+  if(item.status!=='connected'||!t||t.reconciliationHistory?.some(r=>r.kind==='allocation-group'))return null;
   const stamp=Date.parse(Object.hasOwn(item,'transactions_synced_at')?item.transactions_synced_at:item.synced_at);
   if(!Number.isFinite(stamp)||stamp>now||now-stamp>86400000||t.date>today)return null;
   const primary=t.personal_finance_category?.primary;
@@ -347,9 +365,29 @@ export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
  const out=selected.d.direction==='outflow'?selected:other,inc=selected.d.direction==='inflow'?selected:other;
  const source=out.d.account,destination=inc.d.account,day=out.d.day,amount=out.d.amount;
  const om=bankMatches(out.d,financial),im=bankMatches(inc.d,financial);
- const pending=financial.entries.flatMap((r,index)=>!r.archived&&!r.external&&!r.ivu&&!r.cancelled?.includes(destination)&&r.source===source&&r.parts?.[destination]===amount&&!r.done?.[destination]&&r.day<=day&&Date.parse(day)-Date.parse(r.day)<=3*86400000?[index]:[]);
- let kind,index,match,comparison;
- if(om.length||im.length){
+ const relevant=financial.entries.flatMap((r,index)=>!r.archived&&!r.external&&!r.ivu&&!r.cancelled?.includes(destination)&&r.source===source&&Number.isSafeInteger(r.parts?.[destination])&&r.parts[destination]>0&&r.parts[destination]<=amount&&r.day<=day&&Date.parse(day)-Date.parse(r.day)<=3*86400000?[index]:[]);
+ const pending=relevant.filter(i=>!financial.entries[i].done?.[destination]&&financial.entries[i].parts[destination]===amount);
+ const byDay=new Map();
+ for(const i of relevant){
+  const r=financial.entries[i];
+  if(!byDay.has(r.day))byDay.set(r.day,[]);
+  byDay.get(r.day).push(i);
+ }
+ const completedGroups=[...byDay.values()].filter(indices=>indices.length>=2&&indices.every(i=>financial.entries[i].done?.[destination]&&financial.entries[i].completedOn?.[destination]===day)&&indices.reduce((n,i)=>n+financial.entries[i].parts[destination],0)===amount);
+ if(completedGroups.length)throw Error('Ya hay repartos completados relacionados. Revisa manualmente.');
+ const groups=[...byDay.values()].filter(indices=>indices.length>=2&&indices.length<=25&&indices.every(i=>!financial.entries[i].done?.[destination])&&indices.reduce((n,i)=>n+financial.entries[i].parts[destination],0)===amount);
+ // A group must include every eligible pending allocation from its income day.
+ // Never try combinations, mix days, or guess after a previously reviewed leg.
+ const allReceipts=bankReceipts(bank);
+ let kind,index,match,comparison,group;
+ const withoutParts=indices=>({...financial,entries:financial.entries.map((r,i)=>indices.includes(i)?{...r,parts:r.parts.map((p,j)=>j===destination?0:p)}:r)});
+ if(groups.length){
+  if(groups.length!==1||pending.length||om.length||im.length)throw Error('Hay varios repartos o registros compatibles. Revisa manualmente.');
+  group=groups[0];
+  if(financial.entries.some((r,i)=>!group.includes(i)&&!r.archived&&!r.external&&!r.ivu&&!r.cancelled?.includes(destination)&&!r.done?.[destination]&&r.day===financial.entries[group[0]].day&&r.source===source&&r.parts?.[destination]>0))throw Error('El total no cubre todos los repartos del día.');
+  if(group.some(i=>{const id=financial.entries[i].bankMovementId;return id&&allReceipts.some(r=>groupContains(r,id,destination)||r.kind==='allocation-transfer'&&r.movementId===id&&r.destination===destination);})||allReceipts.some(r=>['allocation-transfer','allocation-group','transfer'].includes(r.kind)&&r.day===day&&r.amount===amount&&[source,destination].includes(r.account)))throw Error('Hay una conciliación previa relacionada. Revisa manualmente.');
+  kind='allocation-group-pending';comparison=withoutParts(group);
+ }else if(om.length||im.length){
   if(om.length!==1||im.length!==1||om[0].kind!==im[0].kind||om[0].index!==im[0].index||pending.length)throw Error('Coincidencia de historial ambigua.');
   match=om[0];index=match.index;
   if(match.kind==='transfer'){
@@ -357,23 +395,37 @@ export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
    kind='existing';comparison={...financial,manualTransfers:financial.manualTransfers.filter((_,i)=>i!==index)};
   }else if(match.kind==='allocation-transfer'&&match.destination===destination&&im[0].destination===destination){
    const r=financial.entries[index];if(r.archived||r.external||r.ivu)throw Error('Reparto existente requiere revisión.');
-   kind='allocation-existing';comparison={...financial,entries:financial.entries.map((r,i)=>i===index?{...r,parts:r.parts.map((p,j)=>j===destination?0:p)}:r)};
+   kind='allocation-existing';comparison=withoutParts([index]);
   }else throw Error('Coincidencia de historial ambigua.');
  }else if(pending.length===1){
   kind='allocation-pending';index=pending[0];match={kind:'allocation-transfer',index,destination};
-  comparison={...financial,entries:financial.entries.map((r,i)=>i===index?{...r,parts:r.parts.map((p,j)=>j===destination?0:p)}:r)};
+  comparison=withoutParts([index]);
  }else if(pending.length)throw Error('Hay varios repartos pendientes compatibles.');
- else{kind='new';index=financial.manualTransfers.length;match={kind:'transfer',index};comparison=financial;}
+ else{
+  if(relevant.length||allReceipts.some(r=>r.kind==='allocation-group'&&r.source===source&&r.destination===destination&&r.day===day&&r.amount===amount))throw Error('Hay repartos relacionados sin coincidencia exacta. Revisa manualmente.');
+  kind='new';index=financial.manualTransfers.length;match={kind:'transfer',index};comparison=financial;
+ }
  if(bankDraft(out.item,out.t.transaction_id,comparison).possibleDuplicate||bankDraft(inc.item,inc.t.transaction_id,comparison).possibleDuplicate)throw Error('Posible duplicado o movimiento relacionado; revisa manualmente.');
- const preview={kind,source,destination,day,amount,outItem:out.item.id,outTx:out.t.transaction_id,inItem:inc.item.id,inTx:inc.t.transaction_id};
+ const preview={kind,source,destination,day,amount,outItem:out.item.id,outTx:out.t.transaction_id,inItem:inc.item.id,inTx:inc.t.transaction_id,...(group?{incomeDay:financial.entries[group[0]].day,members:group.map(index=>({index,amount:financial.entries[index].parts[destination]}))}:{})};
  if(request.expected!==undefined&&JSON.stringify(request.expected)!==JSON.stringify(preview))throw Error('La transferencia cambió. Revisa nuevamente.');
  if(kind==='new'){
   if(index>=100000)throw Error('Límite de transferencias alcanzado.');
   financial.manualTransfers.push({source,destination,day,amount,note:'Transferencia bancaria confirmada'});
  }
- if(kind==='allocation-pending'){
-  const r=financial.entries[index];r.done=[...r.done];r.done[destination]=true;r.completedOn=r.completedOn?[...r.completedOn]:r.done.map(()=>null);r.completedOn[destination]=day;
- }
- for(const x of [out,inc])linkBankExisting(bank,x.item,{transaction_id:x.t.transaction_id,match},financial,makeId);
+ const complete=i=>{const r=financial.entries[i];r.done=[...r.done];r.done[destination]=true;r.completedOn=r.completedOn?[...r.completedOn]:r.done.map(()=>null);r.completedOn[destination]=day;};
+ if(kind==='allocation-pending')complete(index);
+ if(group){
+  const members=group.map(i=>{
+   const r=financial.entries[i],id=(r.bankMovementId||makeId()).toLowerCase();
+   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)||[...financial.entries,...financial.expenses,...financial.manualTransfers].some(x=>x!==r&&x.bankMovementId?.toLowerCase()===id))throw Error('Identificador de movimiento inválido o duplicado.');
+   r.bankMovementId=id;complete(i);return {movementId:id,amount:r.parts[destination]};
+  });
+  financial.smartSchema=3;
+  for(const x of [out,inc]){
+   const receipt={kind:'allocation-group',movementId:members[0].movementId,members,source,destination,incomeDay:preview.incomeDay,day,amount,account:x.d.account,bucketName:financial.accounts[x.d.account],direction:x.d.direction};
+   if(!bankGroupReceiptCurrent(receipt,financial))throw Error('El vínculo agrupado no se pudo verificar.');
+   x.t.reconciliation=receipt;x.t.decision='linked';
+  }
+ }else for(const x of [out,inc])linkBankExisting(bank,x.item,{transaction_id:x.t.transaction_id,match},financial,makeId);
  return {doc:bank,money:financial,preview};
 }

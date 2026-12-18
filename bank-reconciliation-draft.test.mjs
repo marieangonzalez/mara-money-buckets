@@ -359,3 +359,45 @@ assert.equal(reconciledATM.money.manualTransfers.length,1);
 assert.equal(reconciledATM.money.entries.length,0);
 console.log('Ambiguous ATM/POS credits require individual explicit classification, block duplicates and preserve own-account transfer review');
 
+
+// A single bank transfer may complete all the allocations of one income day,
+// retaining each original amount, income link, other destination and date.
+const groupedMoney={...transferMoney,entries:[
+ {day:'2026-12-13',amount:5000,source:0,rates:[6000,4000],parts:[3000,2000],done:[false,false],bankMovementId:'10000000-0000-4000-8000-000000000001'},
+ {day:'2026-12-13',amount:5000,source:0,rates:[6000,4000],parts:[3000,2000],done:[false,false]}
+]};
+const groupedBefore=JSON.stringify({groupedMoney,transferDoc});
+const grouped=tp(groupedMoney);
+assert.equal(grouped.preview.kind,'allocation-group-pending');
+assert.equal(grouped.preview.incomeDay,'2026-12-13');
+assert.deepEqual(grouped.preview.members,[{index:0,amount:2000},{index:1,amount:2000}]);
+assert.equal(grouped.money.manualTransfers.length,0);
+assert.equal(grouped.money.expenses.length,0);
+assert.equal(grouped.money.entries.length,2);
+assert.ok(grouped.money.entries.every(r=>r.done[1]&&r.completedOn[1]==='2026-12-14'&&!r.done[0]&&r.amount===5000));
+assert.equal(grouped.money.entries[0].bankMovementId,groupedMoney.entries[0].bankMovementId);
+assert.equal(new Set(grouped.money.entries.map(r=>r.bankMovementId)).size,2);
+const groupReceipts=grouped.doc.items[0].transactions.map(t=>t.reconciliation);
+assert.ok(groupReceipts.every(r=>r.kind==='allocation-group'&&r.members.length===2&&bankLinkCurrent(r,grouped.money)));
+assert.deepEqual(groupReceipts[0].members,groupReceipts[1].members);
+validateQuickMoney(grouped.money);
+assert.equal(JSON.stringify({groupedMoney,transferDoc}),groupedBefore);
+assert.throws(()=>tp(grouped.money,grouped.doc),/no elegible/);
+assert.throws(()=>tp(groupedMoney,transferDoc,{...transferReq,expected:{...grouped.preview,members:[{index:0,amount:4000}]}}),/cambió/);
+const changedGroup=structuredClone(grouped.money);changedGroup.entries[1].done[1]=false;
+assert.ok(groupReceipts.every(r=>!bankLinkCurrent(r,changedGroup)));
+assert.ok(groupReceipts.every(r=>!bankLinkCurrent({...r,members:[r.members[0],r.members[0]]},grouped.money)));
+assert.throws(()=>tp({...groupedMoney,entries:[groupedMoney.entries[0],{...groupedMoney.entries[1],day:'2026-12-12'}]}),/sin coincidencia exacta/);
+assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,{...groupedMoney.entries[1]}]}),/sin coincidencia exacta/);
+assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,{...splitTransferMoney.entries[0],amount:15000,parts:[9000,6000]}]}),/no cubre todos/);
+assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,...groupedMoney.entries.map(r=>({...r,day:'2026-12-12'}))]}),/varios repartos/);
+assert.throws(()=>tp({...groupedMoney,entries:[...groupedMoney.entries,...splitTransferMoney.entries.map(r=>({...r,day:'2026-12-12'}))]}),/sin coincidencia exacta|varios repartos|cubre todos/);
+const groupReopened=structuredClone(grouped.doc);for(const t of groupReopened.items[0].transactions){t.reconciliationHistory=[t.reconciliation];delete t.reconciliation;t.decision='review';}
+assert.throws(()=>tp(grouped.money,groupReopened),/no elegible/);
+assert.throws(()=>tp(grouped.money,transferDoc),/completados relacionados/);
+// Prevent linking any component to a new pair after a grouped reconciliation.
+const componentDoc=structuredClone(grouped.doc);
+const extraPair=transferDoc.items[0].transactions.map(t=>({...t,transaction_id:t.transaction_id+'-component',amount:t.amount/2}));
+componentDoc.items[0].transactions.push(...extraPair);
+assert.throws(()=>tp(grouped.money,componentDoc,{...transferReq,transaction_id:extraPair[0].transaction_id}),/ambigua|agrupada/);
+console.log('Grouped transfer reconciliation: exact daily totals, immutable originals, stale previews, link validation and duplicate safeguards passed');

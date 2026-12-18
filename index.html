@@ -5299,7 +5299,22 @@ updateBankAccess();
 const bankDate=value=>value?new Intl.DateTimeFormat('es',{day:'numeric',month:'short',year:'numeric',...(value.includes('T')?{hour:'2-digit',minute:'2-digit'}:{timeZone:'UTC'})}).format(new Date(value.includes('T')?value:value+'T00:00:00Z')):'Nunca';
 const bankAmount=(value,currency='USD',debit=false)=>value==null?'No disponible':'<span class="'+((debit?-value:value)<0?'bank-negative':'bank-positive')+'">'+safe(new Intl.NumberFormat('es-PR',{style:'currency',currency}).format(debit?-value:value))+'</span>';
 const bankStatus=t=>t.removed?'removed':t.pending?'pending':t.reconciliation&&t.decision==='linked'&&!bankReceiptCurrent(t.reconciliation)?'changed':t.decision || 'review';
+// A grouped receipt refers to the original income records, not a new transfer.
+function bankGroupReceiptCurrent(receipt,money){
+ if(!receipt||receipt.kind!=='allocation-group'||!['inflow','outflow'].includes(receipt.direction)||!Array.isArray(receipt.members)||receipt.members.length<2||receipt.members.length>25||receipt.movementId!==receipt.members[0]?.movementId||receipt.source===receipt.destination||receipt.account!==(receipt.direction==='inflow'?receipt.destination:receipt.source)||money.accounts[receipt.account]!==receipt.bucketName||money.removedAccounts?.includes(receipt.source)||money.removedAccounts?.includes(receipt.destination))return false;
+ const ids=new Set();let total=0;
+ for(const member of receipt.members){
+  if(!member||typeof member.movementId!=='string'||ids.has(member.movementId)||!Number.isSafeInteger(member.amount)||member.amount<=0)return false;
+  ids.add(member.movementId);total+=member.amount;
+  const matches=money.entries.filter(r=>r.bankMovementId===member.movementId);
+  if(matches.length!==1)return false;
+  const r=matches[0];
+  if(r.archived||r.external||r.ivu||r.day!==receipt.incomeDay||r.source!==receipt.source||r.parts?.[receipt.destination]!==member.amount||!r.done?.[receipt.destination]||r.cancelled?.includes(receipt.destination)||r.completedOn?.[receipt.destination]!==receipt.day)return false;
+ }
+ return total===receipt.amount;
+}
 function bankReceiptCurrent(r){
+ if(r.kind==='allocation-group')return bankGroupReceiptCurrent(r,state);
  const rows=r.kind==='expense'?state.expenses:r.kind==='transfer'?state.manualTransfers:state.entries;
  const matches=rows.filter(x=>x.bankMovementId===r.movementId&&!x.archived);
  if(matches.length!==1||state.removedAccounts?.includes(r.account)||state.accounts[r.account]!==r.bucketName)return false;
@@ -5527,7 +5542,7 @@ async function renderBankReviewHints(rows){
     try{
      const p=bankTransferPlan(source,financial,{item_id:item.id,transaction_id:t.transaction_id},localDay(),bankQuickPreviewIds(financial)).preview;
      const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.bankTransfer=t.transaction_id;button.dataset.item=item.id;
-     button.textContent=p.kind==='allocation-pending'?'Confirmar transferencia pendiente del reparto':'Revisar transferencia entre mis cuentas';
+     button.textContent=p.kind==='allocation-group-pending'?'Conciliar '+p.members.length+' repartos de una vez':p.kind==='allocation-pending'?'Confirmar transferencia pendiente del reparto':'Revisar transferencia entre mis cuentas';
      node.after(button);pairedTransfer=true;
     }catch{/* ambiguous or stale evidence stays read-only */}
    }
@@ -5917,7 +5932,7 @@ el('bank-review').addEventListener('click',event=>{
    const request={item_id:transfer.dataset.item,transaction_id:transfer.dataset.bankTransfer};
    const plan=bankTransferPlan(source,financial,request,localDay(),bankQuickPreviewIds(financial)),p=plan.preview;
    validate(plan.money);
-   const action=p.kind==='allocation-pending'?'Se marcará como completado el reparto pendiente.':p.kind==='new'?'Se registrará una transferencia nueva. Confirma que no está incluida en los saldos iniciales ni registrada por otra vía.':'Se vinculará la transferencia existente sin duplicarla.';
+   const action=p.kind==='allocation-group-pending'?'Se completarán '+p.members.length+' repartos del día '+p.incomeDay+' sin duplicar ingresos ni gastos.':p.kind==='allocation-pending'?'Se marcará como completado el reparto pendiente.':p.kind==='new'?'Se registrará una transferencia nueva. Confirma que no está incluida en los saldos iniciales ni registrada por otra vía.':'Se vinculará la transferencia existente sin duplicarla.';
    if(!confirm(financial.accounts[p.source]+' → '+financial.accounts[p.destination]+' · '+money(p.amount)+' · '+p.day+'\n'+action+'\nConfirma que ambos movimientos corresponden a la misma transferencia de dinero propio. No es ingreso ni gasto, no se enviará dinero al banco. ¿Confirmar?'))return 'Transferencia cancelada.';
    if(!current())throw Error('Los datos o permisos cambiaron.');
    bankReviewWriting=true;
@@ -5926,7 +5941,7 @@ el('bank-review').addEventListener('click',event=>{
     if(!result.money_changed)throw Error('El servidor no confirmó la transferencia.');
     if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch)return;
     await cloudLoad(cloudUser,null);
-    if(ready&&cloudUser?.id===owner){renderBank(result);return 'Transferencia conciliada. Ambos movimientos quedaron vinculados.';}
+    if(ready&&cloudUser?.id===owner){renderBank(result);return p.kind==='allocation-group-pending'?'Transferencia conciliada: '+p.members.length+' repartos completados.':'Transferencia conciliada. Ambos movimientos quedaron vinculados.';}
    }catch(e){
     if(ready&&cloudUser?.id===owner)await cloudLoad(cloudUser,null);
     throw Error('Revisa los movimientos actualizados antes de volver a intentar. '+e.message);
