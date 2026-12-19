@@ -61,9 +61,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
-    assert.equal(await page.locator('#home-tools').evaluate(e=>e.open),false);
-    await page.locator('#home-tools>summary').click();
-    await page.locator('#home-income-pace>summary').click();
+    assert.equal(await page.locator('#home-tools').count(),0);
+    assert.equal(await page.locator('#home-daily-income').isHidden(),true);
+    assert.equal(await page.locator('#practice-learning').isHidden(),true);
+    await page.locator('.home-destinations a[href="#planning-tools-title"]').click();
+    await page.locator('#planner-home a[href="#home-income-pace"]').click();
+    await page.locator('#pace-daily').waitFor({state:'visible'});
+    assert.equal(await page.locator('#home-cash-flow').isHidden(),true);
     await page.locator('#pace-daily').fill('250');
     for(const day of [2,3,4,5,6])await page.locator('#pace-form input[value="'+day+'"]').check();
     await page.locator('#pace-form button[type=submit]').click();
@@ -71,7 +75,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),paceBefore,'Saving pace must not change financial records');
     await page.locator('#pace-clear').click();
     assert.equal(await page.locator('#pace-clear').isHidden(),true);
-    await page.locator('#home-income-pace>summary').click();
+    await page.evaluate(()=>{history.replaceState(null,'','#inicio');showView();});
+    await page.locator('#home-income-shortcut').click();
+    await page.locator('#home-daily-income').waitFor({state:'visible'});
     const dailyGroup=await page.evaluate(async()=>{
       const quick=await import('./bank-reconciliation-draft.mjs'),day='2026-12-16',now=Date.parse(day+'T15:00:00Z');
       const d=extendAccounts(initial(),['Negocio','Responsabilidades','Personal','IVU']);
@@ -134,7 +140,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(dailyTransferText,/Saldo para este reparto/);
     assert.equal(await page.locator('#daily-income-moves a[href="#moves"]').count(),1);
     assert.equal(await page.locator('#daily-income-moves li').count(),2);
-    await page.evaluate(()=>renderDailyIncome());
+    await page.evaluate(()=>{renderDailyIncome();history.replaceState(null,'','#inicio');showView();});
     const beforeSetup=await page.evaluate(()=>JSON.stringify(state));
     await page.evaluate(()=>smartOpen());
     assert.equal(await page.locator('#smart-modal #smart-detail-products').isVisible(),true,'Business questions must be inside Smart Setup');
@@ -278,7 +284,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const shown=!el('home-redistribution').hidden;
       const summary=el('home-redistribution-summary').textContent;
       const savedState=state;let actionLabel='',opened=false;
-      try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();}
+      try{state=data;renderSmartDashboard();const action=el('home-review-redistribution');actionLabel=action?.textContent||'';action?.click();opened=el('home-redistribution').open;}finally{state=savedState;renderSmartDashboard();history.replaceState(null,'','#inicio');showView();}
       clearRedistribution();
       return {full,limited,stale,missing,duplicate,renamed,futureBank,larger,pendingBank,bankUnchanged,recoveryAllocation,pendingIncomeRecovery,noIncomeRecovery,bankIncomeRecovery,recoveryInputUnchanged,destLow,destHigh,destStale,destCoveredStale,destNegative,negativeFlow,lostAccess,expiryChanged,destLowNoDonor,destWarning,prePay,prePayBank,prePayStale,prePayFuture,prePaySame,healthRisk,healthReview,healthBoth,healthUnchanged,spendSafe,spendRisk,spendProtected,spendBank,spendGoal,spendExisting,payEarly,payBefore,paySame,immediateTarget,pending,excluded,future,tax,unassigned,fullyCovered,rendered,recoveryPreserved,shown,summary,actionLabel,opened,unchanged:before===JSON.stringify(data)&&original===JSON.stringify(state)&&storage===JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))};
     });
@@ -395,7 +401,25 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#learning-toggle').click();
     await page.evaluate(()=>{location.hash='inicio';showView();});
     assert.equal(await page.locator('#learning-tip').isHidden(),true);
-    await page.locator('#home-tools>summary').click();
+    await page.locator('.home-destinations a[href="#finance-101-title"]').click();
+    await page.locator('#finance-101-title').waitFor({state:'visible'});
+    assert.equal(await page.locator('#home-summary').isHidden(),true);
+    assert.equal(await page.locator('#finance101-lessons button').count(),3);
+    assert.equal(await page.locator('#finance101-recommend').isVisible(),true);
+    const beforeLearn=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#finance101-lessons [data-finance101-lesson="saldo"]').click();
+    assert.equal(await page.locator('#finance101-dialog').evaluate(e=>e.open),true);
+    assert.match(await page.locator('#finance101-lesson-context').innerText(),/En tu situación/);
+    await page.locator('#finance101-lesson-done').click();
+    assert.equal(await page.locator('#finance101-dialog').evaluate(e=>e.open),false);
+    assert.match(await page.locator('#finance101-lessons [data-finance101-lesson="saldo"]').innerText(),/✓/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(learningKey(cloudUser.id))).completed.includes('saldo')),true);
+    await page.locator('[data-lesson-group="business"]').click();
+    await page.locator('#finance101-lessons [data-finance101-lesson="variable"]').click();
+    await page.locator('#finance101-lesson-practice').click();
+    assert.equal(await page.locator('#variable-practice-modal').evaluate(e=>e.open),true);
+    await page.locator('#variable-practice-close').click();
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeLearn);
     assert.equal(await page.locator('#getting-started').isVisible(),true);
     await page.locator('#getting-started > summary').click();
     assert.equal(await page.locator('#getting-started ol li').count(),4);
@@ -625,6 +649,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforePractice);
     assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),storageBeforePractice);
     await page.locator('#practice-learning > summary').click();
+    await page.evaluate(()=>{history.replaceState(null,'','#inicio');showView();});
     const density=await page.evaluate(()=>({
       body:parseFloat(getComputedStyle(document.body).fontSize),
       header:document.querySelector('.assessment-header').getBoundingClientRect().height,
@@ -656,7 +681,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       await page.locator('#home-summary').waitFor({state:'visible'});
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
-    await page.evaluate(()=>{el('home-tools').open=false;el('home-summary').querySelector('.home-details').open=false;});
+    await page.evaluate(()=>{el('home-summary').querySelector('.home-details').open=false;});
     assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
     assert.match(await page.locator('#home-summary').innerText(),/Pagos próximos 7 días/);
     assert.doesNotMatch(await page.locator('#home-summary').innerText(),/Estimado para gastos personales|Excedente para otras metas/);
@@ -674,9 +699,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.home-details > summary').click();
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.ok(await page.locator('.smart-next-list li').count()<=3);
-    await page.locator('#home-tools>summary').click();
-    assert.equal(await page.locator('#home-next-title ~ a[href="#calendar-title"]').isVisible(),true);
-    await page.locator('#home-tools>summary').click();
+    await page.locator('.home-destinations a[href="#planning-tools-title"]').click();
+    await page.locator('#planner-home a[href="#planner-next-payments"]').click();
+    await page.locator('#home-next-title ~ a[href="#calendar-title"]').waitFor({state:'visible'});
+    assert.equal(await page.locator('#home-income-pace').isHidden(),true);
+    await page.evaluate(()=>{history.replaceState(null,'','#inicio');showView();});
     await page.evaluate(()=>cloudMessage('Guardado en la nube ✓'));
     assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);
     assert.equal(await page.locator('#cloud-status-bar').evaluate(e=>getComputedStyle(e).position),'fixed');
@@ -1226,10 +1253,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     const homeGroup=page.locator('[data-daily-transfer]');
     await homeGroup.waitFor({state:'attached'});
     assert.match(await page.locator('#home-income-shortcut').innerText(),/Transferencias por revisar/);
-    if(!await page.locator('#home-tools').evaluate(e=>e.open)){
-      assert.equal(await homeGroup.isHidden(),true);
-      await page.locator('#home-income-shortcut').click();
-    }
+    assert.equal(await homeGroup.isHidden(),true);
+    await page.locator('#home-income-shortcut').click();
     await homeGroup.waitFor({state:'visible'});
     assert.equal(await homeGroup.count(),1,'Both bank legs produce one dashboard review');
     assert.match(await homeGroup.innerText(),/Revisar.*60\.00.*2 repartos/);
@@ -1415,11 +1440,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     // Use the actual browser at the smallest supported viewport, with independent synthetic data.
     await page.setViewportSize({width:320,height:844});
-    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];history.replaceState(null,'','#inicio');let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-tools').open=true;el('home-cash-flow').open=true;el('home-redistribution').open=true;el('recovery-target-details').open=true;return JSON.stringify(state);});
+    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];history.replaceState(null,'','#home-cash-flow');let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-cash-flow').open=true;return JSON.stringify(state);});
     await page.locator('#home-cash-flow-payday').fill(await page.evaluate(()=>shiftBillDay(localDay(),5)));
+    assert.equal(await page.locator('#home-cash-flow').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true,'cash flow at 320px');
+    await page.evaluate(()=>{history.replaceState(null,'','#home-redistribution');showView();el('recovery-target-details').open=true;});
     await page.locator('#recovery-next-pay').fill(await page.evaluate(()=>shiftBillDay(localDay(),1)));
     await page.locator('#recovery-pay-cadence').selectOption('14');
-    for(const id of ['home-cash-flow','home-redistribution']){
+    for(const id of ['home-redistribution']){
      assert.equal(await page.locator('#'+id).evaluate(e=>e.scrollWidth<=e.clientWidth+2),true,id+' at 320px');
     }
     assert.equal(await page.locator('#recovery-pay-cadence').evaluate(e=>e.getBoundingClientRect().height>=44),true);
@@ -1445,6 +1472,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-compare-result').textContent(),'');
     assert.equal(await page.locator('#bank-compare-panel').isHidden(),true);
     assert.equal(await page.locator('#bank-review').innerText(),'');
+    assert.equal(await page.locator('#finance101-lessons').innerText(),'');
+    assert.equal(await page.locator('#finance101-lesson-context').innerText(),'');
+    assert.equal(await page.locator('#finance101-dialog').evaluate(e=>e.open),false);
     assert.deepEqual(errors,[],name+' '+width+' browser errors');
     await page.close();
     console.log(name+' '+width+' smoke passed');
