@@ -147,3 +147,13 @@ test('goal progress clearly describes ledger data rather than bank-confirmed fun
   assert.ok(html.includes('aria-label="Progreso según registros de '));
   assert.ok(!html.includes('aria-label="Progreso de '+"'"+'+safe(state.accounts[a.account])'));
 });
+
+test('home goals exclude zero-value and invalid targets', () => {
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const match=source.match(/const goals=d\.accounts\.filter\(([^;]+)\);/);
+  assert.ok(match,'Expected home goals filter');
+  const select=new Function('d','return d.accounts.filter('+match[1]+');');
+  const accounts=[{target:0},{target:null},{target:100},{target:-10},{target:NaN},{target:Infinity}];
+  assert.deepEqual(select({accounts}),[accounts[2]]);
+});
