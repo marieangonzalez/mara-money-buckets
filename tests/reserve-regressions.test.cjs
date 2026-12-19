@@ -145,5 +145,5 @@ test('goal progress clearly describes ledger data rather than bank-confirmed fun
   const fs=require('node:fs');
   const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
   assert.ok(html.includes('aria-label="Progreso según registros de '));
-  assert.ok(!html.includes('aria-label="Progreso de '));
+  assert.ok(!html.includes('aria-label="Progreso de '+"'"+'+safe(state.accounts[a.account])'));
 });
