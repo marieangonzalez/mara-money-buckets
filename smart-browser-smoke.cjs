@@ -685,7 +685,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#reset-balances').isVisible(),true);
     await page.locator('#bucket-advanced > summary').click();
     if(width===390){
-      assert.ok(await page.locator('.bucket-card').first().evaluate(e=>e.getBoundingClientRect().height<=145),'Compact mobile bucket card');
+      // Guidance is now visible rather than hidden: allow room for the explanation,
+      // but guard excessive scrolling, clipped text, and untappable links.
+      const compact=await page.locator('.bucket-card').first().evaluate(e=>({height:e.getBoundingClientRect().height,overflow:e.scrollWidth>e.clientWidth+2}));
+      assert.ok(compact.height<=340&&!compact.overflow,'Readable mobile bucket card: '+JSON.stringify(compact));
+      assert.ok(await page.locator('.bucket-card').first().locator('.bucket-next-step a').evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible next-step target');
       assert.ok(await page.locator('[data-manage-bucket]').first().evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible manage target');
     }
 
@@ -936,6 +940,31 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await card.locator('.bucket-card-details > summary').click();
     assert.match(await card.locator('.bucket-bank-detail').innerText(),/Diferencia/);
     assert.match(await card.locator('.bucket-bank-detail').innerText(),/Última consulta/);
+    // Open the relevant bank account from its card, ignoring stale filters from another view.
+    await page.evaluate(()=>{
+      const item=bankData.items[0],a=item.accounts[0],t=item.transactions[0];
+      renderBank({items:[{...item,transactions_synced_at:new Date().toISOString(),accounts:[a,{...a,account_id:'scope-other',bucket:null,bucketName:null}],transactions:[{...t,account_id:a.account_id,name:'Scope first account'},{...t,account_id:'scope-other',transaction_id:'scope-other-tx',name:'Scope other account'}]}]});
+      el('bank-search').value='old search';
+    });
+    const beforeScoped=await page.evaluate(()=>JSON.stringify(state));
+    assert.equal(await card.locator('.bucket-next-step a').getAttribute('href'),'#bank-review/bucket/0');
+    await card.locator('.bucket-next-step a').click();
+    await page.locator('#bank-review-scope').waitFor({state:'visible'});
+    assert.match(await page.locator('#bank-review-scope-title').innerText(),/Movimientos de/);
+    assert.equal(await page.locator('#bank-search').inputValue(),'');
+    assert.equal(await page.locator('#bank-filter-account').isDisabled(),true);
+    assert.equal(await page.locator('#bank-review .bank-transaction').count(),1);
+    assert.match(await page.locator('#bank-review').innerText(),/Scope first account/);
+    assert.doesNotMatch(await page.locator('#bank-review').innerText(),/Scope other account/);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),beforeScoped);
+    await page.evaluate(()=>{history.replaceState(null,'','#bank-review/bucket/99');showView();});
+    assert.equal(await page.locator('#bank-review .bank-transaction').count(),0);
+    assert.match(await page.locator('#bank-review-scope-description').innerText(),/No podemos comprobar/);
+    await page.locator('#bank-review-scope a').click();
+    await page.locator('#bank-review-scope').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#bank-filter-account').isDisabled(),false);
+    await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,accounts:[item.accounts[0]],transactions:window.__compactBank.items[0].transactions}]});history.replaceState(null,'','#account-balances');showView();});
+
     await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,balance_synced_at:new Date(Date.now()-2*86400000).toISOString()}]});});
     assert.match(await card.locator('.bucket-card-label').innerText(),/Anotado en la app/);
     assert.match(await card.locator('.bucket-status').first().innerText(),/desactualizado/);

@@ -44,7 +44,8 @@ vm.runInContext([
  section('function isIvu(','function ivuLedger('),
  section('function homeReserveOverview(','function renderSmartDashboard('),
  section('function bankOverviewSnapshot(','function renderBankOverview('),
- section('function bucketPlainAdvice(','function renderBucketBankEvidence(')
+ section('function bucketPlainAdvice(','function renderBucketBankEvidence('),
+ section('function bankReviewScope(','function renderBankTransactions(')
 ].join('\n'),context);
 const run=src=>vm.runInContext(src,context);
 let count=0;
@@ -172,7 +173,18 @@ async function reset(){
  check(advice({status:'stale'},null,null,'savings').message.includes('no repitas intentos'),'stale bank gives safe concrete instructions');
  check(advice(freshEvidence,{status:'protected'},0,'managed').message.includes('No lo cuentes'),'third-party money protected');
  check(advice(freshEvidence,{status:'confirmed',required:10000,covered:10000},0,'responsibilities').message.includes('No significa'),'covered does not imply spendable');
- check(advice(null,null,null,'personal').message.includes('Anota el dinero'),'manual bucket guidance');
+ check(advice(null,null,null,'personal').message.includes('Anota lo que entra y sale'),'manual bucket guidance');
+ const scopeData={accounts:['Negocio','Pagos'],removedAccounts:[]},scopeAccount={account_id:'a',bucket:0,bucketName:'Negocio',type:'depository',balances:{iso_currency_code:'USD'}};
+ const scopeItem={id:'fixture',status:'connected',transactions_synced_at:new Date().toISOString(),accounts:[scopeAccount,{...scopeAccount,account_id:'b',bucket:1,bucketName:'Pagos'}]};
+ Object.assign(context,{scopeData,scopeItem,scopeAccount});
+ equal(run("bankReviewScope(scopeData,[scopeItem],'#bank-review/bucket/0')"),{index:0,name:'Negocio',valid:true,itemId:'fixture',accountId:'a',fresh:true},'scope identifies only the selected matched account');
+ equal(run("bankReviewScope(scopeData,[scopeItem],'#bank-review')"),null,'general review is not scoped');
+ check(!run("bankReviewScope(scopeData,[scopeItem],'#bank-review/bucket/99')").valid,'invalid route cannot expose unrelated transactions');
+ check(!run("bankReviewScope(scopeData,[scopeItem,{...scopeItem,id:'other'}],'#bank-review/bucket/0')").valid,'ambiguous account must not show transactions');
+ check(!run("bankReviewScope({...scopeData,removedAccounts:[0]},[scopeItem],'#bank-review/bucket/0')").valid,'removed bucket cannot access another account');
+ check(!run("bankReviewScope(scopeData,[{...scopeItem,accounts:[{...scopeAccount,bucketName:'Old name'}]}],'#bank-review/bucket/0')").valid,'renamed or mismatched bank link cannot show transactions');
+ check(!run("bankReviewScope(scopeData,[{...scopeItem,transactions_synced_at:'2000-01-01T00:00:00Z'}],'#bank-review/bucket/0')").fresh,'scope flags older transactions separately');
+
 
 
  const blockedBank=bank(120);blockedBank.items[0].connection_health={code:'ITEM_LOCKED',needs_reconnect:true};
