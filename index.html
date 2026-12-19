@@ -5581,7 +5581,7 @@ function renderBucketBankEvidence(){
   const rows=[['Saldo actual del banco',e.current===null?'No disponible':money(e.current)],['Disponible según el banco',e.available===null?'No disponible':money(e.available)],['Registrado hasta hoy',money(ledger[i])],['Diferencia (banco menos registro)',difference===null?'No disponible':money(difference)]];
   if(g?.status==='confirmed'){
    rows.push(['Reserva objetivo',money(g.required)]);
-   rows.push(['Obligaciones del horizonte',money(g.obligations)]);
+   rows.push(['Compromisos y reservas base',money(g.obligations)]);
    if(g.additionalReserves>0)rows.push(['Apartados adicionales',money(g.additionalReserves)]);
    if(g.manualTarget>0)rows.push(['Meta manual configurada',money(g.manualTarget)]);
    rows.push(['Por reservar según banco',money(g.bankGap)],['Por reservar según banco y registro',money(g.gap)],['Excedente elegible para evaluar',money(g.confirmedSurplus)]);
@@ -5593,7 +5593,7 @@ function renderBucketBankEvidence(){
   note(e.status==='stale'?'Saldo desactualizado: no confirma dinero disponible.':e.status==='missing'||!fresh?'Falta información bancaria.':difference===0?'Los importes coinciden; esto no confirma que todos los movimientos estén conciliados.':'Revisa la diferencia antes de ajustar registros.');
   if(g?.status==='protected')note('Fondos protegidos: excluidos del reparto propio.');
   else if(g&&g.status!=='confirmed')note('Cobertura por verificar; no se propone usar este saldo.');
-  else if(g?.status==='confirmed')note('La meta usa el mayor valor entre obligaciones del horizonte más apartados adicionales y la meta manual. No sumes otra vez un gasto que ya figure en el calendario o en un apartado. La cobertura usa el menor saldo ajustado entre banco y registro; no autoriza gastos ni transferencias.');
+  else if(g?.status==='confirmed')note('La base incluye pagos previstos y reservas protegidas o vinculadas. Los apartados adicionales completan objetivos que superan los pagos ya vinculados. La meta final es el mayor valor entre base más adicionales y meta manual; no es la suma de ambas metas. La cobertura usa el menor saldo ajustado entre banco y registro; no autoriza gastos ni transferencias.');
   note('Última consulta: '+(Number.isFinite(Date.parse(e.stamp))?bankDate(e.stamp):'Sin sincronizar')+'.');
  }
 }
