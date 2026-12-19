@@ -1808,7 +1808,8 @@ function bucketLiquidityGuidance(data,day,bank,d=smartDashboard(data,day)){
   if(!a||isManaged(data,i)||isIvu(data,i))return [{account:i,status:'protected'}];
   const extra=Math.max(0,(coupled.get(i)?.balance||0)-subBucketCoupleReserve(data,i))+Math.max(0,subBucketExtra(data,i,rows,true)-subBucketExtra(data,i,rows));
   const required=Math.max(a.required+extra,rule?.target||0);
-  if(evidence.kind!=='bank'||futureAccounts.has(i))return [{account:i,status:futureAccounts.has(i)?'future':evidence.kind,required}];
+  if(evidence.kind!=='bank')return [{account:i,status:evidence.kind,required}];
+  if(futureAccounts.has(i))return [{account:i,status:'future',required}];
   const bankAdjusted=evidence.limit-a.pendingOut,confirmed=Math.min(a.adjusted,bankAdjusted);
   const gap=Math.max(0,required-confirmed),bankGap=Math.max(0,required-bankAdjusted);
   const eligible=['income','personal','responsibilities'].includes(rule?.role)&&!goalAccounts.has(i);
