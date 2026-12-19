@@ -915,6 +915,29 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     for(const k of ['noCurrent','credit','currency','removed'])assert.equal(comparisons[k],null);
     assert.deepEqual(comparisons.future,comparisons.positive);
     assert.equal(comparisons.unchanged,true);
+    // Bank-first transfer suggestions must use recent cash even when the ledger is empty.
+    const directed=await page.evaluate(()=>{
+      const day=localDay(),savedState=state,savedBank=bankData;
+      const data=extendAccounts(initial(),['Negocio prueba','Pagos prueba','Ahorros prueba']);
+      data.opening=[0,0,0];data.rates=[2000,6000,2000];
+      data.smartFinance={...state.smartFinance,tax:null,overflow:null,rules:['income','responsibilities','savings'].map((role,account)=>({account,role,target:[50000,100000,20000][account],protected:0,priority:[10,80,20][account]}))};
+      data.bills=[{id:'bank-plan-due',name:'Pago prueba',account:1,amount:30000,frequency:'once',due:day,anchor:1,lastPaid:null}];
+      const item={id:'transfer-fixture',status:'connected',balance_synced_at:new Date().toISOString(),accounts:[1200,300,0].map((available,i)=>({account_id:'fixture-'+i,bucket:i,bucketName:data.accounts[i],type:'depository',balances:{current:available,available,iso_currency_code:'USD'}})),transactions:[]};
+      try{
+        state=validate(data);bankData={...savedBank,items:[item]};render();
+        const snapshot=JSON.stringify(state);
+        const plan=bankDirectedTransferPlan(state,day,smartDashboard(state,day),redistributionBankContext());
+        const source=document.querySelector('[data-bucket-index="0"]');
+        const dest=document.querySelector('[data-bucket-index="1"]');
+        return {moves:plan?.moves.map(m=>[m.source,m.destination,m.amount]),home:el('home-next-action-content').textContent,source:source?.textContent,destination:dest?.textContent,suggestions:el('home-redistribution-content').textContent,unchanged:snapshot===JSON.stringify(state)};
+      }finally{state=savedState;bankData=savedBank;render();}
+    });
+    assert.deepEqual(directed.moves,[[0,1,70000]],'fresh bank balance funds target without manually posted income');
+    assert.match(directed.home,/Transferencia sugerida/);
+    assert.match(directed.source,/Puedes mover dinero/);
+    assert.match(directed.destination,/Puedes completar esta reserva/);
+    assert.match(directed.suggestions,/700\.00/);
+    assert.equal(directed.unchanged,true);
     const beforeCompare=await page.evaluate(()=>JSON.stringify(state));
     const compareStorage=await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
     await page.evaluate(()=>{
