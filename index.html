@@ -951,17 +951,17 @@ body.cloud-locked #home-overview { display:none; }
 <div class="actions"><button id="confirm-reset" type="submit">Respaldar y poner balances en $0</button><button id="cancel-reset" type="button" class="secondary" autofocus>Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
 <dialog id="goal-plan-modal" class="goal-plan-modal" aria-labelledby="goal-dialog-title">
 <div class="bucket-modal-header"><h2 id="goal-dialog-title">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
-<p>Calcula primero tus aportes. El dinero que quede irá al bucket que elijas. Si los importes superan tus ingresos, podrás ajustar las metas antes de aplicar.</p>
+<p>Prepara una propuesta para tus próximos ingresos. Revísala antes de aplicarla: no se mueve dinero automáticamente.</p>
 <form id="goal-plan-form">
-<label>Cargar un borrador preparado<input id="goal-plan-import" type="file" accept=".json,application/json"></label>
+<details class="goal-plan-advanced"><summary>Opciones avanzadas: importar un borrador</summary><label>Cargar un borrador preparado<input id="goal-plan-import" type="file" accept=".json,application/json"></label></details>
 <div class="goal-plan-income">
 <label>Ingreso disponible para repartir ($)<input id="goal-income" type="text" inputmode="decimal" required placeholder="0.00"></label>
 <label>Con qué frecuencia lo recibes<select id="goal-income-cadence"><option value="weekly">Cada semana</option><option value="biweekly">Cada dos semanas</option><option value="monthly" selected>Cada mes</option><option value="quarterly">Cada tres meses</option><option value="yearly">Cada año</option></select></label>
 </div>
-<p class="muted">Usa solo el dinero que tú repartirás. Un aporte de otra persona destinado al hogar se registra directamente en esa cuenta. El promedio usa 52 semanas o 26 aportes de cada dos semanas al año.</p>
-<button id="goal-use-profile" type="button" class="secondary">Generar propuesta desde mi perfil y calendario</button><p id="goal-profile-hint" class="muted" role="status"></p><details id="goal-tax-reserve" class="module-help" hidden><summary>Incluir reserva contributiva calculada</summary><p class="muted">Usa el importe pendiente de reservar que guardaste en Smart Setup. Confirma que no lo incluiste en otro bucket ni en el calendario.</p><p id="goal-tax-needed"></p><div class="goal-plan-income"><label>Cuenta contributiva<select id="goal-tax-account"></select></label><label>Frecuencia de los aportes<select id="goal-tax-cadence"></select></label><label>Aportes que faltan<input id="goal-tax-periods" type="number" min="1" max="366" step="1"></label></div><button id="goal-apply-tax-reserve" type="button" class="secondary">Incorporar al borrador</button><p id="goal-tax-hint" role="status"></p></details><div id="goal-plan-items" class="goal-plan-items"></div>
+<details class="goal-plan-advanced"><summary>Cómo se calcula el ingreso</summary><p class="muted">Incluye solo tu dinero. Los aportes de otra persona destinados al hogar se registran en su cuenta. Los promedios usan 52 semanas o 26 quincenas de dos semanas por año.</p></details>
+<button id="goal-use-profile" type="button" class="secondary">Preparar propuesta automática</button><p id="goal-profile-hint" class="muted" role="status"></p><details id="goal-tax-reserve" class="module-help" hidden><summary>Incluir reserva contributiva calculada</summary><p class="muted">Usa el importe pendiente de reservar que guardaste en Smart Setup. Confirma que no lo incluiste en otro bucket ni en el calendario.</p><p id="goal-tax-needed"></p><div class="goal-plan-income"><label>Cuenta contributiva<select id="goal-tax-account"></select></label><label>Frecuencia de los aportes<select id="goal-tax-cadence"></select></label><label>Aportes que faltan<input id="goal-tax-periods" type="number" min="1" max="366" step="1"></label></div><button id="goal-apply-tax-reserve" type="button" class="secondary">Incorporar al borrador</button><p id="goal-tax-hint" role="status"></p></details><div id="goal-plan-items" class="goal-plan-items"></div>
 <label>Bucket que recibirá el dinero restante<select id="goal-remainder" required></select></label>
-<button type="submit">Calcular propuesta</button>
+<button type="submit">Revisar distribución propuesta</button>
 </form>
 <p id="goal-plan-message" role="status" aria-live="polite"></p>
 <div id="goal-plan-result"></div>
