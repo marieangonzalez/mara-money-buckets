@@ -6907,7 +6907,7 @@ el('goal-plan-form').addEventListener('submit',event=>{
     if(sharedGoalBudgets(state,proposal.plan).some(item=>item.margin!==null && item.margin<0)){
       el('goal-plan-message').textContent='Los aportes indicados no cubren el presupuesto compartido. Ajusta los importes y vuelve a calcular antes de aplicar.';return;
     }
-    el('goal-plan-message').textContent='Propuesta completa: 100 % de tus ingresos.'+(zero?' '+zero+' bucket(s) quedan en 0 %. Revisa si necesitan un importe antes de aplicar.':'')+(taxWarning?' Hay una reserva contributiva pendiente sin porcentaje asignado. Revisa Contribuciones antes de aplicar.':'');
+    el('goal-plan-message').textContent='Propuesta completa: 100 % de tus ingresos.'+(zero?' '+zero+' bucket(s) quedan en 0 %. Revisa si necesitan un importe antes de aplicar.':'')+(taxWarning?' Tu estimación contributiva tiene un importe sin cubrir y esta propuesta no asigna porcentaje a una cuenta contributiva. Revisa si ya lo cubres con pagos o reservas programadas; no es obligatorio asignar un porcentaje.':'');
     goalProposalTicket={proposal,user:cloudUser.id,epoch:cloudEpoch,state:JSON.stringify(state),form:JSON.stringify(proposal.plan)};
     el('apply-goal-plan').disabled=false;
   }catch(error){el('goal-plan-message').textContent=error.message;}
