@@ -920,7 +920,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const day=localDay(),savedState=state,savedBank=bankData;
       const data=extendAccounts(initial(),['Negocio prueba','Pagos prueba','Ahorros prueba']);
       data.opening=[0,0,0];data.rates=[2000,6000,2000];
-      data.smartFinance={...state.smartFinance,tax:null,overflow:null,rules:['income','responsibilities','savings'].map((role,account)=>({account,role,target:[50000,100000,20000][account],protected:0,priority:[10,80,20][account]}))};
+      data.smartFinance={...state.smartFinance,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12},overflow:null,rules:['income','responsibilities','savings'].map((role,account)=>({account,role,target:[50000,100000,20000][account],protected:0,priority:[10,80,20][account]}))};
       data.bills=[{id:'bank-plan-due',name:'Pago prueba',account:1,amount:30000,frequency:'once',due:day,anchor:1,lastPaid:null}];
       const item={id:'transfer-fixture',status:'connected',balance_synced_at:new Date().toISOString(),accounts:[1200,300,0].map((available,i)=>({account_id:'fixture-'+i,bucket:i,bucketName:data.accounts[i],type:'depository',balances:{current:available,available,iso_currency_code:'USD'}})),transactions:[]};
       try{
