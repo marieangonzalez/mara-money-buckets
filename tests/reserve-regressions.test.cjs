@@ -191,3 +191,16 @@ test('stale or incomplete bank evidence takes priority over future movement warn
  assert.equal(status('bank',true),'future');
  assert.equal(status('bank',false),null);
 });
+
+test('bank cards preserve specific stale and missing warnings instead of duplicate generic warnings', () => {
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const start=source.indexOf('function renderBucketBankEvidence(');
+ const end=source.indexOf('\nfunction ',start+9);
+ assert.ok(start>=0&&end>start);
+ const section=source.slice(start,end);
+ assert.ok(section.includes("status('Saldo bancario desactualizado')"));
+ assert.ok(section.includes("status('Saldo bancario incompleto')"));
+ assert.ok(section.includes("g.status!=='stale'&&g.status!=='missing'&&g.status!=='review'"));
+ assert.ok(section.includes("Reserva pendiente por movimientos futuros"));
+});
