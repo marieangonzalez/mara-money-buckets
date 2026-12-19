@@ -58,6 +58,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(pace.stale.status,'bankReview');
     assert.ok(pace.unchanged&&!pace.duplicate);
     const paceBefore=await page.evaluate(()=>JSON.stringify(state));
+    assert.equal(await page.locator('#home-tools').evaluate(e=>e.open),false);
+    await page.locator('#home-tools>summary').click();
     await page.locator('#home-income-pace>summary').click();
     await page.locator('#pace-daily').fill('250');
     for(const day of [2,3,4,5,6])await page.locator('#pace-form input[value="'+day+'"]').check();
@@ -146,8 +148,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>el('smart-modal').close());
     await page.locator('#home-summary').waitFor({state:'visible'});
     assert.equal(await page.locator('#home-next-action').isVisible(),true);
+    assert.equal(await page.locator('#home-advice-dialog').isHidden(),true);
+    await page.locator('#home-advice-open').click();
+    assert.equal(await page.locator('#home-advice-dialog').isVisible(),true);
     assert.match(await page.locator('#home-next-action-content').innerText(),/Anota tus próximas responsabilidades/);
     assert.equal(await page.locator('#home-next-action-content a').getAttribute('href'),'#calendar-title');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#home-advice-dialog').isHidden(),true);
     const guidance=await page.evaluate(()=>{
       const d=smartDashboard(state,localDay()),original=JSON.stringify(state);
       const pick=(notices,overrides={},data=state)=>smartPreventiveNextAction(data,{...d,...overrides,notices}).kind;
@@ -167,7 +174,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.deepEqual(guidance.result,['overdue','unassigned','tax','ownAccount','setup','recordBills','personalRole','review']);
     assert.equal(guidance.unchanged,true);
     assert.equal(await page.locator('#home-diagnosis').getAttribute('data-status'),'incomplete');
-    assert.match(await page.locator('#home-summary').innerText(),/Por verificar/);
+    assert.match(await page.locator('#home-summary').textContent(),/Por verificar/);
     const diagnoses=await page.evaluate(()=>{
       const original=JSON.stringify(state),d=smartDashboard(state,localDay());
       const billData={...state,bills:[{due:localDay(),account:1}]};
@@ -383,6 +390,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#learning-toggle').click();
     await page.evaluate(()=>{location.hash='inicio';showView();});
     assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#home-tools>summary').click();
     assert.equal(await page.locator('#getting-started').isVisible(),true);
     await page.locator('#getting-started > summary').click();
     assert.equal(await page.locator('#getting-started ol li').count(),4);
@@ -643,20 +651,27 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       await page.locator('#home-summary').waitFor({state:'visible'});
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
+    await page.evaluate(()=>{el('home-tools').open=false;el('home-summary').querySelector('.home-details').open=false;});
     assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
-    assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
-    assert.match(await page.locator('#home-summary').innerText(),/Pagos vencidos y de los próximos 7 días/);
-    assert.match(await page.locator('#home-summary').innerText(),/Excedente para otras metas/);
+    assert.match(await page.locator('#home-summary').innerText(),/Pagos próximos 7 días/);
+    assert.doesNotMatch(await page.locator('#home-summary').innerText(),/Estimado para gastos personales|Excedente para otras metas/);
+    assert.equal(await page.locator('#home-daily-income').isHidden(),true);
+    assert.equal(await page.locator('#home-advice-dialog').isHidden(),true);
     assert.equal(await page.locator('.home-details').getByText('Dinero que falta reservar según registros',{exact:true}).isHidden(),true);
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     await page.locator('.home-details > summary').click();
+    assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
+    assert.match(await page.locator('#home-summary').innerText(),/Pagos vencidos y de los próximos 7 días/);
+    assert.match(await page.locator('#home-summary').innerText(),/Excedente para otras metas/);
     assert.equal(await page.locator('.smart-month').isVisible(),true);
     assert.match(await page.locator('.smart-month').innerText(),/Ingresos propios del mes/);
     await page.locator('.home-details > summary').click();
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.ok(await page.locator('.smart-next-list li').count()<=3);
+    await page.locator('#home-tools>summary').click();
     assert.equal(await page.locator('#home-next-title ~ a[href="#calendar-title"]').isVisible(),true);
+    await page.locator('#home-tools>summary').click();
     await page.evaluate(()=>cloudMessage('Guardado en la nube ✓'));
     assert.equal(await page.locator('#cloud-status-bar').isVisible(),true);
     assert.equal(await page.locator('#cloud-status-bar').evaluate(e=>getComputedStyle(e).position),'fixed');
@@ -672,7 +687,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bucket-advanced').evaluate(e=>e.open),false);
     assert.equal(await page.locator('#reset-balances').isHidden(),true);
     assert.equal(await page.locator('#bucket-overview').isVisible(),true);
-    assert.ok(await page.evaluate(()=>el('bucket-overview').getBoundingClientRect().top<el('bucket-distribution').getBoundingClientRect().top));
+    assert.ok(await page.evaluate(()=>el('bucket-overview').getBoundingClientRect().top>el('bucket-distribution').getBoundingClientRect().top));
+    assert.equal(await page.locator('#daily-reserve-panel').evaluate(e=>e.open),false);
     assert.equal(await page.locator('.bucket-overview-details').getAttribute('open'),null);
     assert.equal(await page.locator('.bucket-overview-details .bucket-overview-footer').isVisible(),false);
     await page.locator('.bucket-overview-details > summary').click();
@@ -685,11 +701,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#reset-balances').isVisible(),true);
     await page.locator('#bucket-advanced > summary').click();
     if(width===390){
-      // Guidance is now visible rather than hidden: allow room for the explanation,
-      // but guard excessive scrolling, clipped text, and untappable links.
+      // Keep the summary compact and the full advice accessible on demand.
       const compact=await page.locator('.bucket-card').first().evaluate(e=>({height:e.getBoundingClientRect().height,overflow:e.scrollWidth>e.clientWidth+2}));
       assert.ok(compact.height<=340&&!compact.overflow,'Readable mobile bucket card: '+JSON.stringify(compact));
-      assert.ok(await page.locator('.bucket-card').first().locator('.bucket-next-step a').evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible next-step target');
+      assert.ok(await page.locator('.bucket-card').first().locator('.bucket-next-step button').evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible next-step target');
       assert.ok(await page.locator('[data-manage-bucket]').first().evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible manage target');
     }
 
@@ -934,8 +949,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.deepEqual(directed.moves,[[0,1,70000]],'fresh bank balance funds target without manually posted income');
     assert.match(directed.home,/Transferencia sugerida/);
-    assert.match(directed.source,/Puedes mover dinero/);
-    assert.match(directed.destination,/Puedes completar esta reserva/);
+    assert.match(directed.source,/Sugerencia:.*700\.00/);
+    assert.match(directed.destination,/Sugerencia:.*700\.00/);
     assert.match(directed.suggestions,/700\.00/);
     assert.equal(directed.unchanged,true);
     const beforeCompare=await page.evaluate(()=>JSON.stringify(state));
@@ -956,7 +971,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await card.locator('.bucket-card-label').innerText(),/Disponible según el banco/);
     assert.match(await card.locator('.bucket-card-amount').innerText(),/90\.00/);
     assert.equal(await card.locator('.bucket-registered-mini').count(),0,'Ledger comparison is not shown on main card');
-    assert.match(await card.locator('.bucket-next-step').innerText(),/Qué hacer ahora/);
+    assert.match(await card.locator('.bucket-next-step').innerText(),/Ver consejo/);
+    await card.locator('.bucket-next-step button').click();
+    assert.equal(await page.locator('#simple-info-dialog').isVisible(),true);
+    assert.match(await page.locator('#simple-info-content').innerText(),/movimientos/i);
+    await page.keyboard.press('Escape');
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),null);
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
     assert.equal(await card.locator('.bucket-reserve-mini').count(),0,'No reserve progress for a zero target');
@@ -992,8 +1011,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,balance_synced_at:new Date(Date.now()-2*86400000).toISOString()}]});});
     assert.match(await card.locator('.bucket-card-label').innerText(),/Anotado en la app/);
     assert.match(await card.locator('.bucket-status').first().innerText(),/desactualizado/);
-    assert.match(await card.locator('.bucket-next-step').innerText(),/no repitas intentos/);
-    assert.equal(await card.locator('.bucket-next-step a').getAttribute('href'),'#bank-connections');
+    await card.locator('.bucket-next-step button').click();
+    assert.match(await page.locator('#simple-info-content').innerText(),/no repitas intentos/);
+    assert.equal(await page.locator('#simple-info-content a').getAttribute('href'),'#bank-connections');
+    await page.keyboard.press('Escape');
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),'');
     await card.locator('.bucket-card-details > summary').click();
     await page.evaluate(()=>{renderBank(window.__compactBank);delete window.__compactBank;history.replaceState(null,'','#inicio');showView();});
@@ -1375,7 +1396,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     // Use the actual browser at the smallest supported viewport, with independent synthetic data.
     await page.setViewportSize({width:320,height:844});
-    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];location.hash='inicio';let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-cash-flow').open=true;el('home-redistribution').open=true;el('recovery-target-details').open=true;return JSON.stringify(state);});
+    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];location.hash='inicio';let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-tools').open=true;el('home-cash-flow').open=true;el('home-redistribution').open=true;el('recovery-target-details').open=true;return JSON.stringify(state);});
     await page.locator('#home-cash-flow-payday').fill(await page.evaluate(()=>shiftBillDay(localDay(),5)));
     await page.locator('#recovery-next-pay').fill(await page.evaluate(()=>shiftBillDay(localDay(),1)));
     await page.locator('#recovery-pay-cadence').selectOption('14');

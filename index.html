@@ -410,12 +410,42 @@ body.cloud-locked #home-overview { display:none; }
 <style>
 .bucket-card .bucket-bank-mini{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:.35rem}.bucket-card .bucket-bank-mini .bucket-purpose{font-size:.84rem;overflow-wrap:anywhere}.bucket-next-step{margin-top:.45rem;padding:.55rem .65rem;background:rgba(255,255,255,.65);border-radius:.6rem;display:grid;gap:.2rem}.bucket-next-step .bucket-status{justify-self:start}.bucket-next-step .bucket-purpose,.bucket-bank-mini > .bucket-purpose,.bucket-reserve-mini .bucket-purpose{margin:0;line-height:1.35}.bucket-next-step a{font-weight:700;font-size:.875rem;padding:.3rem 0;min-height:44px;display:flex;align-items:center}.bucket-card .bucket-reserve-mini{margin-block:.45rem}.bucket-card .bucket-detail-list dt{overflow-wrap:anywhere}
 </style>
+
+<style id="simple-interface-css">
+/* Compact default views; longer explanations are behind real details/dialogs. */
+.simple-home-primary{padding:1rem 1.1rem;background:linear-gradient(125deg,#fff,#f2e8fa);border:1px solid #d9c5e7;border-radius:1rem;display:grid;gap:.25rem;min-width:0}
+.simple-home-primary span{color:#584363;font-size:.91rem}.simple-home-primary strong{font-size:clamp(1.85rem,7vw,2.6rem);line-height:1.2;color:#603276;overflow-wrap:anywhere}
+.simple-home-primary small{color:#65596d;font-size:.78rem}.simple-home-primary a,.simple-home-primary button{justify-self:start;min-height:44px;display:inline-flex;align-items:center}
+#home-overview .smart-heading{margin-bottom:.4rem}#smart-home-date{display:none}
+#home-summary{display:grid;gap:.6rem}.simple-home-primary .simple-home-row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+#home-summary .home-reserve-card{padding:.8rem .9rem;gap:.45rem;margin:0}#home-summary .home-reserve-heading strong{font-size:1.45rem}#home-summary .home-reserve-heading{align-items:center}
+#home-summary .home-reserve-card progress{margin:.2rem 0;height:7px}#home-summary .home-reserve-card a{font-size:.88rem;min-height:44px;display:inline-flex;align-items:center}
+.simple-reserve-status{font-size:.87rem;line-height:1.35;margin:.1rem 0;color:#4d3d55}.simple-reserve-status[data-tone="good"]{color:#276343}.simple-reserve-status[data-tone="warning"]{color:#794019}
+#home-next-action{padding:.35rem .6rem;margin:.25rem 0}#home-advice-open{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.5rem;width:100%;min-height:48px;border:0;background:transparent;color:inherit;padding:.35rem .25rem;font-weight:700}
+#home-advice-open span:first-child{min-width:0;overflow-wrap:anywhere}#home-advice-open .simple-chevron{flex:none;font-size:1.2rem}
+#home-tools{margin:.4rem 0;padding:.5rem .75rem}#home-tools>summary,#daily-reserve-panel>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;gap:.45rem}#home-tools>summary:after,#daily-reserve-panel>summary:after{content:'›';font-size:1.25rem}#home-tools[open]>summary:after,#daily-reserve-panel[open]>summary:after{transform:rotate(90deg)}
+#home-tools[open]>.simple-tools-body{display:grid;gap:.65rem;padding-top:.35rem}
+#home-overview .home-details{margin:0;padding:.4rem .8rem}#home-overview .home-details>summary{min-height:44px;display:flex;align-items:center}
+.simple-dialog{width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:1.1rem;border:1px solid #d3c1df;border-radius:1rem;background:#fff;color:#392a40;box-shadow:0 18px 60px #38224744}
+.simple-dialog::backdrop{background:#33213966}.simple-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.7rem}.simple-dialog-head h2{font:700 1.2rem/1.3 var(--body);margin:0;color:#532b68}.simple-dialog-head button{min-width:44px;min-height:44px;margin:0;padding:.2rem;font-size:1.5rem}
+.simple-dialog p{font-size:.95rem;line-height:1.5;margin:.5rem 0}.simple-dialog a{display:flex;align-items:center;min-height:44px;font-weight:700;overflow-wrap:anywhere}.simple-dialog small{font-size:.8rem;line-height:1.4;color:#65596d;display:block}
+#home-advice-dialog #home-next-action-content{display:grid;gap:.45rem}#home-advice-dialog #home-next-action-content>strong{font-size:1.1rem}#home-advice-dialog #home-alerts{margin-top:.75rem}
+#bucket-distribution{margin-top:.25rem}#bucket-overview{margin-top:.65rem}#bucket-overview .bucket-overview-card{padding:.4rem .7rem}#bucket-overview .bucket-overview-details{margin:0}#daily-reserve-panel{padding:.35rem .75rem}
+.bucket-card .bucket-bank-mini{gap:.25rem}.bucket-card .bucket-reserve-mini{margin:.2rem 0;gap:.2rem}.bucket-card .bucket-reserve-label{font-size:.84rem}.bucket-card .bucket-reserve-mini small{font-size:.8rem}.bucket-card .bucket-next-step{background:transparent;padding:0;margin:0;display:flex;align-items:center;justify-content:space-between;gap:.2rem;flex-wrap:wrap}.bucket-card .bucket-next-step .bucket-status{font-size:.8rem;margin:0}.bucket-card .bucket-next-step button{min-height:44px;background:transparent;border:none;box-shadow:none;padding:.25rem .35rem;margin:0;color:#673b80;font-size:.83rem;font-weight:700;white-space:normal;max-width:100%}
+#bank-connections .bank-top{padding:.45rem .65rem;display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}#bank-connections .bank-actions{display:flex;gap:.4rem;flex-wrap:wrap;flex:1;min-width:0;margin:0}#bank-connections .bank-actions button{min-height:44px;margin:0;flex:1 1 auto;min-width:0}#bank-status-open[data-tone=warning]{color:#8b531d}#bank-status-open{min-height:44px;margin:0;padding:.2rem .45rem;background:none;border:none;box-shadow:none;color:#663b7d;font-size:.82rem}
+#bank-connections .bank-tabs{margin:.5rem 0;gap:.4rem}#bank-connections .bank-tabs button{min-height:44px;font-size:.84rem;padding:.45rem}
+.bank-institution{display:grid;gap:.5rem;margin:.65rem 0}.bank-institution>.simple-bank-heading{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}.simple-bank-heading h4{font-size:1rem;line-height:1.35;margin:0;flex:1 1 140px;overflow-wrap:anywhere}.simple-bank-heading .bank-connected-state{font-size:.78rem}
+.bank-institution>.simple-bank-controls{font-size:.86rem;border:1px solid #e2d7ea;padding:.4rem .65rem;border-radius:.65rem;background:white}.simple-bank-controls>summary,.simple-bank-account-details>summary{min-height:42px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.simple-bank-controls button{min-height:44px;margin:.2rem .15rem .2rem 0}.bank-account-card{padding:.75rem!important;display:grid;gap:.3rem}.bank-account-card h4{font-size:.99rem!important;line-height:1.3;margin:0;overflow-wrap:anywhere}.simple-bank-balance{display:flex;align-items:baseline;justify-content:space-between;gap:.4rem;flex-wrap:wrap;font-size:.85rem}.simple-bank-balance strong{font-size:1.25rem;max-width:100%;overflow-wrap:anywhere}.simple-bank-bucket{font-size:.83rem;margin:0;color:#65596d;overflow-wrap:anywhere}.simple-bank-account-details{font-size:.83rem;margin:0}.simple-bank-account-details p{margin:.3rem 0}.simple-bank-account-details select{width:100%;max-width:100%}
+#bank-overview .simple-bank-overview-details{grid-column:1/-1;font-size:.85rem}#bank-overview .simple-bank-overview-details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}#bank-overview .simple-bank-overview-details .bank-metric{margin:.3rem 0}
+@media(max-width:700px){#header-tagline{display:none!important}.assessment-header #learning-help{font-size:.78rem;min-height:36px;padding:.2rem .6rem;margin:.2rem 0}.assessment-header h1{margin-bottom:0}.simple-home-primary{padding:.8rem .9rem}.simple-home-primary strong{font-size:1.9rem}.simple-dialog{max-height:78dvh}#bank-connections .bank-top .bank-actions{gap:.3rem}}
+</style>
 </head>
 <body class="assessment-home assessment-dashboard">
 <a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
 <header class="assessment-header">
 <h1>Money Smart Buckets</h1>
-<p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p><button id="learning-help" type="button" class="secondary" aria-controls="learning-tip" aria-expanded="false" hidden>¿Cómo funciona?</button>
+<p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p><button id="learning-help" type="button" class="secondary" aria-controls="learning-tip" aria-expanded="false" hidden>Ayuda</button>
 </header>
 <div class="nav-bar">
 <nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#calendar-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a><button id="desktop-more" type="button" class="secondary" aria-haspopup="dialog">Más herramientas</button></nav>
@@ -442,7 +472,7 @@ body.cloud-locked #home-overview { display:none; }
 <details class="menu-category"><summary>Reportes</summary><div class="category-links"><a href="#history-section">Historial</a><a href="#financial-analysis">Análisis y proyecciones</a><a href="#report-section">Reportes contables</a></div></details>
 <details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#bank-connections">Conexiones bancarias</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
 </dialog>
-<dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
+<dialog id="simple-info-dialog" class="simple-dialog" aria-labelledby="simple-info-title"><div class="simple-dialog-head"><h2 id="simple-info-title"></h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar información">×</button></div><div id="simple-info-content"></div></dialog><dialog id="bank-status-dialog" class="simple-dialog" aria-labelledby="bank-status-title"><div class="simple-dialog-head"><h2 id="bank-status-title">Estado de Banca</h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar estado bancario">×</button></div><p id="bank-access-note" class="muted" role="status">Comprobando acceso bancario…</p><p id="bank-message" role="status" aria-live="polite"></p></dialog><dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
 <dialog id="practice-modal" aria-labelledby="practice-title" aria-describedby="practice-description"><div class="practice-heading"><h2 id="practice-title">Practica el reparto</h2><button type="button" id="practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="practice-description">Este es un ejemplo ficticio. No guarda movimientos, cambia saldos ni mueve dinero.</p><div class="practice-fields"><label>Dinero del ejemplo ($)<input id="practice-amount" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="250"></label><label>Para pagos y responsabilidades: <output id="practice-bills-percent">60%</output><input id="practice-bills" type="range" min="0" max="85" step="1" value="60"></label><label>Para ahorros: <output id="practice-savings-percent">15%</output><input id="practice-savings" type="range" min="0" max="40" step="1" value="15"></label></div><div id="practice-result" aria-live="polite"><p id="practice-error" role="status" hidden>Escribe una cantidad válida entre $0 y $1,000,000, con hasta dos decimales.</p><div id="practice-values"><div class="practice-bar" aria-hidden="true"><span id="practice-bar-bills"></span><span id="practice-bar-savings"></span><span id="practice-bar-personal"></span></div><dl class="practice-breakdown"><div><dt>Pagos y responsabilidades</dt><dd id="practice-bills-money"></dd></div><div><dt>Ahorros</dt><dd id="practice-savings-money"></dd></div><div><dt>Gastos personales (<span id="practice-personal-percent"></span>)</dt><dd id="practice-personal-money"></dd></div><div><dt>Total del ejemplo</dt><dd id="practice-total"></dd></div></dl><p class="muted">Los porcentajes del ejemplo suman 100%. No son una recomendación universal: primero considera tus pagos reales y lo que necesitas.</p></div></div><div class="practice-actions"><button type="button" id="practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="practice-done">Terminar práctica</button></div></dialog>
 <dialog id="budget-practice-modal" aria-labelledby="budget-practice-title" aria-describedby="budget-practice-description"><div class="practice-heading"><h2 id="budget-practice-title">Practica un presupuesto mensual</h2><button type="button" id="budget-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="budget-practice-description">Imagina un mes de ingresos y gastos. Este ejemplo no guarda movimientos ni cambia tus cuentas.</p><div class="practice-fields budget-practice-fields"><label>Dinero que recibes al mes ($)<input id="budget-practice-income" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="2000"></label><label>Gastos necesarios (renta, comida, transporte) ($)<input id="budget-practice-needs" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="1300"></label><label>Otros gastos personales ($)<input id="budget-practice-wants" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="350"></label><label>Dinero que quieres ahorrar ($)<input id="budget-practice-savings" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label></div><p id="budget-practice-error" role="status" hidden>Escribe cantidades entre $0 y $1,000,000, con hasta dos decimales.</p><div id="budget-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Total de gastos</dt><dd id="budget-practice-spent"></dd></div><div><dt>Gastos y ahorro planeado</dt><dd id="budget-practice-planned"></dd></div><div><dt id="budget-practice-balance-label">Dinero restante</dt><dd id="budget-practice-balance"></dd></div></dl><p id="budget-practice-feedback"></p></div><div class="practice-actions"><button type="button" id="budget-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="budget-practice-done">Terminar práctica</button></div></dialog>
 <dialog id="savings-practice-modal" aria-labelledby="savings-practice-title" aria-describedby="savings-practice-description"><div class="practice-heading"><h2 id="savings-practice-title">Alcanza una meta de ahorro</h2><button type="button" id="savings-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="savings-practice-description">Imagina una meta. Descubre cuánto separar en cada aportación. Este ejemplo no cambia tus cuentas ni guarda movimientos.</p><div class="practice-fields"><label>¿Cuánto quieres reunir? ($)<input id="savings-practice-goal" type="number" inputmode="decimal" min=".01" max="1000000" step=".01" value="1200"></label><label>¿Cuánto tienes ahorrado? ($)<input id="savings-practice-saved" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label><label>¿Cada cuánto vas a ahorrar?<select id="savings-practice-frequency"><option value="weekly">Cada semana</option><option value="fortnight">Cada 14 días</option><option value="monthly" selected>Cada mes</option></select></label><label><span id="savings-practice-period-label">¿Durante cuántos meses?</span><input id="savings-practice-periods" type="number" inputmode="numeric" min="1" max="520" step="1" value="6"></label></div><p id="savings-practice-error" role="status" hidden>Escribe una meta mayor que $0, cantidades válidas hasta $1,000,000 y entre 1 y 520 aportaciones completas.</p><div id="savings-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Ya tienes ahorrado</dt><dd id="savings-practice-current"></dd></div><div><dt>Te falta reunir</dt><dd id="savings-practice-remaining"></dd></div><div><dt id="savings-practice-payment-label">Ahorra cada mes</dt><dd id="savings-practice-payment"></dd></div></dl><progress id="savings-practice-progress" max="100" value="0" aria-label="Progreso de ahorro del ejemplo"></progress><p id="savings-practice-feedback"></p><p class="muted">El cálculo supone una aportación por periodo, sin intereses ni rendimientos. La última aportación puede ser menor: deja de aportar cuando alcances tu meta.</p></div><div class="practice-actions"><button type="button" id="savings-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="savings-practice-done">Terminar práctica</button></div></dialog>
@@ -455,17 +485,17 @@ body.cloud-locked #home-overview { display:none; }
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
 <section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
 <section id="home-overview" class="home-overview smart-overview" aria-labelledby="smart-home-title">
-<div class="smart-heading"><div><h2 id="smart-home-title">Resumen financiero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
-<section id="home-daily-income" class="smart-panel daily-income-card" hidden aria-labelledby="daily-income-label">
+<div class="smart-heading"><div><h2 id="smart-home-title">Mi dinero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
+<div id="home-summary"></div><section id="home-next-action" class="smart-panel preventive-next-action" hidden><button type="button" id="home-advice-open" aria-haspopup="dialog"><span id="home-advice-label">Tu próximo paso</span><span class="simple-chevron" aria-hidden="true">›</span></button></section><dialog id="home-advice-dialog" class="simple-dialog" aria-labelledby="home-next-action-title"><div class="simple-dialog-head"><h2 id="home-next-action-title">Tu próximo paso</h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar sugerencia">×</button></div><div id="home-next-action-content"></div><details class="smart-panel" id="home-alerts"><summary id="home-insights-title">Revisiones y detalles <span id="home-alert-count"></span></summary><div id="smart-home-insights"></div></details></dialog><details id="home-tools" class="smart-panel"><summary>Más herramientas</summary><div class="simple-tools-body"><section id="home-daily-income" class="smart-panel daily-income-card" hidden aria-labelledby="daily-income-label">
 <div class="daily-income-header"><div><h3 id="daily-income-label">Ingresos del día</h3><strong id="daily-income-amount"></strong></div><label>Día<input type="date" id="daily-income-day"></label></div>
 <p class="smart-muted" id="daily-income-meta"></p><div id="daily-income-moves"></div>
 <p class="smart-muted" id="daily-income-note" role="status"></p>
 <button id="daily-income-confirm" type="button" hidden>Revisar y confirmar</button>
 <details id="daily-income-breakdown" hidden><summary>Ver cobros incluidos</summary><ul id="daily-income-breakdown-list"></ul></details>
 <div class="daily-income-footer"><button type="button" class="secondary" id="daily-income-refresh" hidden>Actualizar banco</button><a href="#bank-review" data-finance-link>Revisar movimientos en Banca</a></div><p id="daily-income-status" class="smart-muted" role="status" aria-live="polite"></p>
-</section><div id="home-summary"></div>
+</section>
 <details id="home-income-pace" class="smart-panel income-pace-panel" hidden><summary>Proyección de mis próximos pagos <span id="pace-summary"></span></summary><div id="pace-result" role="status" aria-live="polite"></div><form id="pace-form"><label>Ingreso neto habitual por día ($)<input id="pace-daily" type="text" inputmode="decimal" placeholder="Ej. 250" required></label><fieldset class="pace-weekdays"><legend>Días que normalmente cobras</legend><div class="pace-day-list"><label><input type="checkbox" value="1" name="pace-weekday"> Lun</label><label><input type="checkbox" value="2" name="pace-weekday"> Mar</label><label><input type="checkbox" value="3" name="pace-weekday"> Mié</label><label><input type="checkbox" value="4" name="pace-weekday"> Jue</label><label><input type="checkbox" value="5" name="pace-weekday"> Vie</label><label><input type="checkbox" value="6" name="pace-weekday"> Sáb</label><label><input type="checkbox" value="0" name="pace-weekday"> Dom</label></div></fieldset><div class="pace-actions"><button type="submit" class="secondary">Guardar ritmo de cobro</button><button type="button" class="secondary" id="pace-clear" hidden>Quitar estimación</button></div><p id="pace-status" class="smart-muted" role="status"></p></form></details>
-<section id="home-next-action" class="smart-panel preventive-next-action" aria-labelledby="home-next-action-title" hidden><h3 id="home-next-action-title">Tu próximo paso</h3><div id="home-next-action-content"></div></section>
+
 <details id="home-cash-flow" class="smart-panel" hidden><summary>¿Me alcanza hasta mi próximo cobro? <span id="home-cash-flow-summary"></span></summary><label>Fecha del próximo cobro (opcional)<input id="home-cash-flow-payday" type="date"></label><p class="smart-muted">Si no eliges fecha, revisamos los próximos 7 días. Incluimos los pagos del día del cobro antes de contar ese ingreso.</p><div id="home-cash-flow-result" role="status" aria-live="polite"></div></details>
 <details id="home-redistribution" class="smart-panel" hidden><summary>Transferencias sugeridas <span id="home-redistribution-summary"></span></summary><div id="home-redistribution-content"></div></details>
 <div class="smart-actions" aria-label="Accesos rápidos">
@@ -475,12 +505,12 @@ body.cloud-locked #home-overview { display:none; }
 <a class="smart-action" href="#account-balances" data-finance-link>Mis buckets</a>
 </div>
 <div class="smart-panels">
-<details class="smart-panel" id="home-alerts"><summary id="home-insights-title">Revisiones y detalles <span id="home-alert-count"></span></summary><div id="smart-home-insights"></div></details>
+
 <section class="smart-panel" aria-labelledby="home-next-title"><h3 id="home-next-title">Próximos pagos</h3><div id="smart-home-next"></div><a href="#calendar-title" data-finance-link>Ver calendario completo</a></section>
 <details class="smart-panel smart-wide"><summary id="home-goals-title">Metas y reservas</summary><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></details>
 <details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details>
 <details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><div class="practice-menu"><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button><button type="button" id="budget-practice-open" class="secondary">Practicar un presupuesto mensual</button><button type="button" id="savings-practice-open" class="secondary">Practicar una meta de ahorro</button><button type="button" id="emergency-practice-open" class="secondary">Practicar un fondo de emergencia</button><button type="button" id="purchase-practice-open" class="secondary">¿Puedo permitirme esta compra?</button><button type="button" id="credit-practice-open" class="secondary">Entender las tarjetas de crédito</button><button type="button" id="variable-practice-open" class="secondary">Administrar ingresos variables</button><button type="button" id="future-practice-open" class="secondary">Prepararme para pagos futuros</button></div></details>
-</div>
+</div></div></details>
 
 </section>
 </section>
@@ -500,19 +530,19 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 </section>
 <section class="workspace-group" aria-labelledby="operations-title">
-<h2 id="operations-title">Cuentas y movimientos</h2><nav id="accounts-subnav" class="workspace-subnav" aria-label="Secciones de cuentas"><a href="#account-balances">Mis buckets</a><a href="#income">Ingresos</a><a href="#spending">Gastos</a><a href="#moves">Transferencias</a></nav>
+<h2 id="operations-title">Cuentas</h2><nav id="accounts-subnav" class="workspace-subnav" aria-label="Secciones de cuentas"><a href="#account-balances">Mis buckets</a><a href="#income">Ingresos</a><a href="#spending">Gastos</a><a href="#moves">Transferencias</a></nav>
 <p id="bank-draft-status" class="note" role="status" hidden></p><div id="bank-draft-actions" class="actions" hidden><button id="bank-draft-link" type="button" disabled>Conciliar movimiento guardado</button><button id="bank-draft-cancel" type="button" class="secondary">Cerrar revisión bancaria</button></div>
 <div class="workspace-grid">
 <section id="account-balances" aria-labelledby="balances-title">
 <h3 id="balances-title" class="bucket-section-title">Mis buckets</h3>
-<div id="bucket-overview"></div>
-<section id="daily-reserve-panel" class="daily-reserve-panel" hidden aria-label="Plan de reservas">
+<div id="bucket-distribution"></div><div id="bucket-overview"></div>
+<details id="daily-reserve-panel" class="daily-reserve-panel" hidden><summary>Plan de reservas</summary>
 <div id="daily-reserve-summary"></div><details id="daily-rate-planner"><summary>Ajustar reparto por ritmo de cobro</summary>
 <form id="daily-rate-form"><div class="daily-rate-fields"><label>Ingreso neto por día ($)<input id="daily-rate-income" type="text" inputmode="decimal" placeholder="Ej. 250" required></label><label>Días de cobro por semana<input id="daily-rate-days" type="number" min="1" max="7" step="1" required></label></div>
 <p class="muted">Usa un promedio de ingresos propios. El reparto inteligente prioriza pagos y reservas al recibir dinero.</p>
 <button type="submit" class="secondary">Calcular porcentajes base</button></form>
-<div id="daily-rate-result" aria-live="polite"></div><button id="daily-rate-apply" type="button" hidden>Aplicar porcentajes a ingresos nuevos</button></details></section>
-<div id="bucket-distribution"></div><p class="muted" id="bank-accounts-help"><a href="#bank-connections">Ver bancos conectados</a></p>
+<div id="daily-rate-result" aria-live="polite"></div><button id="daily-rate-apply" type="button" hidden>Aplicar porcentajes a ingresos nuevos</button></details></details>
+<p class="muted" id="bank-accounts-help"><a href="#bank-connections">Ver bancos conectados</a></p>
 <details id="add-bucket-panel"><summary>+ Añadir bucket</summary><form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form" autocomplete="off">
 <label>Nombre del bucket <input placeholder="Ej. Ahorros" id="bank-account-name" name="bucket-display-name" autocomplete="off" autocapitalize="words" maxlength="60" required=""/></label>
 <button id="bank-account-add" type="submit">Guardar bucket</button>
@@ -881,17 +911,15 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 </section>
 <section class="workspace-group banking-workspace" aria-labelledby="banking-title">
-<h2 id="banking-title">Smart Banking</h2>
+<h2 id="banking-title">Banca</h2>
 <section id="bank-connections" aria-label="Conexiones bancarias">
-<div class="bank-top"><div class="bank-actions"><button type="button" id="bank-connect">+ Conectar banco</button><button type="button" class="secondary" id="bank-refresh">Actualizar conexiones</button><button type="button" class="secondary" id="bank-retry-access" hidden>Verificar acceso</button></div><p id="bank-access-note" class="muted" role="status">Comprobando acceso bancario…</p></div>
+<div class="bank-top"><div class="bank-actions"><button type="button" id="bank-connect">+ Conectar banco</button><button type="button" class="secondary" id="bank-refresh">Actualizar</button><button type="button" class="secondary" id="bank-retry-access" hidden>Verificar acceso</button></div><button type="button" class="secondary" id="bank-status-open" aria-haspopup="dialog">Estado del banco</button></div>
 <div class="bank-tabs" role="group" aria-label="Vistas de Smart Banking">
 <button type="button" class="secondary" data-bank-view="summary" aria-pressed="true">Resumen</button>
 <button type="button" class="secondary" data-bank-view="accounts" aria-pressed="false">Mis bancos</button>
 <button type="button" class="secondary" data-bank-view="transactions" aria-pressed="false">Movimientos</button></div>
-<p id="bank-message" role="status" aria-live="polite"></p>
 <div data-bank-panel="summary"><div id="bank-connected-summary" class="bank-connected-summary"></div><div id="bank-overview" class="bank-overview"></div>
-<p class="muted bank-short-note">Saldos bancarios separados de tus buckets.</p>
-<p><a href="#bank-connections" id="bank-manage-link">Administrar bancos y balances</a></p></div>
+<p><a href="#bank-connections" id="bank-manage-link">Ver mis bancos</a></p></div>
 <div id="bank-accounts-panel" data-bank-panel="accounts" hidden><details id="bank-compare-panel" class="smart-panel bank-compare-panel" hidden><summary>Comparar saldo bancario con un bucket</summary><p class="muted">Consulta de solo lectura. Selecciona la cuenta y el bucket que deseas comparar. No guarda vínculos ni cambia saldos.</p><div class="bank-compare-fields"><label>Cuenta bancaria<select id="bank-compare-account"><option value="">Selecciona una cuenta</option></select></label><label>Bucket<select id="bank-compare-bucket"><option value="">Selecciona un bucket</option></select></label></div><div id="bank-compare-result" role="status" aria-live="polite"></div></details><div id="bank-items"></div></div>
 <div data-bank-panel="transactions" hidden><div id="bank-review-scope" class="bank-review-scope" hidden><strong id="bank-review-scope-title"></strong><p id="bank-review-scope-description" class="bank-review-help"></p><a href="#bank-review" data-finance-link>Ver todas mis cuentas</a></div><p id="bank-review-mode" class="bank-review-help">Revisa aquí el dinero que entró y salió de tu banco.</p><div class="bank-review-switch" role="group" aria-label="Vista de movimientos"><button type="button" class="secondary" data-bank-status="" aria-pressed="true">Todos</button><button type="button" class="secondary" data-bank-status="review" aria-pressed="false">Por revisar</button><button type="button" class="secondary" data-bank-status="linked" aria-pressed="false">Verificados</button></div><div class="bank-search"><label>Buscar<input id="bank-search" type="search" placeholder="Comercio o importe" autocomplete="off"></label></div>
 <details id="bank-filter-details"><summary>Filtros avanzados</summary><div class="bank-filters"><label>Mostrar<select id="bank-page-size"><option value="10">10 por página</option><option value="25">25 por página</option></select></label><label>Institución<select id="bank-filter-institution"><option value="">Todas</option></select></label><label>Cuenta<select id="bank-filter-account"><option value="">Todas</option></select></label><label>Desde<input type="date" id="bank-filter-from"></label><label>Hasta<input type="date" id="bank-filter-to"></label><label>Estado<select id="bank-filter-status"><option value="">Todos</option><option value="review">Por revisar</option><option value="pending">Pendiente</option><option value="recorded">Registrada</option><option value="changed">Modificada</option><option value="removed">Eliminada</option><option value="existing">Ya existente</option><option value="linked">Conciliada con vínculo</option><option value="ignore">Ignorada</option></select></label><label>Tipo<select id="bank-filter-direction"><option value="">Todos</option><option value="in">Entradas / créditos</option><option value="out">Salidas / débitos</option></select></label></div><button id="bank-clear-filters" type="button" class="secondary">Limpiar filtros</button></details>
@@ -2626,6 +2654,7 @@ function cloudMessage(message,error=false,detail='') {
 }
 function cloudLock() {
   resetLearningGuide();
+  closeSimpleDialogs();el('simple-info-title').textContent='';el('simple-info-content').replaceChildren();el('home-advice-label').textContent='Tu próximo paso';el('home-tools').open=false;el('daily-reserve-panel').open=false;
   el('mobile-menu-sheet').close();el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankUnavailableBuckets=[];preventiveLastKey='';bankData={items:[]};bankPage=1;updateBankAccess();clearBankComparison();
   el('bank-review-scope').hidden=true;el('bank-review-scope-title').textContent='';el('bank-review-scope-description').textContent='';el('bank-filter-account').disabled=false;el('bank-filter-institution').disabled=false;el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
@@ -4200,6 +4229,7 @@ let dailyIncomeTicket=null,dailyTransferTickets=[],dailyIncomeOwner=null,dailyIn
 function paintDailyIncome(data,overview,canPrepare){
  const p=overview;
  el('daily-income-amount').textContent=money(p.total);
+ if(el('home-income-shortcut'))el('home-income-shortcut').textContent=p.prepared?'Cobros por confirmar':'Ingresos del día';
  el('daily-income-label').textContent=p.prepared?'Ingresos identificados del día':'Ingresos registrados del día';
  el('daily-income-meta').textContent=p.prepared?money(p.registered)+' registrados · '+money(p.prepared)+' por confirmar':p.connected?'Solo ingresos ya registrados':'Sin datos bancarios consultados; solo tus registros';
  el('daily-income-note').textContent=[p.stale?'Hay movimientos bancarios por actualizar.':null,p.excluded?p.excluded+' cobro(s) requieren revisión individual.':null,p.extra?'Hay más cobros; se preparará el siguiente grupo después de confirmar este.':null,p.prepared&&p.day!==localDay()?'Para días anteriores se usan los porcentajes base.':null].filter(Boolean).join(' ');
@@ -4363,13 +4393,25 @@ function renderSmartDashboard(){
   const reserveRatio=overview.total?Math.floor(overview.confirmedCovered/overview.total*100):0;
   const todayStatus=[overview.todayConfirmedGap?amt(overview.todayConfirmedGap)+' por cubrir':null,overview.todayUnverified?amt(overview.todayUnverified)+' por verificar':null].filter(Boolean).join(' · ')||'Cubiertos según datos';
   const todayNote=overview.todayTotal?'<div class="home-reserve-today" data-urgent="'+(overview.todayConfirmedGap>0)+'"><strong>Vencidos o para hoy</strong><span>'+amt(overview.todayTotal)+' · '+todayStatus+'</span></div>':'';
-  el('home-summary').innerHTML='<section class="home-reserve-card" aria-label="Resumen de próximos pagos"><div class="home-reserve-heading"><div><span>Pagos vencidos y de los próximos 7 días</span><strong>'+amt(overview.total)+'</strong></div><small>Hasta '+safe(dateLabel(overview.until))+'</small></div>'+
-    (overview.total?'<progress max="100" value="'+reserveRatio+'" aria-label="Cobertura de próximos pagos verificada según datos"></progress><div class="home-reserve-split"><div><span>Cubierto según datos</span><b>'+amt(overview.confirmedCovered)+'</b></div><div><span>Falta cubrir según datos</span><b>'+amt(overview.confirmedGap)+'</b></div></div>'+(overview.unverified?'<p class="smart-muted"><strong>'+amt(overview.unverified)+' por verificar</strong> · No contamos saldos sin confirmar.</p>':''):'<p class="smart-muted">No hay pagos propios registrados para este periodo.</p>')+todayNote+
-    '<a href="#calendar-title" data-finance-link>Ver próximos pagos</a></section>'+
-    '<div class="home-money-grid">'+tile(redistribution.mode==='bank-first'?'Saldo bancario para organizar':'Tu dinero registrado',redistribution.mode==='bank-first'?(redistribution.details.size?amt(sum([...redistribution.details.values()].map(r=>r.balance))):'Por verificar'):amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile(redistribution.mode==='bank-first'?'Transferencias sugeridas':'Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed||redistribution.status==='none'?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
+  const bankFirst=redistribution.mode==='bank-first',bankTotal=bankFirst&&redistribution.details.size?sum([...redistribution.details.values()].map(r=>r.balance)):null;
+  const primaryLabel=bankFirst?'Saldo bancario verificado':'Tu dinero registrado';
+  const primaryValue=bankFirst?(bankTotal===null?'Por verificar':amt(bankTotal)):amt(s.ownBalance);
+  const status=overview.total===0?'No hay pagos registrados para estos días':[
+    overview.confirmedGap>0?'Faltan '+amt(overview.confirmedGap):null,
+    overview.unverified>0?amt(overview.unverified)+' por verificar':null
+  ].filter(Boolean).join(' · ')||'Pagos cubiertos según tus datos';
+  const expanded=el('home-summary').querySelector('.home-details')?.open;
+  el('home-summary').innerHTML='<section class="simple-home-primary" aria-label="Tu dinero"><span>'+primaryLabel+'</span><strong>'+primaryValue+'</strong><small>'+(bankFirst?'Cuentas propias verificadas · no es dinero libre para gastar':'Según tus registros · no es dinero libre para gastar')+'</small><div class="simple-home-row"><a href="#account-balances" data-finance-link>Ver mis cuentas</a><a id="home-income-shortcut" href="#home-daily-income" data-finance-link>Ingresos del día</a></div></section>'+
+    '<section class="home-reserve-card" aria-label="Resumen de próximos pagos"><div class="home-reserve-heading"><span>Pagos próximos 7 días</span><strong>'+amt(overview.total)+'</strong></div>'+
+    (overview.total?'<progress max="100" value="'+reserveRatio+'" aria-label="Cobertura de próximos pagos verificada según datos"></progress>':'')+
+    '<p class="simple-reserve-status" data-tone="'+(overview.confirmedGap||overview.unverified?'warning':'good')+'">'+safe(status)+'</p>'+
+    (overview.todayTotal&&overview.todayConfirmedGap?'<p class="simple-reserve-status" data-tone="warning">'+amt(overview.todayConfirmedGap)+' por cubrir hoy o vencidos</p>':'')+
+    '<a href="#calendar-title" data-finance-link>Ver pagos</a></section>'+
+    '<details class="smart-panel home-details"'+(expanded?' open':'')+'><summary>Ver detalles financieros</summary>'+    '<div class="home-money-grid">'+tile(redistribution.mode==='bank-first'?'Saldo bancario para organizar':'Tu dinero registrado',redistribution.mode==='bank-first'?(redistribution.details.size?amt(sum([...redistribution.details.values()].map(r=>r.balance))):'Por verificar'):amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile(redistribution.mode==='bank-first'?'Transferencias sugeridas':'Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed||redistribution.status==='none'?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
     '<p class="home-money-caption">'+(redistribution.mode==='bank-first'?'Solo cuentas propias con saldo bancario verificado, descontando transferencias pendientes; las sugerencias protegen tus reservas.':'Estimaciones después de las reservas registradas de '+d.horizon+' días. Sin ingresos futuros ni dinero de otras personas.')+'</p>'+
     '<div id="home-diagnosis" class="home-diagnosis" data-status="'+(periodOnly?'review':diagnosis.status)+'"><strong>'+safe(diagnosisTitle)+'</strong><p>'+safe(diagnosisDetail)+'</p></div>'+
-    '<details class="smart-panel home-details"><summary>Ver detalles financieros</summary><p class="smart-muted">El dinero registrado puede diferir del saldo bancario. No cuenta dinero ajeno, pero incluye el IVU reservado. Las estimaciones no autorizan gastar.</p><div class="smart-coverage"><div><strong>Pagos y reservas hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress></div><div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall),'No todo vence hoy')+tile('Dinero de otras personas',amt(s.managedBalance))+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile(taxPlanningLater?'Estimación contributiva anual':'Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),taxPlanningLater?'Revisar planificación en enero. No cambia tus obligaciones.':'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
+'<div class="simple-detail-date">'+safe(dateLabel(day))+'</div><p class="smart-muted">Pagos vencidos y de los próximos 7 días: '+amt(overview.total)+' · hasta '+safe(dateLabel(overview.until))+'. Cubierto '+amt(overview.confirmedCovered)+' · falta '+amt(overview.confirmedGap)+(overview.unverified?' · por verificar '+amt(overview.unverified):'')+'.</p>'+todayNote+'<p class="smart-muted">El dinero registrado puede diferir del saldo bancario. No cuenta dinero ajeno, pero incluye el IVU reservado. Las estimaciones no autorizan gastar.</p><div class="smart-coverage"><div><strong>Pagos y reservas hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress></div><div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall),'No todo vence hoy')+tile('Dinero de otras personas',amt(s.managedBalance))+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile(taxPlanningLater?'Estimación contributiva anual':'Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),taxPlanningLater?'Revisar planificación en enero. No cambia tus obligaciones.':'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
+  if(!el('daily-income-confirm').hidden)el('home-income-shortcut').textContent='Cobros por confirmar';
   if(bank&&bankCanRead()){
     const pending=bank.items.filter(i=>i.status==='connected').flatMap(i=>i.transactions||[]).filter(t=>!t.pending&&!t.removed&&!t.recorded&&!t.reconciliation&&bankStatus(t)==='review');
     if(pending.length){const panel=document.createElement('section');panel.className='smart-panel home-bank-compact';const heading=document.createElement('strong');heading.textContent=pending.length+' movimientos por revisar';const link=document.createElement('a');link.href='#bank-review';link.className='secondary';link.textContent='Revisar';panel.append(heading,link);el('home-summary').querySelector('.home-details').append(panel);}
@@ -4395,8 +4437,9 @@ function renderSmartDashboard(){
   const actionPanel=el('home-next-action');
   actionPanel.dataset.tone=homeNeedsAttention(action,overview,day)?'warning':'info';
   actionPanel.hidden=false;
+  el('home-advice-label').textContent=nextMove?'Sugerencia: mover '+money(nextMove.amount):homeNeedsAttention(action,overview,day)?'Revisar alerta: '+actionTitle:'Consejo: '+actionTitle;
   el('home-next-action-content').innerHTML='<strong>'+safe(actionTitle)+'</strong><p>'+safe(actionDetail)+'</p><a href="'+actionLink+'" data-finance-link>Ir al próximo paso</a>'+(showRedistribution?'<button type="button" class="secondary" id="home-review-redistribution">'+(redistribution.proposed>0?'Revisar redistribución de '+money(redistribution.proposed):'Revisar cobertura de pagos')+'</button>':'')+'<small>'+(nextMove?'Según saldos bancarios recientes y reservas configuradas. No mueve dinero.':'Orientación basada en tus registros; no garantiza que todos tus gastos estén cubiertos.')+'</small>';
-  if(showRedistribution)el('home-review-redistribution').addEventListener('click',()=>{const panel=el('home-redistribution');if(panel.hidden)return;panel.open=true;panel.querySelector('summary').focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});});
+  if(showRedistribution)el('home-review-redistribution').addEventListener('click',()=>{const panel=el('home-redistribution');if(panel.hidden)return;el('home-advice-dialog').close();el('home-tools').open=true;panel.open=true;panel.querySelector('summary').focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});});
   el('home-alert-count').textContent=attention.length?'· '+attention.length+' por atender':'';
   el('smart-home-insights').innerHTML=health.notices.length?health.notices.map(n=>{const [title,detail,link]=messages[n.kind](n);return '<article class="smart-notice" data-tone="'+(homeNeedsAttention(n,overview,day)?'warning':n.tone==='positive'?'positive':'info')+'"><strong>'+safe(title)+'</strong><p>'+safe(detail)+'</p><a href="'+link+'" data-finance-link>Revisar</a></article>';}).join(''):'<p class="smart-muted">No hay revisiones adicionales según los datos registrados.</p>';
   el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.slice(0,3).map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
@@ -4437,7 +4480,7 @@ function render(openEntryIndex) {
   el('balances').innerHTML = balanceTable(activeIndices())+(state.removedAccounts?.length
     ? '<details><summary>Saldos de cuentas eliminadas</summary>'+balanceTable(state.removedAccounts)+'</details>' : '');
   const active=activeIndices(),rateTotal=sum(active.map(i=>incomeRates(localDay())[i]));
-  el('bucket-overview').innerHTML=ready?'<div class="bucket-overview-card"><div class="bucket-overview-balances"><div><span>Saldo total registrado</span><strong>'+money(sum(active.map(i=>posted[i])))+'</strong></div></div>'+(rateTotal!==10000?'<p class="bucket-status" data-tone="warning">Reparto por revisar: '+pct(rateTotal)+'</p>':'')+'<details class="bucket-overview-details"><summary>Ver reparto y saldo previsto</summary><div class="bucket-overview-balances"><div><span>Saldo total previsto</span><strong>'+money(sum(active.map(i=>expected[i])))+'</strong></div></div><div class="bucket-overview-footer"><span class="'+(rateTotal===10000?'bucket-valid':'muted')+'">Reparto: '+pct(rateTotal)+(rateTotal===10000?' ✓':'')+'</span><a href="#settings">Editar reparto</a></div></details></div>':'';
+  el('bucket-overview').innerHTML=ready?'<div class="bucket-overview-card">'+(rateTotal!==10000?'<p class="bucket-status" data-tone="warning">Reparto por revisar: '+pct(rateTotal)+'</p>':'')+'<details class="bucket-overview-details"><summary>Ver reparto y registros</summary><div class="bucket-overview-balances"><div><span>Saldo total registrado</span><strong>'+money(sum(active.map(i=>posted[i])))+'</strong></div><div><span>Saldo total previsto</span><strong>'+money(sum(active.map(i=>expected[i])))+'</strong></div></div><div class="bucket-overview-footer"><span class="'+(rateTotal===10000?'bucket-valid':'muted')+'">Reparto: '+pct(rateTotal)+(rateTotal===10000?' ✓':'')+'</span><a href="#settings">Editar reparto</a></div></details></div>':'';
   renderReportOptions();
   renderBankChoice();
   renderPreview();
@@ -5557,10 +5600,11 @@ function updateBankAccess(){
  const pilotPending=!bankLocal()&&bankPilotEnabled&&bankData.items.some(i=>['reserved','verification_required'].includes(i.status));
  el('bank-connect').textContent=bankLocal()?'+ Conectar banco ficticio':'+ Conectar banco';
  el('bank-connect').disabled=!bankCanConnect()||pilotFull||pilotPending;
+ el('bank-connect').hidden=pilotFull||pilotPending;
  el('bank-refresh').disabled=!bankCanRead();
  el('bank-retry-access').hidden=!(ready&&cloudUser&&bankCanonical()&&!bankCanRead());
  el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotPending?'Hay una conexión pendiente de revisión.':pilotFull?'Límite del piloto alcanzado. Tus bancos se administran en Mis bancos.':bankCanConnect()?'Conexión bancaria disponible · '+pilotMax+' institución(es) autorizadas.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
-
+ updateBankStatusButton();
 }
 function clearUnavailableBankData(){
  if(bankLocal())return;
@@ -5730,10 +5774,10 @@ function renderBucketBankEvidence(){
   const para=(message,cls='bucket-purpose')=>{const p=document.createElement('p');p.className=cls;p.textContent=message;return p;};
   const note=message=>details.append(para(message));
   node.hidden=false;
-  if(purposes[role])node.append(para(purposes[role]));
+  if(purposes[role])note(purposes[role]);
   if(fresh){
    label.textContent='Disponible según el banco';amount.textContent=money(e.available);
-   node.append(para('Actualizado: '+bankDate(e.stamp),'bucket-purpose'));
+   note('Actualizado: '+bankDate(e.stamp));
   }else if(e){
    label.textContent='Anotado en la app hasta hoy';amount.textContent=money(ledger[i]);
   }
@@ -5742,16 +5786,16 @@ function renderBucketBankEvidence(){
   if(required>0){
    const box=document.createElement('div');box.className='bucket-reserve-mini';
    const caption=document.createElement('div');caption.className='bucket-reserve-label';const left=document.createElement('span'),right=document.createElement('strong');
-   left.textContent='Dinero que necesitas guardar';
-   right.textContent=g.status==='confirmed'?Math.floor(covered/required*100)+'%':money(required);caption.append(left,right);box.append(caption,para('Para tus metas y próximos pagos; no todo vence hoy.'));
+   left.textContent='Meta de reserva';
+   right.textContent=g.status==='confirmed'?Math.floor(covered/required*100)+'%':money(required);caption.append(left,right);box.append(caption);note('Para tus metas y próximos pagos; no todo vence hoy.');
    if(g.status==='confirmed'){
     const bar=document.createElement('progress');bar.max=100;bar.value=Math.max(0,Math.min(100,Math.floor(covered/required*100)));bar.setAttribute('aria-label','Dinero que puedes contar para esta reserva');
-    const foot=document.createElement('small');foot.textContent='Tienes '+money(covered)+' de '+money(required)+'.';
-    box.append(bar,foot,para(covered<required?'Faltan '+money(required-covered)+' para completar esta reserva.':'Meta cubierta según el banco.'));
-    if(g.bankAdjusted<e.available)box.append(para('Se descuentan transferencias pendientes y retenciones.'));
+    const foot=document.createElement('small');foot.textContent=money(covered)+' de '+money(required);
+    box.append(bar,foot);
+    if(g.bankAdjusted<e.available)note('Se descuentan transferencias pendientes y retenciones.');
     note('La reserva se calcula con el menor saldo bancario actual o disponible, descontando transferencias pendientes.');
    }else{
-    box.append(para('Aún no podemos decir cuánto tienes guardado. No tomamos el saldo como cero.'));
+    box.append(para('Saldo por verificar.'));note('Aún no podemos decir cuánto tienes guardado. No tomamos el saldo como cero.');
    }
    node.append(box);
   }
@@ -5759,11 +5803,11 @@ function renderBucketBankEvidence(){
   const transfer=outgoing[0]||incoming[0];
   const advice=transfer?{title:outgoing.length?'Puedes mover dinero':'Puedes completar esta reserva',message:(outgoing.length?'Mueve '+money(transfer.amount)+' a '+state.accounts[transfer.destination]+'. Conservas '+money(transfer.sourceAfter)+'.':'Recibe '+money(transfer.amount)+' de '+state.accounts[transfer.source]+'. Después tendrías '+money(transfer.destinationAfter)+'.')+((outgoing.length+incoming.length)>1?' Hay más sugerencias.':''),href:'#home-redistribution',link:'Ver transferencia sugerida'}:g?.status==='confirmed'&&fresh?{title:required&&covered<required?'Aún falta guardar dinero':required?'Meta cubierta':'Saldo actualizado',message:plan&&plan.status!=='none'&&plan.status!=='proposal'&&required>0?bankPlanMessage(plan.status):required&&covered<required?(plan?.proposed?'Primero atendemos otros buckets por prioridad.':'Todavía falta dinero para tu meta.'):required?'Conserva esta reserva para su propósito.':'Configura una meta si quieres que la app evalúe excedentes.',href:plan&&plan.status!=='none'?'#home-redistribution':'#smart-setup-section',link:plan&&plan.status!=='none'?'Ver sugerencias':'Ver mis metas'}:bucketPlainAdvice(e,g,difference,role);
   const instruction=document.createElement('div');instruction.className='bucket-next-step';
-  const title=document.createElement('strong');title.className='bucket-status';title.dataset.tone=transfer||advice.title==='Meta cubierta'||advice.title==='Saldo actualizado'||advice.title==='Reserva cubierta según tus datos'?'neutral':'warning';title.textContent='Qué hacer ahora: '+advice.title;
-  const link=document.createElement('a');link.href=advice.href==='#bank-review'?'#bank-review/bucket/'+i:advice.href;link.dataset.financeLink='';link.textContent=advice.link;
-  instruction.append(title,para(advice.message),link);node.append(instruction);
-  if(!e)continue;
+  const title=document.createElement('strong');title.className='bucket-status';title.dataset.tone=transfer||advice.title==='Meta cubierta'||advice.title==='Saldo actualizado'||advice.title==='Reserva cubierta según tus datos'?'neutral':'warning';title.textContent=transfer?'Sugerencia: '+money(transfer.amount):advice.title;
+  const button=document.createElement('button');button.type='button';button.className='secondary';button.setAttribute('aria-haspopup','dialog');button.textContent=transfer?'Ver sugerencia':'Ver consejo';button.addEventListener('click',()=>showBucketAdvice(state.accounts[i],advice,i));
+  instruction.append(title,button);node.append(instruction);
   details.hidden=false;
+  if(!e)continue;
   if(e.status==='review'){note('No podemos comprobar el vínculo bancario de este bucket.');continue;}
   const rows=[['Saldo del banco antes de retenciones',e.current===null?'No disponible':money(e.current)],['Disponible según el banco',e.available===null?'No disponible':money(e.available)],['Anotado en la app hasta hoy',money(ledger[i])],['Diferencia (banco menos app)',difference===null?'No disponible':money(difference)]];
   if(g?.status==='confirmed')rows.push(['Cuánto necesitas guardar',money(required)],['Falta según el banco',money(Math.max(0,required-g.bankAdjusted))],['Excedente potencial antes de otras prioridades',money(status?.initial||0)]);
@@ -5804,8 +5848,10 @@ function renderBankOverview(data){
  const accounts=connected.flatMap(i=>i.accounts),transactions=connected.flatMap(i=>i.transactions);
  const metric=(label,value)=>'<div class="bank-metric"><span>'+label+'</span><strong>'+value+'</strong></div>';
  const totals=rows=>[...rows].map(([currency,cents])=>bankAmount(cents/100,currency)).join(' · ');
- el('bank-connected-summary').innerHTML=connected.length?connected.map(i=>'<article class="bank-connected-row"><div><strong>'+safe(i.institution_name||'Institución bancaria')+'</strong><small>'+i.accounts.length+' cuentas · '+i.transactions.length+' movimientos</small><small>Saldo: '+safe(bankStampFresh(bankBalanceStamp(i),now)&&!bankConnectionStale(i)?'Actualizado':'Por verificar')+' · Movimientos: '+safe(bankStampFresh(bankTransactionStamp(i),now)&&!bankConnectionStale(i)?'Actualizados':'Por verificar')+'</small></div><span class="bank-connected-state">'+safe(bankConnectionLabel(i,now))+'</span></article>').join(''):'<p class="muted">'+(bankCanRead()?'Todavía no hay bancos conectados.':'Consulta bancaria no disponible para esta sesión.')+'</p>';
- el('bank-overview').innerHTML=connected.length?metric('Cuentas sincronizadas',accounts.length)+metric('Movimientos recibidos',transactions.length)+metric('Bancos con saldo actualizado',freshBalances+' de '+connected.length)+metric('Bancos con movimientos actualizados',freshTransactions+' de '+connected.length)+(fresh.size?metric('Saldo de depósitos actualizado'+(staleCount||missing?' (parcial)':''),totals(fresh)):'')+(stale.size?metric('Saldo de depósitos anterior (por verificar)',totals(stale)):'')+(missing?'<p class="smart-muted">'+missing+' cuenta(s) de depósito sin saldo verificable.</p>':''):'';
+ el('bank-connected-summary').innerHTML=connected.length?connected.map(i=>'<article class="bank-connected-row"><div><strong>'+safe(i.institution_name||'Institución bancaria')+'</strong><small>'+i.accounts.length+' cuentas</small><details><summary>Ver estado</summary><small>'+i.accounts.length+' cuentas · '+i.transactions.length+' movimientos</small><small>Saldo: '+safe(bankStampFresh(bankBalanceStamp(i),now)&&!bankConnectionStale(i)?'Actualizado':'Por verificar')+' · Movimientos: '+safe(bankStampFresh(bankTransactionStamp(i),now)&&!bankConnectionStale(i)?'Actualizados':'Por verificar')+'</small></details></div><span class="bank-connected-state">'+safe(bankConnectionLabel(i,now))+'</span></article>').join(''):'<p class="muted">'+(bankCanRead()?'Todavía no hay bancos conectados.':'Consulta bancaria no disponible para esta sesión.')+'</p>';
+ const previousOpen=el('bank-overview').querySelector('.simple-bank-overview-details')?.open;
+ el('bank-overview').innerHTML=connected.length?(fresh.size?metric('Saldo de depósitos actualizado'+(staleCount||missing?' (parcial)':''),totals(fresh)):'')+(stale.size?metric('Saldo de depósitos anterior (por verificar)',totals(stale)):'')+(missing?'<p class="smart-muted">'+missing+' cuenta(s) de depósito sin saldo verificable.</p>':'')+'<details class="simple-bank-overview-details"'+(previousOpen?' open':'')+'><summary>Ver detalles de sincronización</summary>'+metric('Cuentas sincronizadas',accounts.length)+metric('Movimientos recibidos',transactions.length)+metric('Bancos con saldo actualizado',freshBalances+' de '+connected.length)+metric('Bancos con movimientos actualizados',freshTransactions+' de '+connected.length)+'</details>':'';
+
 }
 function bankFilterOptions(id,rows){
  const field=el(id),old=field.value;
@@ -5990,7 +6036,23 @@ function renderBank(data){
  const used=data.items.some(other=>other.status==='connected'&&other.accounts.some(b=>!(other.id===item.id&&b.account_id===a.account_id)&&b.bucket===i));
  return '<option value="'+i+'"'+(i===bankMappedBucket(a)?' selected':'')+(used?' disabled':'')+'>'+safe(state.accounts[i])+(used?' · Ya vinculado':'')+'</option>';
  }).join('');
- el('bank-items').innerHTML=data.items.map(item=>'<section class="bank-institution"><h4>'+safe(item.institution_name || 'Institución ficticia')+' · '+safe(({connected:'Conectada',disconnected:'Desconectada',reserved:'Reservada',verification_required:'Requiere verificaci\u00f3n'})[item.status] || item.status)+'</h4><p>Saldo: '+safe(bankDate(bankBalanceStamp(item)))+' · Movimientos: '+safe(bankDate(bankTransactionStamp(item)))+'</p>'+bankItemControls(item,data)+item.accounts.map(a=>'<article class="bank-account-card"><h4>'+safe(a.name)+' · '+safe(a.mask || '')+'</h4><p>'+safe(item.institution_name || 'Instituci\u00f3n ficticia')+'</p><p>Actual: '+bankAmount(a.balances.current,a.balances.iso_currency_code || 'USD',['credit','loan'].includes(a.type))+' · Disponible: '+bankAmount(a.balances.available,a.balances.iso_currency_code || 'USD')+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(item.status!=='connected'||!bankCanMap()||(!bankLocal()&&(a.type!=='depository'||a.balances?.iso_currency_code!=='USD')&&a.bucket==null)?'disabled':'')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&bankMappedBucket(a)===null?'Vínculo anterior requiere revisión.':bankMappedBucket(a)!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></article>').join('')+'</section>').join('') || '<p>Aún no hay conexiones.</p>';
+ const opened=new Set([...el('bank-items').querySelectorAll('details[open][data-bank-detail-key]')].map(e=>e.dataset.bankDetailKey));
+ const detailKey=(item,a)=>a?'account:'+item.id+':'+a.account_id:'item:'+item.id;
+ const openedAttr=(item,a)=>opened.has(detailKey(item,a))?' open':'';
+ const now=Date.now();
+ el('bank-items').innerHTML=data.items.map(item=>{
+  const connected=item.status==='connected',recent=connected&&!bankConnectionStale(item)&&bankStampFresh(bankBalanceStamp(item),now);
+  const heading='<div class="simple-bank-heading"><h4>'+safe(item.institution_name||'Institución ficticia')+'</h4><span class="bank-connected-state">'+safe(connected?bankConnectionLabel(item,now):({disconnected:'Desconectado',reserved:'Pendiente',verification_required:'Por verificar'})[item.status]||item.status)+'</span></div>';
+  const controls='<details class="simple-bank-controls" data-bank-detail-key="'+safe(detailKey(item))+'"'+openedAttr(item)+'><summary>Administrar banco</summary><p>Saldo: '+safe(bankDate(bankBalanceStamp(item)))+' · Movimientos: '+safe(bankDate(bankTransactionStamp(item)))+'</p>'+bankItemControls(item,data)+'</details>';
+  const accounts=item.accounts.map(a=>{
+   const mapped=bankMappedBucket(a),currency=a.balances.iso_currency_code||'USD',debit=['credit','loan'].includes(a.type);
+   const label=debit?'Saldo informado':recent?'Disponible':'Último saldo disponible',value=debit?a.balances.current:a.balances.available;
+   const mapAllowed=item.status==='connected'&&bankCanMap()&&(bankLocal()||(a.type==='depository'&&a.balances?.iso_currency_code==='USD')||a.bucket!=null);
+   const description=a.bucket!=null&&mapped===null?'Vínculo por revisar':mapped!==null?'Bucket: '+state.accounts[mapped]:'Sin bucket vinculado';
+   return '<article class="bank-account-card"><h4>'+safe(a.name)+(a.mask?' · '+safe(a.mask):'')+'</h4><div class="simple-bank-balance"><span>'+label+'</span><strong>'+bankAmount(value,currency,debit)+'</strong></div><p class="simple-bank-bucket">'+safe(description)+'</p><details class="simple-bank-account-details" data-bank-detail-key="'+safe(detailKey(item,a))+'"'+openedAttr(item,a)+'><summary>Ver detalles de cuenta</summary><p>Actual: '+bankAmount(a.balances.current,currency,debit)+' · Disponible: '+bankAmount(a.balances.available,currency,debit)+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(mapAllowed?'':'disabled')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&mapped===null?'Vínculo anterior requiere revisión.':mapped!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></details></article>';
+  }).join('');
+  return '<section class="bank-institution">'+heading+controls+accounts+'</section>';
+ }).join('')||'<p>Aún no hay conexiones.</p>';
  renderBankOverview(data);renderBankTransactions();refreshBankComparison();renderBucketBankEvidence();if(ready)renderSmartDashboard();
 }
 async function bankTask(work,statusId=null) {
@@ -7050,7 +7112,42 @@ function renderGettingStarted(){
  content.innerHTML='<progress max="'+steps.length+'" value="'+done+'" aria-label="Pasos iniciales completados"></progress><p class="smart-muted">'+(done===steps.length?'Ya tienes la base para organizar tu dinero.':'Completa estos pasos a tu ritmo. No necesitas conectar un banco.')+'</p><ol class="start-list">'+steps.map(row).join('')+'</ol><h4>Opcionales, según tus necesidades</h4><ul class="start-list">'+optional.map(row).join('')+'</ul>';
  panel.hidden=false;
 }
+function showSimpleDialog(id){
+ if(!ready||!cloudUser)return;
+ const panel=el(id);if(!panel||panel.open)return;
+ if(document.querySelector('dialog:modal'))return;
+ hideLearningTip();panel.showModal();
+}
+function closeSimpleDialogs(){
+ for(const id of ['simple-info-dialog','home-advice-dialog','bank-status-dialog'])if(el(id).open)el(id).close();
+}
+function showBucketAdvice(name,advice,i){
+ if(!ready||!cloudUser)return;
+ const content=el('simple-info-content'),title=el('simple-info-title');
+ title.textContent=name;content.replaceChildren();
+ const h=document.createElement('strong'),p=document.createElement('p'),a=document.createElement('a');
+ h.textContent=advice.title;p.textContent=advice.message;a.textContent=advice.link;a.href=advice.href==='#bank-review'?'#bank-review/bucket/'+i:advice.href;a.dataset.financeLink='';
+ content.append(h,p,a);showSimpleDialog('simple-info-dialog');
+}
+el('home-advice-open').addEventListener('click',()=>showSimpleDialog('home-advice-dialog'));
+el('bank-status-open').addEventListener('click',()=>showSimpleDialog('bank-status-dialog'));
+for(const d of document.querySelectorAll('.simple-dialog')){
+ d.addEventListener('click',event=>{
+  if(event.target.closest('[data-simple-close]')){d.close();return;}
+  const link=event.target.closest('a[data-finance-link]');if(!link)return;
+  d.close();if(link.hash===location.hash){event.preventDefault();showView({});}
+ });
+}
+function updateBankStatusButton(){
+ const btn=el('bank-status-open'),message=el('bank-message').textContent;
+ const needsReview=bankData.items.some(i=>i.status!=='connected'||bankConnectionLabel(i)!=='Conectado')||(!bankCanRead()&&ready);
+ const attention=needsReview||/error|incomplet|bloque|fall|rechaz|no se pudo|pausa|demasiados intentos/i.test(message);
+ btn.textContent=/^(Consultando|Preparando)/.test(message)?'Actualizando…':attention?'Revisar banco':message?'Ver resultado':'Estado del banco';
+ btn.dataset.tone=attention?'warning':'neutral';
+}
+new MutationObserver(updateBankStatusButton).observe(el('bank-message'),{childList:true,characterData:true,subtree:true});
 function showView(event) {
+  if(event)closeSimpleDialogs();
   const fragment=location.hash.slice(1)||'inicio',scopedBank=/^bank-review\/bucket\/\d+$/.test(fragment);
   const id=scopedBank?'bank-review':fragment;
   const target=el(scopedBank?'bank-review-scope':id);
@@ -7092,6 +7189,8 @@ function showView(event) {
   document.querySelectorAll('.primary-nav a').forEach(link=>{
     if(views[link.getAttribute('href').slice(1)]===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   });
+  if(view==='home'&&target&&el('home-tools').contains(target)&&target!==el('home-tools'))el('home-tools').open=true;
+  if(view==='home'&&id==='inicio'&&event)el('home-tools').open=false;
   renderLearningGuide(id,view,target);
   if (event && ready && target) {
     if (target.matches('details')) target.open = true;
