@@ -712,13 +712,18 @@ function suggestedAccountRole(name,config){
 // Never retries a failed provider call or creates/reconnects an Item.
 // Never display raw provider payloads, credentials, or request headers.
 const bankRecoveryCodes=['ITEM_LOGIN_REQUIRED','ITEM_LOCKED','RATE_LIMIT'];
-function bankRecoveryCode(reason){const code=typeof reason==='string'?reason.match(/^(?:Plaid(?: Production)?: )([A-Z_]+)$/)?.[1]:null;return bankRecoveryCodes.includes(code)?code:null;}
+function bankLinkRecoveryCode(error){
+ const code=error?.error_code;
+ if(error?.error_type==='RATE_LIMIT_EXCEEDED'||code==='RATE_LIMIT_EXCEEDED'||typeof code==='string'&&/^[A-Z0-9_]+_RATE_LIMIT_EXCEEDED$/.test(code))return 'RATE_LIMIT';
+ return bankRecoveryCodes.includes(code)?code:null;
+}
+function bankRecoveryCode(reason){const code=typeof reason==='string'?reason.match(/^(?:Plaid(?: Production)?: )([A-Z][A-Z0-9_]{1,79})$/)?.[1]:null;return bankLinkRecoveryCode({error_code:code});}
 function bankCooldown(item,now=Date.now()){return Number(item?.connection_health?.retry_after)>now;}
 function bankNeedsLogin(item){return item?.connection_health?.needs_reconnect===true;}
 function bankSyncPaused(item,now=Date.now()){return bankCooldown(item,now)||bankNeedsLogin(item);}
 function bankConnectionStale(item){return !!item?.connection_health;}
 function bankRecoveryText(code){
- return code==='RATE_LIMIT'?'Demasiados intentos. Plaid recomienda esperar antes de volver a conectar.':code==='ITEM_LOCKED'?'El banco requiere recuperar el acceso. Abre la app oficial del banco antes de volver a conectar.':code==='ITEM_LOGIN_REQUIRED'?'Necesitas volver a conectar este banco antes de actualizarlo.':null;
+ return code==='RATE_LIMIT'?'Demasiados intentos o solicitudes. La conexión está en pausa; espera antes de volver a intentar.':code==='ITEM_LOCKED'?'El banco ha bloqueado el acceso (ITEM_LOCKED). Verifica o desbloquea el acceso en la app oficial del banco antes de volver a conectar.':code==='ITEM_LOGIN_REQUIRED'?'Necesitas volver a conectar este banco antes de actualizarlo.':null;
 }
 function bankConnectionLabel(item){
  if(bankCooldown(item))return 'En pausa por seguridad';
@@ -805,7 +810,9 @@ function redistributionBankLimit(data,account,items,now){
  if(bankConnectionStale(item)||!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
  const current=a.balances.current,available=a.balances.available;
  if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
- const cents=Math.floor(Math.min(current,available)*100);
+ const scaled=Math.min(current,available)*100,nearest=Math.round(scaled);
+ // Normalize floating-point noise at exact USD cents, but round actual fractional cents down.
+ const cents=Math.abs(scaled-nearest)<1e-7?nearest:Math.floor(scaled);
  if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
  return {kind:'bank',limit:cents}; // A negative balance is a deficit, not zero.
 }
