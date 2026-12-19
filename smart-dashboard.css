@@ -680,3 +680,50 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .smart-home .home-money-grid .smart-tile strong{font-size:1rem}
 .smart-home .home-money-caption{font-size:.75rem;color:#67596e;margin:0 0 6px;text-align:left}
 @media(max-width:420px){.smart-home .home-money-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-home .home-money-grid .smart-tile:first-child{grid-column:1/-1;flex-direction:row;align-items:center}}
+
+
+/* Mobile usability: compact financial guidance and goal planner, without changing calculations. */
+@media (max-width: 600px) {
+  dialog[open]:not(.mobile-sheet) {
+    box-sizing:border-box;
+    max-width:calc(100vw - 24px);
+    max-height:min(78dvh,760px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:16px;
+    border-radius:18px;
+  }
+  dialog[open] > .bucket-modal-header {
+    position:sticky;
+    top:-16px;
+    z-index:3;
+    background:#fffaff;
+    padding:6px 0 10px;
+    gap:10px;
+    align-items:flex-start;
+  }
+  dialog[open] > .bucket-modal-header :is(h2,h3) {
+    font-size:clamp(1.15rem,5vw,1.45rem);
+    line-height:1.2;
+    margin:0;
+  }
+  dialog[open] > .bucket-modal-header button {
+    flex:0 0 44px;
+    width:44px;
+    height:44px;
+    min-height:44px;
+    padding:0;
+    font-size:1.25rem;
+  }
+  #goal-plan-modal > p {font-size:.87rem;line-height:1.45;margin:8px 0 12px}
+  #goal-plan-modal #goal-plan-form {display:flex;flex-direction:column;gap:10px}
+  #goal-plan-modal #goal-plan-form > label:has(#goal-plan-import) {
+    order:5;
+    font-size:.8rem;
+    margin-top:12px;
+  }
+  #goal-plan-modal #goal-plan-form > label:has(#goal-plan-import) input {font-size:.8rem;max-width:100%}
+  #goal-plan-modal .goal-plan-income {order:0}
+  #goal-plan-modal #goal-use-profile {min-height:44px;white-space:normal}
+  #goal-plan-modal #goal-plan-form :is(input,select) {max-width:100%}
+}
