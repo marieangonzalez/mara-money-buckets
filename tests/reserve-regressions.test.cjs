@@ -95,3 +95,13 @@ test('home goal notices require reconciled and confirmed bank evidence', () => {
   }
   assert.equal(filter(notices,[{account:0,status:'confirmed',gap:0,unreconciled:0}]).length,2);
 });
+
+test('all inline application scripts parse as valid JavaScript', () => {
+  const fs=require('node:fs');
+  const vm=require('node:vm');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const scripts=[...source.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+    .filter(match=>!(/\\bsrc\\s*=/.test(match[1]))&&match[2].trim());
+  assert.ok(scripts.length>0,'Expected inline application scripts');
+  for(const script of scripts)new vm.Script(script[2],{filename:'index.html:inline'});
+});
