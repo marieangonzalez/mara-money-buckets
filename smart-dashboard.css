@@ -727,3 +727,14 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
   #goal-plan-modal #goal-use-profile {min-height:44px;white-space:normal}
   #goal-plan-modal #goal-plan-form :is(input,select) {max-width:100%}
 }
+
+/* Keep advanced goal-planning inputs available without crowding the first screen. */
+#goal-plan-modal .goal-plan-advanced {margin:6px 0;border:1px solid #e7d8eb;border-radius:10px;padding:9px 12px}
+#goal-plan-modal .goal-plan-advanced summary {font-size:.85rem;font-weight:700;color:#713b83;cursor:pointer}
+#goal-plan-modal .goal-plan-advanced label {display:block;margin-top:10px}
+#goal-plan-modal .goal-plan-advanced input[type=file] {width:100%;max-width:100%;font-size:.8rem}
+#goal-plan-modal #goal-use-profile {width:100%;min-height:44px}
+@media(max-width:600px) {
+ #goal-plan-modal .goal-plan-advanced {font-size:.82rem}
+ #goal-plan-modal #goal-plan-form > .goal-plan-advanced:first-child {order:5}
+}
