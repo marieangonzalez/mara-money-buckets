@@ -105,3 +105,19 @@ test('all inline application scripts parse as valid JavaScript', () => {
   assert.ok(scripts.length>0,'Expected inline application scripts');
   for(const script of scripts)new vm.Script(script[2],{filename:'index.html:inline'});
 });
+
+test('home goal labels distinguish ledger-only, unreconciled and verified coverage', () => {
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const begin=source.indexOf('function goalCoverageLabel(');
+  const end=source.indexOf('\nfunction verifiedGoalNotices(',begin);
+  assert.ok(begin>=0&&end>begin);
+  const label=new Function(source.slice(begin,end)+';return goalCoverageLabel;')();
+  const fmt=amount=>String(amount);
+  const covered={targetGap:0},missing={targetGap:300};
+  assert.equal(label(missing,null,fmt),'300 por completar según registros');
+  assert.equal(label(covered,null,fmt),'Meta cubierta según registros');
+  assert.equal(label(covered,{status:'confirmed',gap:0,unreconciled:0},fmt),'Meta cubierta y conciliada');
+  assert.equal(label(covered,{status:'confirmed',gap:0,unreconciled:1},fmt),'Meta registrada; cobertura bancaria por verificar');
+  assert.equal(label(covered,{status:'future',gap:0,unreconciled:0},fmt),'Meta registrada; cobertura bancaria por verificar');
+});
