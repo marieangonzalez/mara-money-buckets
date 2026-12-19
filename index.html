@@ -1714,13 +1714,18 @@ function suggestedAccountRole(name,config){
 // Never retries a failed provider call or creates/reconnects an Item.
 // Never display raw provider payloads, credentials, or request headers.
 const bankRecoveryCodes=['ITEM_LOGIN_REQUIRED','ITEM_LOCKED','RATE_LIMIT'];
-function bankRecoveryCode(reason){const code=typeof reason==='string'?reason.match(/^(?:Plaid(?: Production)?: )([A-Z_]+)$/)?.[1]:null;return bankRecoveryCodes.includes(code)?code:null;}
+function bankLinkRecoveryCode(error){
+ const code=error?.error_code;
+ if(error?.error_type==='RATE_LIMIT_EXCEEDED'||code==='RATE_LIMIT_EXCEEDED'||typeof code==='string'&&/^[A-Z0-9_]+_RATE_LIMIT_EXCEEDED$/.test(code))return 'RATE_LIMIT';
+ return bankRecoveryCodes.includes(code)?code:null;
+}
+function bankRecoveryCode(reason){const code=typeof reason==='string'?reason.match(/^(?:Plaid(?: Production)?: )([A-Z][A-Z0-9_]{1,79})$/)?.[1]:null;return bankLinkRecoveryCode({error_code:code});}
 function bankCooldown(item,now=Date.now()){return Number(item?.connection_health?.retry_after)>now;}
 function bankNeedsLogin(item){return item?.connection_health?.needs_reconnect===true;}
 function bankSyncPaused(item,now=Date.now()){return bankCooldown(item,now)||bankNeedsLogin(item);}
 function bankConnectionStale(item){return !!item?.connection_health;}
 function bankRecoveryText(code){
- return code==='RATE_LIMIT'?'Demasiados intentos. Plaid recomienda esperar antes de volver a conectar.':code==='ITEM_LOCKED'?'El banco requiere recuperar el acceso. Abre la app oficial del banco antes de volver a conectar.':code==='ITEM_LOGIN_REQUIRED'?'Necesitas volver a conectar este banco antes de actualizarlo.':null;
+ return code==='RATE_LIMIT'?'Demasiados intentos o solicitudes. La conexión está en pausa; espera antes de volver a intentar.':code==='ITEM_LOCKED'?'El banco ha bloqueado el acceso (ITEM_LOCKED). Verifica o desbloquea el acceso en la app oficial del banco antes de volver a conectar.':code==='ITEM_LOGIN_REQUIRED'?'Necesitas volver a conectar este banco antes de actualizarlo.':null;
 }
 function bankConnectionLabel(item){
  if(bankCooldown(item))return 'En pausa por seguridad';
@@ -1807,7 +1812,9 @@ function redistributionBankLimit(data,account,items,now){
  if(bankConnectionStale(item)||!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
  const current=a.balances.current,available=a.balances.available;
  if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
- const cents=Math.floor(Math.min(current,available)*100);
+ const scaled=Math.min(current,available)*100,nearest=Math.round(scaled);
+ // Normalize floating-point noise at exact USD cents, but round actual fractional cents down.
+ const cents=Math.abs(scaled-nearest)<1e-7?nearest:Math.floor(scaled);
  if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
  return {kind:'bank',limit:cents}; // A negative balance is a deficit, not zero.
 }
@@ -4240,7 +4247,7 @@ function renderSmartDashboard(){
   const ratio=diagnosis.coverage??0;
   const reserveRatio=overview.total&&overview.covered!==null?Math.floor(overview.covered/overview.total*100):0;
   const todayNote=overview.todayTotal?'<div class="home-reserve-today" data-urgent="'+(overview.todayGap>0)+'"><strong>Vencidos o para hoy</strong><span>'+amt(overview.todayTotal)+' · '+(overview.todayGap===null?'Cobertura por verificar':overview.todayGap>0?amt(overview.todayGap)+' por cubrir':'Cubiertos según datos')+'</span></div>':'';
-  el('home-summary').innerHTML='<section class="home-reserve-card" aria-label="Resumen de próximos pagos"><div class="home-reserve-heading"><div><span>Pagos de los próximos 7 días</span><strong>'+amt(overview.total)+'</strong></div><small>Hasta '+safe(dateLabel(overview.until))+'</small></div>'+
+  el('home-summary').innerHTML='<section class="home-reserve-card" aria-label="Resumen de próximos pagos"><div class="home-reserve-heading"><div><span>Pagos vencidos y de los próximos 7 días</span><strong>'+amt(overview.total)+'</strong></div><small>Hasta '+safe(dateLabel(overview.until))+'</small></div>'+
     (overview.total?(overview.covered===null?'<p class="smart-muted">Cobertura por verificar. No contamos saldos sin confirmar.</p>':'<progress max="100" value="'+reserveRatio+'" aria-label="Cobertura de próximos pagos"></progress><div class="home-reserve-split"><div><span>Cubierto</span><b>'+amt(overview.covered)+'</b></div><div><span>Por completar</span><b>'+amt(overview.gap)+'</b></div></div>'):'<p class="smart-muted">No hay pagos propios registrados para este periodo.</p>')+todayNote+
     '<a href="#calendar-title" data-finance-link>Ver próximos pagos</a></section>'+
     '<div class="home-money-grid">'+tile('Tu dinero registrado',amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile('Excedente para otras metas',overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
@@ -5413,6 +5420,7 @@ const bankProductionEnabled=false;
 const bankPilotEnabled=true;
 let bankAccess=null,bankAccessAttempt=0,bankUnavailableBuckets=[];
 let bankBusy=false,bankIdle=Promise.resolve(), bankLink=null, bankReviewWriting=false,bankData={items:[]},bankDraftTicket=null,bankPage=1;
+let bankLinkGeneration=0;
 const bankCanReview=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.review===true);
 const bankPilotReadOnly=()=>!bankCanReview();
 const bankCanQuick=()=>bankCanReview()&&bankAuthorized()&&bankAccess.quick===true;
@@ -5496,19 +5504,12 @@ async function bankRequest(body) {
  const {data,error}=await cloudClient.functions.invoke('plaid-'+bankMode(),{body});
  if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
  if(error || data?.error){
-  const sync=['sync','sync_balance','sync_transactions'].includes(body.action);
-  const reason=await readBankSyncError(error,data);
+  const sync=['sync','sync_balance','sync_transactions'].includes(body.action),reconnecting=['reconnect','finish_reconnect','cancel_reconnect','cancel_link'].includes(body.action);
+  const reason=sync?await readBankSyncError(error,data):reconnecting?await readBankReconnectError(error,data):null;
   if(epoch!==cloudEpoch || cloudUser?.id!==user || (!bankLocal()&&accessAttempt!==bankAccessAttempt))throw Error('La sesión cambió.');
   if(!bankLocal()&&[401,403].includes(error?.context?.status)){bankAccess=null;bankAccessAttempt++;clearUnavailableBankData();updateBankAccess();if(ready)renderSmartDashboard();}
   if(sync){const e=Error(reason);e.bankSyncReason=reason;throw e;}
-  if(['reconnect','finish_reconnect','cancel_reconnect','cancel_link'].includes(body.action)){
-   let detail=data?.error;
-   if(!detail&&typeof error?.context?.clone==='function')try{detail=(await error.context.clone().json())?.error;}catch{}
-   const code=bankRecoveryCode(reason);
-   if(code)throw Error(bankRecoveryText(code));
-   if(detail==='Link session already in progress')throw Error('Hay una reconexión pendiente. Puedes cancelarla desde Mis bancos.');
-   if(detail==='Reconnect session changed; refresh connections')throw Error('La sesión cambió. Actualiza la lista antes de cancelarla.');
-  }
+  if(reconnecting)throw Error(reason);
   throw Error(data?.error || 'No se pudo completar la solicitud. Revisa la conexión y la autorización bancaria.');
  }
  return data;
@@ -5831,39 +5832,68 @@ for(const b of document.querySelectorAll('[data-bank-status]'))b.addEventListene
 el('bank-clear-filters').onclick=()=>{for(const id of ['bank-filter-account','bank-filter-institution','bank-filter-from','bank-filter-to','bank-filter-status','bank-filter-direction','bank-search'])el(id).value='';bankPage=1;renderBankTransactions();};
 el('bank-prev').onclick=()=>{bankPage--;renderBankTransactions();};
 el('bank-next').onclick=()=>{bankPage++;renderBankTransactions();};
+// Only allowlisted provider codes reach the server; raw Link messages and metadata stay private.
+function bankLinkDiagnostic(error){
+ if(!error)return 'Ventana bancaria cerrada sin completar la conexión.';
+ const text=bankRecoveryText(bankLinkRecoveryCode(error));
+ if(text)return text;
+ if(['INVALID_CREDENTIALS','INVALID_UPDATED_USERNAME'].includes(error.error_code))return 'El banco no aceptó las credenciales. Verifica el acceso directamente con tu banco antes de volver a intentar.';
+ if(error.error_code==='INVALID_LINK_TOKEN')return 'La sesión bancaria venció o dejó de ser válida. Vuelve a iniciar cuando estés lista.';
+ return 'No se completó la autenticación bancaria. Verifica el acceso con tu banco; si persiste, solicita ayuda antes de volver a intentar.';
+}
+async function readBankReconnectError(error,data){
+ let detail=data?.error;
+ if(!detail&&typeof error?.context?.clone==='function')try{detail=(await error.context.clone().json())?.error;}catch{}
+ const code=typeof detail==='string'?detail.match(/^Plaid Production: ([A-Z][A-Z0-9_]{1,79})$/)?.[1]:null;
+ if(code)return bankLinkDiagnostic({error_code:code});
+ if(detail==='Link session already in progress')return 'Hay una reconexión temporal pendiente. Puedes cancelarla desde Mis bancos.';
+ if(detail==='Reconnect session changed; refresh connections')return 'La sesión cambió. Actualiza la lista antes de cancelarla.';
+ if(detail==='Pending connection requires review')return 'Hay una conexión pendiente de revisión. Solicita ayuda antes de volver a intentar.';
+ if(detail==='Reconnect session expired or invalid')return 'La sesión de reconexión venció o no es válida. Vuelve a iniciar cuando estés lista.';
+ if(detail==='Bank connection still requires attention')return 'El banco todavía requiere verificación. No se confirmó la reconexión; revisa directamente con tu banco.';
+ if([401,403].includes(error?.context?.status))return 'La sesión no tiene autorización bancaria. Vuelve a consultar el acceso antes de reconectar.';
+ return 'No se pudo confirmar la reconexión. Revisa tu conexión y solicita ayuda si el problema continúa.';
+}
 // Link can exit immediately at initialization while the launching bankTask is still busy.
-async function bankLinkTask(epoch,user,work){
+async function bankLinkTask(current,work){
  while(bankBusy)await bankIdle;
- if(epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
+ if(!current())return;
  return bankTask(work);
 }
 async function openBankLink(session,receivedRedirectUri) {
- const epoch=cloudEpoch,user=cloudUser?.id;let settled=false;
- if(!window.Plaid)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.plaid.com/link/v2/stable/link-initialize.js';script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar Plaid Link'));document.head.append(script);});
- if(epoch!==cloudEpoch)return;
- bankLink?.destroy();
- bankLink=window.Plaid.create({token:session.link_token,...(receivedRedirectUri?{receivedRedirectUri}:{}),onSuccess:(public_token,metadata)=>{
-  if(settled||epoch!==cloudEpoch||cloudUser?.id!==user)return;settled=true;
+ const epoch=cloudEpoch,user=cloudUser?.id,generation=++bankLinkGeneration;
+ const current=()=>ready&&epoch===cloudEpoch&&cloudUser?.id===user&&generation===bankLinkGeneration;
+ let settled=false;
+ const complete=work=>{
+  if(settled||!current())return;
+  settled=true;
   sessionStorage.removeItem('msb-plaid-oauth');
   if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');
-  void bankLinkTask(epoch,user,async()=>{
-   if(session.update_mode!==true){renderBank(await bankRequest({action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id}));return;}
-   try{renderBank(await bankRequest({action:'finish_reconnect',session_id:session.session_id,item_id:session.item_id}));}
-   catch(e){if(epoch===cloudEpoch&&bankCanReconnect())try{await bankRequest({action:'cancel_link',session_id:session.session_id});}catch{}throw e;}
-   return 'Conexión recuperada. Puedes actualizar tus balances y movimientos cuando esté habilitada la sincronización.';
-  });
- },onExit:(error)=>{
-  if(settled||epoch!==cloudEpoch||cloudUser?.id!==user)return;settled=true;
-  sessionStorage.removeItem('msb-plaid-oauth');
-  if(receivedRedirectUri)history.replaceState(null,'',location.pathname+'#banking-title');
-  const code=bankRecoveryCodes.includes(error?.error_code)?error.error_code:null;
-  el('bank-message').textContent=bankRecoveryText(code)||'Conexión cerrada.';
-  if(session.session_id)void bankLinkTask(epoch,user,async()=>{
+  void bankLinkTask(current,work);
+ };
+ const closeWithDiagnostic=(diagnostic,code=null)=>complete(async()=>{
+  if(session.session_id)try{
    const result=await bankRequest({action:'cancel_link',session_id:session.session_id,...(session.update_mode===true&&code?{exit_code:code}:{})});
-   if(Array.isArray(result?.items))renderBank(result);
-   return bankRecoveryText(code)||'Conexión cerrada. No se modificaron tus cuentas.';
-  });
- }});bankLink.open();
+   if(current()&&Array.isArray(result?.items))renderBank(result);
+  }catch{return diagnostic+' No pudimos confirmar el cierre de la sesión temporal; solicita ayuda antes de reintentar.';}
+  return diagnostic;
+ });
+ try{
+  if(!window.Plaid)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.plaid.com/link/v2/stable/link-initialize.js';script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar Plaid Link'));document.head.append(script);});
+  if(!current())return;
+  bankLink?.destroy();
+  bankLink=window.Plaid.create({token:session.link_token,...(receivedRedirectUri?{receivedRedirectUri}:{}),onSuccess:(public_token,metadata)=>{
+   complete(async()=>{
+    if(session.update_mode!==true){renderBank(await bankRequest({action:'exchange',public_token,session_id:session.session_id,institution_id:metadata?.institution?.institution_id}));return;}
+    try{renderBank(await bankRequest({action:'finish_reconnect',session_id:session.session_id,item_id:session.item_id}));}
+    catch(e){if(current()&&bankCanReconnect())try{const result=await bankRequest({action:'cancel_link',session_id:session.session_id});if(current()&&Array.isArray(result?.items))renderBank(result);}catch{}throw e;}
+    return 'Conexión recuperada. Puedes actualizar tus balances y movimientos cuando esté habilitada la sincronización.';
+   });
+  },onExit:error=>closeWithDiagnostic(bankLinkDiagnostic(error),bankLinkRecoveryCode(error))});
+  bankLink.open();
+ }catch{
+  closeWithDiagnostic('No se pudo abrir la ventana bancaria. Verifica tu conexión a internet antes de volver a intentar.');
+ }
 }
 async function reconnectBank(itemId){
  await bankTask(async()=>{
@@ -5878,7 +5908,7 @@ async function reconnectBank(itemId){
    if(Number.isFinite(session.reconnect_expires))renderBank({...bankData,reconnect_pending:{item_id:itemId,expires:session.reconnect_expires}});
    if(bankMode()==='production')sessionStorage.setItem('msb-plaid-oauth',JSON.stringify({...session,user:cloudUser.id,mode:bankMode(),expires:session.reconnect_expires||Date.now()+25*60*1000}));
    await openBankLink(session);
-   return 'Completa la autenticación en Plaid. No se actualizarán balances hasta que confirmes.';
+   return 'Completa la verificación en la ventana del banco. La reconexión aún no está confirmada.';
   }catch(e){
    if(session?.session_id&&bankCanReconnect())try{renderBank(await bankRequest({action:'cancel_link',session_id:session.session_id}));}catch{}
    try{sessionStorage.removeItem('msb-plaid-oauth');}catch{}
