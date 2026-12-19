@@ -4176,6 +4176,14 @@ function homeReserveOverview(data,day,bank,d=smartDashboard(data,day),diagnosis=
  }
  return {total,covered:unknown?null:covered,gap,todayTotal,todayGap,unknown,personal,goals,until:week.until};
 }
+function verifiedGoalNotices(notices,liquidity){
+ const bankStatus=new Map(liquidity.map(item=>[item.account,item]));
+ return notices.filter(n=>{
+  if(n.kind!=='target'||!bankStatus.has(n.account))return true;
+  const status=bankStatus.get(n.account);
+  return status.status==='confirmed'&&status.gap===0&&status.unreconciled===0;
+ });
+}
 function homeNeedsAttention(n,overview,day){
  return ['overdue','ivu','unassigned'].includes(n.kind)||
   (n.kind==='cashRisk'&&n.day<=day)||
@@ -4196,8 +4204,7 @@ function renderSmartDashboard(){
   renderSpendingProtection();
   const health=smartFinancialHealth(state,d,redistribution,flow),diagnosis=health.diagnosis,taxPlanningLater=yearEndTaxPlanning(state,day);
   // Do not celebrate a ledger target when linked-bank evidence shows a gap or cannot confirm it.
-  const bankGoalStatus=new Map(liquidity.map(item=>[item.account,item]));
-  health.notices=health.notices.filter(n=>n.kind!=='target'||!bankGoalStatus.has(n.account)||(bankGoalStatus.get(n.account).status==='confirmed'&&bankGoalStatus.get(n.account).gap===0));
+  health.notices=verifiedGoalNotices(health.notices,liquidity);
   health.action=smartPreventiveNextAction(state,{...d,notices:health.notices});
   if(taxPlanningLater){health.notices=health.notices.filter(n=>n.kind!=='tax');health.action=smartPreventiveNextAction(state,{...d,notices:health.notices});}
   const liquidityReview=liquidity.some(g=>g.status!=='protected'&&(g.status!=='confirmed'||g.unreconciled!==0));
