@@ -75,3 +75,23 @@ test('a fully covered linked bill adds no duplicate reserve', () => {
   const data={subBuckets:[{account:0,bill:'phone',reserved:27200,target:27200}]};
   assert.equal(extra(data,0,[{bill:{id:'phone',account:0},required:27200}],true),0);
 });
+
+test('home goal notices require reconciled and confirmed bank evidence', () => {
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const begin=source.indexOf('function verifiedGoalNotices(');
+  const end=source.indexOf('\nfunction homeNeedsAttention(',begin);
+  assert.ok(begin>=0&&end>begin);
+  const filter=new Function(source.slice(begin,end)+';return verifiedGoalNotices;')();
+  const notices=[{kind:'target',account:0},{kind:'shortfall',amount:100}];
+  assert.equal(filter(notices,[]).length,2,'No linked-bank evidence leaves ledger-only notice');
+  for(const status of [
+    {status:'future',gap:0,unreconciled:0},
+    {status:'confirmed',gap:100,unreconciled:0},
+    {status:'confirmed',gap:0,unreconciled:50}
+  ]){
+    const filtered=filter(notices,[{account:0,...status}]);
+    assert.deepEqual(filtered,[notices[1]]);
+  }
+  assert.equal(filter(notices,[{account:0,status:'confirmed',gap:0,unreconciled:0}]).length,2);
+});
