@@ -164,6 +164,16 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#home-next-action-content a').getAttribute('href'),'#calendar-title');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#home-advice-dialog').isHidden(),true);
+    const maraBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#mara-assistant-open').click();
+    await page.locator('[data-mara-question="¿Me alcanza para mis pagos?"]').click();
+    assert.match(await page.locator('#mara-assistant-answer').innerText(),/pagos propios/);
+    await page.locator('#mara-assistant-question').fill('¿Cómo aprendo de finanzas?');
+    await page.locator('#mara-assistant-form button').click();
+    assert.equal(await page.locator('#mara-assistant-answer a').getAttribute('href'),'#finance-101-title');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#mara-assistant-dialog').isHidden(),true);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),maraBefore,'Assistant cannot change the financial state');
     const guidance=await page.evaluate(()=>{
       const d=smartDashboard(state,localDay()),original=JSON.stringify(state);
       const pick=(notices,overrides={},data=state)=>smartPreventiveNextAction(data,{...d,...overrides,notices}).kind;

@@ -40,6 +40,7 @@ vm.runInContext([
  section('function billOccurrencesThrough(','function billSummary('),
  section('const bankRecoveryCodes=','function profileReserveGuidance('),
  section('function bankDirectedTransferPlan(','function renderBankDirectedPlan('),
+ section('function maraAssistantAnswer(','function maraAsk('),
  section('function autoBalanceCandidates(','async function refreshStaleBankBalances('),
  section('function nextBillDue(','function billOccurrencesThrough('),
  section('const coupleShared =','const coupleFundMovement'),
@@ -47,7 +48,7 @@ vm.runInContext([
  section('function subBucketCoupleReserve(','function subBucketPosition('),
  section('function dailyReserveRates(','let dailyRateTicket='),
  section('function isIvu(','function ivuLedger('),
- section('function homeReserveOverview(','function renderSmartDashboard('),
+ section('function paymentCoverage(','function renderSmartDashboard('),
  section('function bankOverviewSnapshot(','function renderBankOverview('),
  section('function bucketPlainAdvice(','function renderBucketBankEvidence('),
  section('function bankReviewScope(','function renderBankTransactions(')
@@ -139,6 +140,17 @@ async function reset(){
  equal([lower.covered,lower.gap,lower.todayGap],[12000,3000,0],'bank can reduce but not inflate available funds');
  const rich=overview(d,dash,bank(1000));
  equal([rich.covered,rich.gap],[15000,0],'bank excess never increases ledger money');
+ // A single coverage method must work with different dates and stale balances.
+ const coverageBank=bank(120);
+ Object.assign(context,{fixture:d,dash,bank:coverageBank,money:n=>'$'+(n/100).toFixed(2)});
+ const seven=run('paymentCoverage(fixture,day,7,bank,dash)');
+ equal([seven.confirmedGap,seven.total,seven.accounts[0].source],[3000,15000,'bank'],'calendar and Home use identical 7-day coverage');
+ const eight=run('paymentCoverage(fixture,day,8,bank,dash)');
+ equal([eight.confirmedGap,eight.total],[103000,115000],'later bill is included only in the longer period');
+ context.sample={overview:seven,redistribution:{mode:'bank-first',status:'tax',moves:[]},accounts:d.accounts};
+ equal(run("maraAssistantAnswer(sample,'¿Puedo mover dinero?').href"),'#goal-plan-section','assistant links actual tax blocker without implying transfer');
+ check(run("maraAssistantAnswer(sample,'¿Me alcanza para mis pagos?').text").includes('$30.00'),'assistant reads shared coverage');
+ check(run("maraAssistantAnswer(sample,'explica la física cuántica').text").includes('no entiendo'),'local assistant rejects unsupported topics');
  const zero=overview(d,dash,bank(0));
  equal([zero.covered,zero.gap,zero.unknown],[0,15000,false],'confirmed zero distinct from an unverified balance');
  const overdue=overview({...d,bills:[...d.bills,bill('overdue',1,2000,'2026-12-17')]});
