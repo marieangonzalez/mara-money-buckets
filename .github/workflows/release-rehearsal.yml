@@ -1,7 +1,7 @@
 name: Release rehearsal (no deployment)
 on:
   push:
-    branches: [feature/adaptive-profile-goals, feature/release-readiness, feature/final-release-candidate, feature/smart-finance-redesign]
+    branches: [review/plaid-diagnostics-rehearsal-20261218, feature/adaptive-profile-goals, feature/release-readiness, feature/final-release-candidate, feature/smart-finance-redesign]
   workflow_dispatch:
   pull_request:
     branches: [feature/smart-finance-redesign]
