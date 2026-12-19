@@ -1,7 +1,7 @@
 name: Release rehearsal (no deployment)
 on:
   push:
-    branches: [feature/adaptive-profile-goals, feature/release-readiness, feature/final-release-candidate, feature/smart-finance-redesign]
+    branches: [feature/adaptive-profile-goals, feature/release-readiness, feature/final-release-candidate, feature/integrated-mobile-banking-20261219, feature/smart-finance-redesign]
   workflow_dispatch:
   pull_request:
     branches: [feature/smart-finance-redesign]
@@ -48,3 +48,11 @@ jobs:
           node "$GITHUB_WORKSPACE/local-tests/pwa-package-test.cjs" "$RUNNER_TEMP/smart-preview"
           printf 'Candidate commit: %s\n' "$GITHUB_SHA"
           printf 'No deployment performed.\n'
+      - name: Preserve validated public preview package
+        if: github.ref == 'refs/heads/feature/integrated-mobile-banking-20261219'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mara-money-static-${{ github.sha }}
+          path: ${{ runner.temp }}/smart-preview
+          if-no-files-found: error
+          retention-days: 7
