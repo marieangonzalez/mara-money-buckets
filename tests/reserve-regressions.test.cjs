@@ -157,3 +157,23 @@ test('home goals exclude zero-value and invalid targets', () => {
   const accounts=[{target:0},{target:null},{target:100},{target:-10},{target:NaN},{target:Infinity}];
   assert.deepEqual(select({accounts}),[accounts[2]]);
 });
+
+test('future-dated movements flag only their affected bank buckets', () => {
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=source.indexOf(' const futureAccounts=new Set();',source.indexOf('function bucketLiquidityGuidance('));
+ const end=source.indexOf('\n const goalAccounts=',begin);
+ assert.ok(begin>=0&&end>begin);
+ const affected=new Function('data','day',source.slice(begin,end)+';return futureAccounts;');
+ const data={
+  entries:[{day:'2027-01-02',source:0,parts:[0,50,0],done:[false,true,false]}],
+  expenses:[{day:'2027-01-03',account:2,amount:100}],
+  manualTransfers:[{day:'2027-01-04',source:3,destination:4,amount:75}],
+ };
+ assert.deepEqual([...affected(data,'2027-01-01')].sort(),[0,1,2,3,4]);
+ assert.deepEqual([...affected(data,'2027-01-05')],[]);
+ data.entries[0].done=[false,false,false];
+ data.expenses[0].archived=true;
+ data.manualTransfers[0].archived=true;
+ assert.deepEqual([...affected(data,'2027-01-01')],[0],'An uncompleted allocation does not post into the destination');
+});
