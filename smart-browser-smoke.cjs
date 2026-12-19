@@ -645,7 +645,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
 
     assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
     assert.match(await page.locator('#home-summary').innerText(),/Estimado para gastos personales/);
-    assert.match(await page.locator('#home-summary').innerText(),/Pagos de los próximos 7 días/);
+    assert.match(await page.locator('#home-summary').innerText(),/Pagos vencidos y de los próximos 7 días/);
     assert.match(await page.locator('#home-summary').innerText(),/Excedente para otras metas/);
     assert.equal(await page.locator('.home-details').getByText('Dinero que falta reservar según registros',{exact:true}).isHidden(),true);
     assert.equal(await page.locator('.smart-month').isHidden(),true);
@@ -851,7 +851,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
         const cancelVisible=!!document.querySelector('[data-bank-action="cancel_reconnect"]');
         const pendingSyncDisabled=document.querySelector('[data-bank-action="sync"][data-item="'+first.id+'"]').disabled;
         renderBank(data);
-        window.Plaid={create:options=>({open:()=>options.onExit({error_code:'RATE_LIMIT'},{}) ,destroy:()=>{}})};
+        window.Plaid={create:options=>({open:()=>options.onExit({error_type:'RATE_LIMIT_EXCEEDED',error_code:'LINK_TOKEN_RATE_LIMIT_EXCEEDED'},{}) ,destroy:()=>{}})};
         cloudClient={functions:{invoke:async(name,{body})=>{
           calls.push({...body});
           if(body.action==='reconnect')return {data:{link_token:'fixture-link',session_id:'fixture-rate',item_id:first.id,update_mode:true,reconnect_expires:expires,redirect_uri:location.origin+location.pathname}};
