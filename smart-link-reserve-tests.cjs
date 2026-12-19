@@ -48,7 +48,7 @@ vm.runInContext([
  section('function subBucketCoupleReserve(','function subBucketPosition('),
  section('function dailyReserveRates(','let dailyRateTicket='),
  section('function isIvu(','function ivuLedger('),
- section('function paymentCoverage(','function renderSmartDashboard('),
+ section('function homeReserveOverview(','function renderSmartDashboard('),
  section('function bankOverviewSnapshot(','function renderBankOverview('),
  section('function bucketPlainAdvice(','function renderBucketBankEvidence('),
  section('function bankReviewScope(','function renderBankTransactions(')

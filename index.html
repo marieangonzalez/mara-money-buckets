@@ -4343,25 +4343,6 @@ function yearEndTaxPlanning(data,day){
 }
 
 // Read-only home overview. Pending receipts and projected earnings never count as cash.
-function paymentCoverage(data,day,days,bank,d=smartDashboard(data,day),reserveDays=days){
- const own=new Map(d.accounts.map(a=>[a.account,a]));
- const period=billForecast(data.bills,data.opening,data.removedAccounts||[],day,days);
- const reserveRows=days===reserveDays?period.rows:billForecast(data.bills,data.opening,data.removedAccounts||[],day,reserveDays).rows;
- const coupled=coupleLedger(data.coupleFinances||[]).locations;
- const future=[data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day));
- const accounts=period.accounts.filter(g=>g.inactive||own.has(g.account)).map(g=>{
-  const a=own.get(g.account);
-  if(!a||g.inactive||isIvu(data,g.account))return {...g,source:'unassigned',cash:0,covered:0,gap:g.required,unverified:0};
-  const e=bank?redistributionBankLimit(data,g.account,bank.items,bank.now):{kind:'manual'};
-  if(future||!['manual','bank'].includes(e.kind))return {...g,source:'unverified',cash:null,covered:0,gap:null,unverified:g.required};
-  const reserves=(data.smartFinance?.rules.find(r=>r.account===a.account)?.protected||0)+subBucketExtra(data,a.account,reserveRows)+subBucketCoupleReserve(data,a.account)+Math.max(0,(coupled.get(a.account)?.balance||0)-subBucketCoupleReserve(data,a.account));
-  const cash=Math.max(0,(e.kind==='bank'?e.limit-a.pendingOut:a.adjusted)-reserves);
-  const covered=Math.min(g.required,cash);
-  return {...g,source:e.kind,cash,covered,gap:g.required-covered,unverified:0};
- });
- const total=sum(accounts.map(a=>a.required)),covered=sum(accounts.map(a=>a.covered)),unverified=sum(accounts.map(a=>a.unverified)),confirmedGap=total-covered-unverified;
- return {accounts,total,confirmedCovered:covered,confirmedGap,unverified,covered:unverified?null:covered,gap:unverified?null:confirmedGap,unknown:unverified>0,manual:accounts.some(a=>a.source==='manual'),until:period.until,monthly:period.monthly};
-}
 function homeReserveOverview(data,day,bank,d=smartDashboard(data,day),diagnosis=null){
  const week=paymentCoverage(data,day,7,bank,d),today=paymentCoverage(data,day,0,bank,d,7);
  const {total,confirmedCovered:covered,confirmedGap,unverified,gap,unknown}=week;
@@ -4390,6 +4371,25 @@ function homeReserveOverview(data,day,bank,d=smartDashboard(data,day),diagnosis=
   if(eligible){personal=Math.min(diagnosis.personalMargin,personalCash);goals=goalCash;}
  }
  return {total,covered:unknown?null:covered,gap,todayTotal,todayGap,unknown,confirmedCovered:covered,confirmedGap,unverified,todayConfirmedCovered:todayCovered,todayConfirmedGap,todayUnverified,personal,goals,until:week.until};
+}
+function paymentCoverage(data,day,days,bank,d=smartDashboard(data,day),reserveDays=days){
+ const own=new Map(d.accounts.map(a=>[a.account,a]));
+ const period=billForecast(data.bills,data.opening,data.removedAccounts||[],day,days);
+ const reserveRows=days===reserveDays?period.rows:billForecast(data.bills,data.opening,data.removedAccounts||[],day,reserveDays).rows;
+ const coupled=coupleLedger(data.coupleFinances||[]).locations;
+ const future=[data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day));
+ const accounts=period.accounts.filter(g=>g.inactive||own.has(g.account)).map(g=>{
+  const a=own.get(g.account);
+  if(!a||g.inactive||isIvu(data,g.account))return {...g,source:'unassigned',cash:0,covered:0,gap:g.required,unverified:0};
+  const e=bank?redistributionBankLimit(data,g.account,bank.items,bank.now):{kind:'manual'};
+  if(future||!['manual','bank'].includes(e.kind))return {...g,source:'unverified',cash:null,covered:0,gap:null,unverified:g.required};
+  const reserves=(data.smartFinance?.rules.find(r=>r.account===a.account)?.protected||0)+subBucketExtra(data,a.account,reserveRows)+subBucketCoupleReserve(data,a.account)+Math.max(0,(coupled.get(a.account)?.balance||0)-subBucketCoupleReserve(data,a.account));
+  const cash=Math.max(0,(e.kind==='bank'?e.limit-a.pendingOut:a.adjusted)-reserves);
+  const covered=Math.min(g.required,cash);
+  return {...g,source:e.kind,cash,covered,gap:g.required-covered,unverified:0};
+ });
+ const total=sum(accounts.map(a=>a.required)),covered=sum(accounts.map(a=>a.covered)),unverified=sum(accounts.map(a=>a.unverified)),confirmedGap=total-covered-unverified;
+ return {accounts,total,confirmedCovered:covered,confirmedGap,unverified,covered:unverified?null:covered,gap:unverified?null:confirmedGap,unknown:unverified>0,manual:accounts.some(a=>a.source==='manual'),until:period.until,monthly:period.monthly};
 }
 function homeNeedsAttention(n,overview,day){
  return ['overdue','ivu','unassigned'].includes(n.kind)||
