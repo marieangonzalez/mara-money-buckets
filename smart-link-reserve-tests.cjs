@@ -1,0 +1,161 @@
+'use strict';
+// Isolated production-source tests: no browser, network, Supabase, Plaid, credentials or personal data.
+const assert=require('node:assert/strict'), vm=require('node:vm'),fs=require('node:fs');
+const html=fs.readFileSync('index.html','utf8');
+const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];
+new vm.Script(script,{filename:'index-inline.js'});
+const section=(start,end)=>{
+ const a=script.indexOf(start),b=script.indexOf(end,a+start.length);
+ assert.ok(a>=0&&b>a,'Production function boundaries changed: '+start);
+ return script.slice(a,b);
+};
+const calls=[],messages=[],storage=new Map(),elements=new Map();
+let callbacks,onOpen,cancelFails=false;
+const context=vm.createContext({
+ console, Date, URL, setTimeout,
+ ready:true,cloudUser:{id:'fixture-user'},cloudEpoch:1,bankBusy:false,bankLink:null,
+ bankLinkGeneration:0,bankIdle:Promise.resolve(),bankData:{items:[{id:'existing-fixture',status:'connected'}]},
+ window:{Plaid:{create:o=>{callbacks=o;return {open:()=>onOpen?.(o),destroy:()=>{}};}}},
+ sessionStorage:{setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+ location:{origin:'https://fixture.invalid',pathname:'/'},history:{replaceState:()=>{}},
+ el:id=>{if(!elements.has(id))elements.set(id,{set textContent(v){messages.push(v);this.value=v;},get textContent(){return this.value;}});return elements.get(id);},
+ refreshBankDraft(){},updateBankQuickToolbar(){},renderDailyIncome(){},renderBank(){},
+ bankCanReconnect:()=>true,bankCanRead:()=>true,bankPendingReconnect:()=>null,bankMode:()=> 'production',
+ bankRequest:async body=>{
+  calls.push(body);
+  if(body.action==='reconnect')return {link_token:'fixture-link',session_id:'fixture-session',item_id:body.item_id,update_mode:true,redirect_uri:'https://fixture.invalid/'};
+  if(body.action==='cancel_link'&&cancelFails)throw Error('fixture raw error that must not be displayed');
+  if(['cancel_link','finish_reconnect'].includes(body.action))return {items:[]};
+  throw Error('unexpected request: '+body.action);
+ }
+});
+vm.runInContext([
+ section('async function bankTask(','async function refreshBankSelection('),
+ section('function bankLinkDiagnostic(','el(\'bank-connect\').onclick='),
+ section('const maxIncome =','const validDay ='),
+ section('const billPeriods=','const billDay='),
+ section('function shiftBillDay(','function nextBillDue('),
+ section('function billOccurrencesThrough(','function billSummary('),
+ section('const bankRecoveryCodes=','// Compare bank and ledger'),
+ section('const coupleShared =','const coupleFundMovement'),
+ section('function coupleLedger(','function validateCouple('),
+ section('function subBucketCoupleReserve(','function subBucketPosition('),
+ section('function dailyReserveRates(','let dailyRateTicket='),
+ section('function isIvu(','function ivuLedger('),
+ section('function homeReserveOverview(','function renderSmartDashboard(')
+].join('\n'),context);
+const run=src=>vm.runInContext(src,context);
+let count=0;
+const equal=(actual,expected,label)=>{assert.deepEqual(JSON.parse(JSON.stringify(actual)),expected,label);count++;};
+const check=(actual,label)=>{assert.ok(actual,label);count++;};
+const settle=()=>new Promise(r=>setImmediate(r));
+async function reset(){
+ await settle();calls.length=0;messages.length=0;onOpen=undefined;cancelFails=false;
+}
+(async()=>{
+ await reset();
+ // A provider can close the UI before the initiating task is done.
+ onOpen=o=>o.onExit({error_code:'ITEM_LOCKED',error_message:'private fixture'}, {request_id:'private fixture'});
+ await run("reconnectBank('existing-fixture')");await settle();
+ equal(calls.map(x=>x.action),['reconnect','cancel_link'],'initialization exit cancels exactly one temporary session');
+ equal(calls.at(-1).exit_code,'ITEM_LOCKED','backend gets safe lock code');
+ check(messages.at(-1).includes('ITEM_LOCKED'),'lock code retained after cancellation');
+ check(!messages.join(' ').includes('private fixture'),'raw metadata never displayed');
+ check(!storage.has('msb-plaid-oauth'),'local temporary session cleared');
+ callbacks.onExit({error_code:'ITEM_LOCKED'});callbacks.onSuccess('unused',{});await settle();
+ equal(calls.map(x=>x.action),['reconnect','cancel_link'],'duplicate terminal callbacks ignored');
+
+ await reset();await run("reconnectBank('existing-fixture')");
+ check(messages.at(-1).includes('aún no está confirmada'),'opened window does not imply connection recovery');
+ callbacks.onExit({error_type:'RATE_LIMIT_EXCEEDED',error_code:'LINK_TOKEN_RATE_LIMIT_EXCEEDED'});await settle();
+ equal(calls.map(x=>x.action),['reconnect','cancel_link'],'no retry after rate limit');
+ equal(calls.at(-1).exit_code,'RATE_LIMIT','only allowlisted normalized status sent to backend');
+ check(messages.at(-1).includes('Demasiados intentos o solicitudes'),'rate limit distinct from locked institution');
+ check(!messages.at(-1).includes('ITEM_LOCKED'),'not misclassified');
+
+ await reset();await run("reconnectBank('existing-fixture')");cancelFails=true;callbacks.onExit({error_code:'ITEM_LOCKED'});await settle();
+ check(messages.at(-1).includes('ITEM_LOCKED')&&messages.at(-1).includes('No pudimos confirmar'),'cancellation failure preserves diagnosis');
+ check(!messages.at(-1).includes('fixture raw error'),'raw server information hidden on exit');
+
+ await reset();const create=context.window.Plaid.create;
+ context.window.Plaid.create=()=>{throw Error('unexpected SDK content');};
+ await run("reconnectBank('existing-fixture')");await settle();context.window.Plaid.create=create;
+ equal(calls.map(x=>x.action),['reconnect','cancel_link'],'Link SDK initialization failure cancels reservation');
+ check(messages.at(-1).includes('No se pudo abrir'),'SDK failure described');
+ check(!storage.has('msb-plaid-oauth'),'failed SDK cleared local session');
+
+ await reset();await run("reconnectBank('existing-fixture')");callbacks.onExit(null,{});await settle();
+ check(messages.at(-1).includes('sin completar'),'ordinary close not treated as failure or success');
+
+ await reset();onOpen=o=>o.onSuccess('never-exchanged',{});
+ await run("reconnectBank('existing-fixture')");await settle();
+ equal(calls.map(x=>x.action),['reconnect','finish_reconnect'],'early success finalizes existing Item without exchange');
+ check(messages.at(-1).includes('Conexión recuperada'),'success feedback');
+
+ await reset();await run("reconnectBank('existing-fixture')");
+ const old=callbacks;context.cloudEpoch=2;context.cloudUser={id:'other-fixture'};
+ old.onExit({error_code:'ITEM_LOCKED'});old.onSuccess('unused',{});await settle();
+ equal(calls.map(x=>x.action),['reconnect'],'logout/account change rejects stale callbacks');
+ await reset();
+ check(run("bankLinkDiagnostic({error_code:'INVALID_CREDENTIALS'})").includes('credenciales'),'credential error');
+ check(run("bankLinkDiagnostic({error_code:'UNKNOWN',error_message:'private'})").includes('No se completó'),'generic safe fallback');
+ check((await run("readBankReconnectError(null,{error:'Plaid Production: ITEM_LOCKED'})")).includes('ITEM_LOCKED'),'provider code in server response');
+ check((await run("readBankReconnectError({context:{clone:()=>({json:async()=>({error:'Plaid Production: ITEM_LOCKED'})})}},null)")).includes('ITEM_LOCKED'),'provider code in Supabase non-2xx error context');
+ check((await run("readBankReconnectError(null,{error:'Plaid Production: LINK_TOKEN_RATE_LIMIT_EXCEEDED'})")).includes('Demasiados intentos o solicitudes'),'server rate-limit code separate from lock');
+ check((await run("readBankReconnectError(null,{error:'Link session already in progress'})")).includes('temporal pendiente'),'pending-session error actionable');
+ check(!(await run("readBankReconnectError(null,{error:'secret fixture data'})")).includes('secret fixture'),'unrecognized server error not exposed');
+
+ // Exact production functions for the home summary. Account snapshot is synthetic,
+ // independently supplied to isolate the summary's arithmetic from unrelated UI.
+ const day='2026-12-18',now=Date.parse(day+'T15:00:00Z');
+ const roles=['income','responsibilities','personal','managed','ivu'];
+ const rules=roles.map((role,account)=>({account,role,target:null,protected:0,priority:50}));
+ const bill=(id,account,amount,due,frequency='once')=>({id,name:id,account,amount,due,anchor:Number(due.slice(8)),frequency});
+ const d={accounts:['Ingreso','Pagos','Personal','Terceros','IVU'],opening:[0,20000,10000,999999,90000],removedAccounts:[],entries:[],expenses:[],manualTransfers:[],bills:[bill('today',1,6000,day),bill('tomorrow',1,9000,'2026-12-19'),bill('later',1,100000,'2026-12-26'),bill('thirdParty',3,90000,day)],subBuckets:[],coupleFinances:[],smartFinance:{rules},goalPlan:null,rates:[5000,2500,2500,0,0]};
+ const dash={accounts:[{account:0,role:'income',adjusted:0,pendingOut:0,required:0,target:null},{account:1,role:'responsibilities',adjusted:20000,pendingOut:0,required:115000,target:null},{account:2,role:'personal',adjusted:10000,pendingOut:0,required:0,target:null},{account:4,role:'ivu',adjusted:90000,pendingOut:0,required:0,target:null}],horizon:30,taxNeeded:0,ivuOutstanding:0};
+ context.fixture=d;context.dash=dash;context.day=day;
+ const overview=(data=d,dashboard=dash,bank=null)=>{
+  Object.assign(context,{fixture:data,dash:dashboard,bank});
+  return run('homeReserveOverview(fixture,day,bank,dash)');
+ };
+ const first=overview();
+ equal([first.total,first.covered,first.gap,first.todayTotal,first.todayGap],[15000,15000,0,6000,0],'week coverage excludes third party and day 8');
+ const reserved=overview({...d,subBuckets:[{account:1,reserved:10000,target:10000,bill:null}]});
+ equal([reserved.total,reserved.covered,reserved.gap,reserved.todayGap],[15000,10000,5000,0],'other reserve cannot fund payments');
+ const coupled=overview({...d,coupleFinances:[{kind:'contribution',amount:8000,reverses:null},{kind:'deposit',amount:8000,reverses:null,savings:{account:1,label:'fixture'}}]});
+ equal([coupled.covered,coupled.gap],[12000,3000],'household funds reserved in own account cannot pay unrelated bills');
+ const linked=overview({...d,subBuckets:[{account:1,reserved:6000,target:6000,bill:'today'}]});
+ equal([linked.covered,linked.gap],[15000,0],'linked bill reserve not deducted twice');
+ const bank=(available,stamp=day+'T14:00:00Z',current=available)=>({now,items:[{status:'connected',balance_synced_at:stamp,accounts:[{bucket:1,bucketName:'Pagos',type:'depository',balances:{current,available,iso_currency_code:'USD'}}]}]});
+ const lower=overview(d,dash,bank(120));
+ equal([lower.covered,lower.gap,lower.todayGap],[12000,3000,0],'bank can reduce but not inflate available funds');
+ const rich=overview(d,dash,bank(1000));
+ equal([rich.covered,rich.gap],[15000,0],'bank excess never increases ledger money');
+ const zero=overview(d,dash,bank(0));
+ equal([zero.covered,zero.gap,zero.unknown],[0,15000,false],'confirmed zero distinct from an unverified balance');
+ const overdue=overview({...d,bills:[...d.bills,bill('overdue',1,2000,'2026-12-17')]});
+ equal([overdue.total,overdue.todayTotal],[17000,8000],'overdue payment explicitly included in week and today total');
+ const stale=overview(d,dash,bank(120,'2026-12-10T14:00:00Z'));
+ equal([stale.covered,stale.gap,stale.todayGap,stale.unknown],[null,null,null,true],'stale balance is unknown, not zero');
+ const blockedBank=bank(120);blockedBank.items[0].connection_health={code:'ITEM_LOCKED',needs_reconnect:true};
+ const blockedOverview=overview(d,dash,blockedBank);
+ equal([blockedOverview.covered,blockedOverview.gap,blockedOverview.unknown],[null,null,true],'recent but locked bank balance is unverified');
+ const pending=overview(d,{...dash,accounts:dash.accounts.map(a=>a.account===1?{...a,adjusted:10000,pendingOut:10000}:a)},bank(200));
+ equal([pending.covered,pending.gap],[10000,5000],'outgoing scheduled transfer is protected');
+ const unassigned=overview({...d,bills:[...d.bills,bill('no-bucket',null,1000,day)]});
+ equal([unassigned.total,unassigned.gap,unassigned.todayGap],[16000,1000,1000],'unassigned bill remains a gap');
+ const future=overview({...d,entries:[{day:'2026-12-19',archived:false}]});
+ equal([future.covered,future.gap,future.unknown],[null,null,true],'future income not cash today');
+ context.bank=bank(0.29);equal(run('redistributionBankLimit(fixture,1,bank.items,bank.now).limit'),29,'exact cents do not lose a penny');
+ context.bank=bank(0.299);equal(run('redistributionBankLimit(fixture,1,bank.items,bank.now).limit'),29,'fractional cents still rounded down');
+ const planner={...d,bills:[bill('weekly',1,10000,day,'weekly'),bill('monthly',1,20000,day,'monthly'),bill('one-off',1,100000,day)],rates:[5000,2500,2500,0,0]};
+ context.fixture=planner;
+ const before=JSON.stringify(planner);
+ const rates=run('dailyReserveRates(fixture,25000,5)');
+ equal(rates.needs,[0,760000,0,0,0],'annual recurrent payments weekly and monthly, no one-off');
+ equal(rates.rates,[6300,1200,2500,0,0],'integer percentage rounding and personal contribution preserved');
+ check(before===JSON.stringify(planner),'reserve planner never mutates state');
+ check(run("homeNeedsAttention({kind:'shortfall'}, {todayGap:0},day)===false"),'future reserve gap is not an overdue alert');
+ check(run("homeNeedsAttention({kind:'shortfall'}, {todayGap:100},day)===true"),'confirmed due-today shortfall is urgent');
+ console.log('PASS: '+count+' isolated checks (Link callbacks and Home / reserve arithmetic).');
+})().catch(e=>{console.error(e);process.exitCode=1;});
