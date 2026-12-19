@@ -1224,6 +1224,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       history.replaceState(null,'','#inicio');showView();el('daily-income-day').value=day;renderDailyIncome();
     });
     const homeGroup=page.locator('[data-daily-transfer]');
+    await homeGroup.waitFor({state:'attached'});
+    assert.match(await page.locator('#home-income-shortcut').innerText(),/Transferencias por revisar/);
+    if(!await page.locator('#home-tools').evaluate(e=>e.open)){
+      assert.equal(await homeGroup.isHidden(),true);
+      await page.locator('#home-income-shortcut').click();
+    }
     await homeGroup.waitFor({state:'visible'});
     assert.equal(await homeGroup.count(),1,'Both bank legs produce one dashboard review');
     assert.match(await homeGroup.innerText(),/Revisar.*60\.00.*2 repartos/);
@@ -1409,7 +1415,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.ok(await page.locator('.bank-filters').evaluate(e=>[...e.querySelectorAll('input,select')].every(c=>{const b=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return b.left>=p.left-2&&b.right<=p.right+2;})),'Bank filter controls fit their labels');
     // Use the actual browser at the smallest supported viewport, with independent synthetic data.
     await page.setViewportSize({width:320,height:844});
-    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];location.hash='inicio';let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-tools').open=true;el('home-cash-flow').open=true;el('home-redistribution').open=true;el('recovery-target-details').open=true;return JSON.stringify(state);});
+    const beforeMobile=await page.evaluate(()=>{window.mobileAuditState=state;bankAccess=null;bankData={items:[]};bankUnavailableBuckets=[];history.replaceState(null,'','#inicio');let data=extendAccounts(initial(),['Ingreso de prueba','Pagos de prueba']);data.opening=[200000,0];data.rates=[10000,0];data.smartFinance={...state.smartFinance,rules:[{account:0,role:'income',target:190000,protected:0,priority:10},{account:1,role:'responsibilities',target:null,protected:0,priority:10}],overflow:null};data.bills=[{id:'mobile',name:'Próximo pago de prueba',account:1,amount:30000,frequency:'once',due:shiftBillDay(localDay(),3),anchor:1,lastPaid:null}];state=validate(data);render();showView();el('home-tools').open=true;el('home-cash-flow').open=true;el('home-redistribution').open=true;el('recovery-target-details').open=true;return JSON.stringify(state);});
     await page.locator('#home-cash-flow-payday').fill(await page.evaluate(()=>shiftBillDay(localDay(),5)));
     await page.locator('#recovery-next-pay').fill(await page.evaluate(()=>shiftBillDay(localDay(),1)));
     await page.locator('#recovery-pay-cadence').selectOption('14');
