@@ -45,3 +45,33 @@ test('cash forecast does not treat future deposits as present money', () => {
   assert.equal(result.firstGap,'2026-12-19');
   assert.equal(result.points[0].shortfall,3000);
 });
+
+test('linked sub-bucket reserves count only the amount above the scheduled bill', () => {
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const begin=source.indexOf('function subBucketExtra(');
+  const end=source.indexOf('\nfunction subBucketPosition(',begin);
+  assert.ok(begin>=0&&end>begin,'Expected pure subBucketExtra helper in index.html');
+  const sum=values=>values.reduce((total,value)=>total+value,0);
+  const extra=new Function('sum',source.slice(begin,end)+';return subBucketExtra;')(sum);
+  const data={subBuckets:[
+    {account:0,bill:'rent',reserved:10000,target:20000},
+    {account:0,bill:null,reserved:5000,target:15000}
+  ]};
+  const rows=[{bill:{id:'rent',account:0},required:10000}];
+  assert.equal(extra(data,0,rows,false),5000);
+  assert.equal(extra(data,0,rows,true),25000);
+  assert.equal(10000+extra(data,0,rows,true),35000);
+  assert.equal(extra(data,1,rows,true),0);
+});
+
+test('a fully covered linked bill adds no duplicate reserve', () => {
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const begin=source.indexOf('function subBucketExtra(');
+  const end=source.indexOf('\nfunction subBucketPosition(',begin);
+  assert.ok(begin>=0&&end>begin);
+  const extra=new Function('sum',source.slice(begin,end)+';return subBucketExtra;')(values=>values.reduce((a,b)=>a+b,0));
+  const data={subBuckets:[{account:0,bill:'phone',reserved:27200,target:27200}]};
+  assert.equal(extra(data,0,[{bill:{id:'phone',account:0},required:27200}],true),0);
+});
