@@ -58,6 +58,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(pace.stale.status,'bankReview');
     assert.ok(pace.unchanged&&!pace.duplicate);
     const paceBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#learning-tip').waitFor({state:'visible'});
+    assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
+    await page.locator('#learning-close').click();
     assert.equal(await page.locator('#home-tools').evaluate(e=>e.open),false);
     await page.locator('#home-tools>summary').click();
     await page.locator('#home-income-pace>summary').click();
@@ -367,6 +370,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(redistribution.rendered,/Ingreso disponible → Pago temprano/);
     assert.equal(redistribution.unchanged,true);
     assert.equal(redistribution.recoveryPreserved,true);
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#learning-help').click();
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
