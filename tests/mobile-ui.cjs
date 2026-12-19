@@ -74,8 +74,8 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    await page.locator('#mobile-record').click();
    await page.locator('#mobile-record-links a[href="#income"]').click();
    await page.waitForFunction(()=>location.hash==='#income');
-   assert.equal(await page.locator('#income').isVisible(),true);
-   assert.equal(await page.locator('#account-balances').isVisible(),false);
+   await page.locator('#income').waitFor({state:'visible'});
+   await page.locator('#account-balances').waitFor({state:'hidden'});
    assert.equal(await page.locator('#mobile-nav [aria-current="page"]').count(),1);
    assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),before);
