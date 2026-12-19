@@ -177,3 +177,17 @@ test('future-dated movements flag only their affected bank buckets', () => {
  data.manualTransfers[0].archived=true;
  assert.deepEqual([...affected(data,'2027-01-01')],[0],'An uncompleted allocation does not post into the destination');
 });
+
+test('stale or incomplete bank evidence takes priority over future movement warnings', () => {
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=source.indexOf('function bankLiquidityReviewStatus(');
+ const end=source.indexOf('\nfunction bucketLiquidityGuidance(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const status=new Function(source.slice(begin,end)+';return bankLiquidityReviewStatus;')();
+ assert.equal(status('stale',true),'stale');
+ assert.equal(status('missing',true),'missing');
+ assert.equal(status('review',true),'review');
+ assert.equal(status('bank',true),'future');
+ assert.equal(status('bank',false),null);
+});
