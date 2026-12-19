@@ -13,6 +13,8 @@ const calls=[],messages=[],storage=new Map(),elements=new Map();
 let callbacks,onOpen,cancelFails=false;
 const context=vm.createContext({
  console, Date, URL, setTimeout,
+ isManaged:(data,i)=>data.smartFinance?.rules.some(r=>r.account===i&&r.role==='managed'),
+ fundingPeriods:{weekly:52,biweekly:26,monthly:12,yearly:1},
  ready:true,cloudUser:{id:'fixture-user'},cloudEpoch:1,bankBusy:false,bankLink:null,
  bankLinkGeneration:0,bankIdle:Promise.resolve(),bankData:{items:[{id:'existing-fixture',status:'connected'}]},
  window:{Plaid:{create:o=>{callbacks=o;return {open:()=>onOpen?.(o),destroy:()=>{}};}}},
@@ -36,7 +38,10 @@ vm.runInContext([
  section('const billPeriods=','const billDay='),
  section('function shiftBillDay(','function nextBillDue('),
  section('function billOccurrencesThrough(','function billSummary('),
- section('const bankRecoveryCodes=','// Compare bank and ledger'),
+ section('const bankRecoveryCodes=','function profileReserveGuidance('),
+ section('function bankDirectedTransferPlan(','function renderBankDirectedPlan('),
+ section('function autoBalanceCandidates(','async function refreshStaleBankBalances('),
+ section('function nextBillDue(','function billOccurrencesThrough('),
  section('const coupleShared =','const coupleFundMovement'),
  section('function coupleLedger(','function validateCouple('),
  section('function subBucketCoupleReserve(','function subBucketPosition('),
@@ -198,6 +203,41 @@ async function reset(){
  equal([future.covered,future.gap,future.unknown],[null,null,true],'future income not cash today');
  context.bank=bank(0.29);equal(run('redistributionBankLimit(fixture,1,bank.items,bank.now).limit'),29,'exact cents do not lose a penny');
  context.bank=bank(0.299);equal(run('redistributionBankLimit(fixture,1,bank.items,bank.now).limit'),29,'fractional cents still rounded down');
+ // Bank-directed plan: actual cash, not manually recorded deposits.
+ const planData={...d,accounts:['Negocio','Pagos','Personal','Ahorros','IVU'],opening:[20000,0,0,0,0],bills:[bill('due',1,30000,day)],rates:[2000,4000,2000,2000,0],smartFinance:{rules:['income','responsibilities','personal','savings','ivu'].map((role,account)=>({account,role,target:[50000,100000,20000,20000,null][account],protected:0,priority:[10,90,30,20,0][account]}))}};
+ const planDash={...dash,unassigned:0,accounts:planData.smartFinance.rules.map(r=>({account:r.account,role:r.role,adjusted:r.account===0?10000:0,required:r.account===1?30000:0,target:r.target,pendingOut:r.account===0?10000:0,pendingIn:r.account===1?10000:0}))};
+ const planBank={now,items:[{status:'connected',balance_synced_at:day+'T14:00:00Z',accounts:[1200,300,500,50,900].map((available,i)=>({account_id:'bank-'+i,bucket:i,bucketName:planData.accounts[i],type:'depository',balances:{current:available,available,iso_currency_code:'USD'}}))}]};
+ const bankPlan=(data=planData,dashboard=planDash,bank=planBank)=>{Object.assign(context,{planData:data,planDash:dashboard,planBank:bank});return run('bankDirectedTransferPlan(planData,day,planDash,planBank)');};
+ const saved=JSON.stringify([planData,planDash,planBank]),proposal=bankPlan();
+ equal(proposal.moves.map(m=>[m.source,m.destination,m.amount,m.sourceAfter,m.destinationAfter]),[[0,1,60000,50000,90000]],'bank surplus funds recipient target without manual income; outgoing and pending incoming protected');
+ equal([proposal.before,proposal.proposed,proposal.after,proposal.pending],[85000,60000,25000,10000],'unreceived pending remains a real gap');
+ check(JSON.stringify([planData,planDash,planBank])===saved,'bank plan is read-only');
+ const highSavings={...planData,smartFinance:{rules:planData.smartFinance.rules.map(r=>r.account===3?{...r,priority:100}:r)},bills:[bill('urgent',1,80000,day)]};
+ const urgentDash={...planDash,accounts:planDash.accounts.map(a=>a.account===1?{...a,required:80000,pendingIn:0}:a)};
+ const urgent=bankPlan(highSavings,urgentDash);
+ equal(urgent.moves.map(m=>[m.destination,m.amount]),[[1,50000],[3,10000]],'due bill takes precedence over a higher-priority optional savings goal');
+ check(bankPlan(planData,{...planDash,taxNeeded:100}).moves.length===0,'tax reserve cannot be bypassed');
+ check(bankPlan(planData,{...planDash,ivuOutstanding:100}).moves.length===0,'IVU cannot be bypassed');
+ const stalePlan={...planBank,items:[{...planBank.items[0],accounts:planBank.items[0].accounts.slice(1)}]};
+ check(bankPlan(planData,planDash,stalePlan).moves.length===0,'unlinked donor, personal and savings cannot donate');
+ const blocked={...planBank,items:[{...planBank.items[0],balance_synced_at:'2026-12-01T14:00:00Z'}]};
+ check(!bankPlan(planData,planDash,blocked).moves.length,'stale bank cannot generate transfers');
+ const dup={...planBank,items:[{...planBank.items[0],accounts:[...planBank.items[0].accounts,{...planBank.items[0].accounts[0],bucket:null}]}]};
+ check(!bankPlan(planData,planDash,dup).moves.length,'duplicate physical account cannot generate transfer');
+ const noFloor={...planData,smartFinance:{rules:planData.smartFinance.rules.map(r=>r.account===0?{...r,target:null}:r)}};
+ check(!bankPlan(noFloor,{...planDash,accounts:planDash.accounts.map(a=>a.account===0?{...a,target:null}:a)}).moves.length,'undefined source floor cannot release money');
+ const missingDestination={...planBank,items:[{...planBank.items[0],accounts:planBank.items[0].accounts.filter(a=>a.bucket!==1)}]};
+ equal(bankPlan(planData,planDash,missingDestination).status,'verify','unknown bill account blocks optional recommendations');
+ const afterDeposit={...planBank,items:[{...planBank.items[0],accounts:planBank.items[0].accounts.map(a=>a.bucket===1?{...a,balances:{...a.balances,current:1000,available:1000}}:a)}]};
+ equal(bankPlan(planData,planDash,afterDeposit).moves.map(m=>[m.destination,m.amount]),[[3,15000]],'when payment bucket reaches target, next eligible goal automatically receives suggestion');
+ const zeroRegisters={...dash,accounts:dash.accounts.map(a=>a.account===1?{...a,adjusted:0}:a)};
+ equal(overview(d,zeroRegisters,bank(200)).covered,15000,'bank-backed bill coverage does not require registered income');
+ const autoData={pilot_split_sync:true,items:[{...planBank.items[0],id:'past',balance_synced_at:'2026-12-01T00:00:00Z'},{...planBank.items[0],id:'recent'},{...planBank.items[0],id:'locked',balance_synced_at:'2026-12-01T00:00:00Z',connection_health:{code:'ITEM_LOCKED',needs_reconnect:true}}]};
+ Object.assign(context,{autoData,autoNow:now});
+ equal(run('autoBalanceCandidates(autoData,autoNow,()=>0)'),['past'],'auto refresh only old healthy connected bank');
+ equal(run('autoBalanceCandidates(autoData,autoNow,()=>autoNow-1000)'),[],'failed or recent attempts not retried automatically');
+ equal(run('autoBalanceCandidates({...autoData,reconnect_pending:{expires:autoNow+1000}},autoNow,()=>0)'),[],'pending reconnect stops all automatic balance refresh');
+ equal(run('autoBalanceCandidates({...autoData,pilot_split_sync:false},autoNow,()=>0)'),[],'no combined refresh without split-sync capability');
  const planner={...d,bills:[bill('weekly',1,10000,day,'weekly'),bill('monthly',1,20000,day,'monthly'),bill('one-off',1,100000,day)],rates:[5000,2500,2500,0,0]};
  context.fixture=planner;
  const before=JSON.stringify(planner);

@@ -932,7 +932,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     const card=page.locator('[data-bucket-index="0"]');
     assert.match(await card.locator('.bucket-card-label').innerText(),/Disponible según el banco/);
     assert.match(await card.locator('.bucket-card-amount').innerText(),/90\.00/);
-    assert.match(await card.locator('.bucket-registered-mini').innerText(),/Anotado en la app hasta hoy/);
+    assert.equal(await card.locator('.bucket-registered-mini').count(),0,'Ledger comparison is not shown on main card');
     assert.match(await card.locator('.bucket-next-step').innerText(),/Qué hacer ahora/);
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),null);
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
@@ -947,8 +947,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       el('bank-search').value='old search';
     });
     const beforeScoped=await page.evaluate(()=>JSON.stringify(state));
-    assert.equal(await card.locator('.bucket-next-step a').getAttribute('href'),'#bank-review/bucket/0');
-    await card.locator('.bucket-next-step a').click();
+    const reviewLink=card.locator('.bucket-bank-detail a[href^="#bank-review/bucket/"]');
+    assert.equal(await reviewLink.getAttribute('href'),'#bank-review/bucket/0');
+    await reviewLink.click();
     await page.locator('#bank-review-scope').waitFor({state:'visible'});
     assert.match(await page.locator('#bank-review-scope-title').innerText(),/Movimientos de/);
     assert.equal(await page.locator('#bank-search').inputValue(),'');

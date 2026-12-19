@@ -467,7 +467,7 @@ body.cloud-locked #home-overview { display:none; }
 <details id="home-income-pace" class="smart-panel income-pace-panel" hidden><summary>Proyección de mis próximos pagos <span id="pace-summary"></span></summary><div id="pace-result" role="status" aria-live="polite"></div><form id="pace-form"><label>Ingreso neto habitual por día ($)<input id="pace-daily" type="text" inputmode="decimal" placeholder="Ej. 250" required></label><fieldset class="pace-weekdays"><legend>Días que normalmente cobras</legend><div class="pace-day-list"><label><input type="checkbox" value="1" name="pace-weekday"> Lun</label><label><input type="checkbox" value="2" name="pace-weekday"> Mar</label><label><input type="checkbox" value="3" name="pace-weekday"> Mié</label><label><input type="checkbox" value="4" name="pace-weekday"> Jue</label><label><input type="checkbox" value="5" name="pace-weekday"> Vie</label><label><input type="checkbox" value="6" name="pace-weekday"> Sáb</label><label><input type="checkbox" value="0" name="pace-weekday"> Dom</label></div></fieldset><div class="pace-actions"><button type="submit" class="secondary">Guardar ritmo de cobro</button><button type="button" class="secondary" id="pace-clear" hidden>Quitar estimación</button></div><p id="pace-status" class="smart-muted" role="status"></p></form></details>
 <section id="home-next-action" class="smart-panel preventive-next-action" aria-labelledby="home-next-action-title" hidden><h3 id="home-next-action-title">Tu próximo paso</h3><div id="home-next-action-content"></div></section>
 <details id="home-cash-flow" class="smart-panel" hidden><summary>¿Me alcanza hasta mi próximo cobro? <span id="home-cash-flow-summary"></span></summary><label>Fecha del próximo cobro (opcional)<input id="home-cash-flow-payday" type="date"></label><p class="smart-muted">Si no eliges fecha, revisamos los próximos 7 días. Incluimos los pagos del día del cobro antes de contar ese ingreso.</p><div id="home-cash-flow-result" role="status" aria-live="polite"></div></details>
-<details id="home-redistribution" class="smart-panel" hidden><summary>Redistribuir dinero para próximos pagos <span id="home-redistribution-summary"></span></summary><div id="home-redistribution-content"></div></details>
+<details id="home-redistribution" class="smart-panel" hidden><summary>Transferencias sugeridas <span id="home-redistribution-summary"></span></summary><div id="home-redistribution-content"></div></details>
 <div class="smart-actions" aria-label="Accesos rápidos">
 <a class="smart-action smart-primary" href="#income" data-finance-link>＋ Registrar ingreso</a>
 <a class="smart-action" href="#spending" data-finance-link>Registrar gasto</a>
@@ -3881,6 +3881,109 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day),bank=null){
  const recovery=after&&!destinationNotes.some(n=>n.uncertain)?redistributionRecoveryTargets(events,recipients,allocated,day):null;
  return {...result,status:proposed?'proposal':pending?'pending':'insufficient',moves:finalMoves,destinations,bankNotes,proposed,after,recovery:recovery?.total===after?recovery:null};
 }
+// Bank-first reserve guidance uses actual recent balances without importing income.
+// This is a read-only simulation, separate from the conservative spending/ledger engine.
+function bankDirectedTransferPlan(data,day,d,bank){
+ if(!bank||!data.smartFinance)return null;
+ const rules=new Map(data.smartFinance.rules.map(r=>[r.account,r]));
+ const guidance=bucketLiquidityGuidance(data,day,bank,d);
+ if(!guidance.length)return null;
+ const rows=billForecast(data.bills,data.opening,data.removedAccounts||[],day,d.horizon).rows.filter(r=>r.count>0);
+ const goals=new Map((data.goalPlan?.items||[]).map(g=>[g.account,g]));
+ const details=new Map(),unknown=[],donors=[],recipients=[],links=bank.items.flatMap(item=>(item.accounts||[]));
+ for(const g of guidance){
+  const a=d.accounts.find(a=>a.account===g.account),rule=rules.get(g.account);
+  if(!a||!rule||g.status==='protected')continue;
+  const link=links.find(l=>l.bucket===g.account);
+  const duplicate=link?.account_id&&links.filter(l=>l.account_id===link.account_id).length!==1;
+  const goal=goals.get(g.account);
+  // A configured target is a balance floor, not a percentage of every bank balance.
+  // Explicit savings goals and recurring funding amounts must also be protected.
+  const goalFloor=goal?.kind==='goal'?goal.amount:goal?.kind==='recurring'?Math.ceil(goal.amount*(fundingPeriods[goal.cadence]||0)*d.horizon/365):0;
+  const rateFloor=!rule.target&&!goalFloor&&data.goalPlan?.income>0?Math.ceil(data.goalPlan.income*(data.rates[g.account]||0)/10000):0;
+  const required=Math.max(g.required||0,goalFloor,rateFloor);
+  const eligible=['income','responsibilities','personal','savings'].includes(rule.role);
+  if(g.status!=='confirmed'||duplicate){if(eligible)unknown.push({account:g.account,kind:duplicate?'review':g.status,uncertain:true});continue;}
+  const balance=g.bankAdjusted,pending=Math.min(Math.max(0,required-balance),a.pendingIn||0);
+  const gap=eligible&&required>0?Math.max(0,required-balance):0;
+  const r={account:g.account,role:rule.role,priority:rule.priority||0,required,balance,pending,gap,allocated:0,available:0,initial:0};
+  details.set(g.account,r);
+  if(gap)recipients.push(r);
+  if(['income','responsibilities'].includes(rule.role)&&required>0&&!goal&&balance>required){
+   r.available=r.initial=balance-required;donors.push(r);
+  }
+ }
+ const before=sum(recipients.map(r=>r.gap)),pending=sum(recipients.map(r=>r.pending));
+ const result={mode:'bank-first',status:'none',moves:[],details,destinations:[],bankNotes:[],destinationNotes:unknown,bankExtra:0,recovery:null,before,proposed:0,after:before,pending};
+ const coupled=coupleLedger(data.coupleFinances||[]).locations;
+ if(d.unassigned>0)return {...result,status:'unassigned'};
+ if(d.taxNeeded>0)return {...result,status:'tax'};
+ if(d.ivuOutstanding>0)return {...result,status:'ivu'};
+ if((coupled.get(null)?.balance||0)>0)return {...result,status:'couple'};
+ if([data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day)))return {...result,status:'future'};
+ // Unknown accounts with actual payments take precedence over optional goals.
+ // Do not move funds if a higher-priority bill account cannot be verified.
+ if(rows.some(row=>d.accounts.some(a=>a.account===row.bill.account)&&!isIvu(data,row.bill.account)&&!details.has(row.bill.account)))return {...result,status:'verify'};
+ donors.sort((a,b)=>b.available-a.available||a.account-b.account);
+ const events=[],moves=new Map(),cumulative=new Map();
+ for(const r of recipients){
+  const bills=rows.filter(row=>row.bill.account===r.account);
+  const billTotal=sum(bills.map(row=>row.required));
+  const base=Math.max(0,(d.accounts.find(a=>a.account===r.account)?.required||0)-billTotal)+Math.max(0,(coupled.get(r.account)?.balance||0)-subBucketCoupleReserve(data,r.account));
+  for(const row of bills){
+   const b=row.bill;
+   if(row.overdue)events.push({r,day:b.due,amount:row.overdue*b.amount,base});
+   let due=b.due;
+   if(row.overdue)due=b.frequency==='once'?null:billDaySteps[b.frequency]?shiftBillDay(b.due,row.overdue*billDaySteps[b.frequency]):shiftBillMonth(b.due,row.overdue*billMonthSteps[b.frequency],b.anchor);
+   for(let n=row.overdue;n<row.count&&due;n++,due=nextBillDue(b,due))events.push({r,day:due,amount:b.amount,base});
+  }
+ }
+ const allocate=(r,need,due)=>{
+  need=Math.min(need,Math.max(0,r.gap-r.pending-r.allocated));
+  for(const donor of donors){
+   if(!need)break;
+   if(donor.account===r.account)continue;
+   const amount=Math.min(need,donor.available);
+   if(!amount)continue;
+   donor.available-=amount;r.allocated+=amount;need-=amount;
+   const key=donor.account+':'+r.account,prior=moves.get(key);
+   if(prior)prior.amount+=amount;
+   else moves.set(key,{source:donor.account,destination:r.account,amount,day:due,sourceFloor:donor.required});
+  }
+ };
+ events.sort((a,b)=>a.day.localeCompare(b.day)||b.r.priority-a.r.priority||a.r.account-b.r.account);
+ for(const event of events){
+  const r=event.r,cost=(cumulative.get(r.account)||0)+event.amount;
+  cumulative.set(r.account,cost);
+  allocate(r,Math.max(0,event.base+cost-r.balance-r.pending-r.allocated),event.day);
+ }
+ const rolePriority={responsibilities:4,income:3,personal:2,savings:1};
+ for(const r of recipients.sort((a,b)=>b.priority-a.priority||rolePriority[b.role]-rolePriority[a.role]||a.account-b.account)){
+  if(unknown.some(n=>(rules.get(n.account)?.priority||0)>=r.priority))continue;
+  allocate(r,r.gap-r.pending-r.allocated,null);
+ }
+ const finalMoves=[...moves.values()].map(m=>{
+  const s=details.get(m.source),r=details.get(m.destination);
+  return {...m,sourceAfter:s.balance-s.initial+s.available,destinationAfter:r.balance+r.allocated,destinationTarget:r.required,bankKind:'bank'};
+ });
+ const proposed=sum(finalMoves.map(m=>m.amount));
+ return {...result,status:proposed?'proposal':pending?'pending':before?'insufficient':unknown.length?'verify':'none',moves:finalMoves,proposed,after:before-proposed,destinations:recipients.map(r=>({account:r.account,before:r.gap,amount:r.allocated,after:r.gap-r.allocated,pending:r.pending}))};
+}
+function bankPlanMessage(status){
+ return ({unassigned:'Asigna una cuenta a los pagos sin cuenta antes de mover dinero.',tax:'Verifica la reserva de contribuciones antes de mover excedentes.',ivu:'Protege primero el IVU pendiente.',couple:'Identifica dónde está el dinero compartido antes de mover excedentes.',future:'Verifica los movimientos con fecha futura.',verify:'Actualiza o vincula las cuentas de tus próximos pagos para verificar sus prioridades.',pending:'Ya hay transferencias pendientes. Espera a que lleguen; no las contamos como recibidas.',insufficient:'Aún no hay dinero que podamos mover sin afectar otras reservas.',none:'No hay otra meta verificada que necesite dinero.'})[status]||'Revisa esta propuesta antes de mover dinero.';
+}
+function renderBankDirectedPlan(data,plan){
+ const panel=el('home-redistribution'),content=el('home-redistribution-content');
+ panel.hidden=false;
+ el('home-redistribution-summary').textContent=plan.proposed?' · '+money(plan.proposed)+' sugeridos':'';
+ content.innerHTML='<p class="smart-muted">Según los saldos bancarios recientes y tus metas. No necesitas anotar cada ingreso. Se descuentan transferencias pendientes; no se mueve dinero automáticamente.</p>'+
+ (plan.moves.length?'<ul class="redistribution-list">'+plan.moves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+' · '+money(m.amount)+'</strong><p>'+(m.day?'Para pagos programados desde '+safe(m.day)+'.':'Para completar su meta por prioridad.')+' Después de toda la propuesta: '+safe(data.accounts[m.source])+' conserva '+money(m.sourceAfter)+' (reserva '+money(m.sourceFloor)+'); '+safe(data.accounts[m.destination])+' tendría '+money(m.destinationAfter)+' de '+money(m.destinationTarget)+'.</p></li>').join('')+'</ul>':'<p>'+safe(bankPlanMessage(plan.status))+'</p>')+
+ (plan.before?'<p>Falta completar después de la propuesta: <strong>'+money(plan.after)+'</strong>.</p>':'')+
+ (plan.pending?'<p>'+money(plan.pending)+' pendientes de recibir: no se duplican ni se cuentan como saldo.</p>':'')+
+ (plan.destinationNotes.length?'<p class="smart-muted">Algunos saldos no se pudieron verificar. <a href="#bank-connections" data-finance-link>Revisar bancos</a>.</p>':'')+
+ '<p class="smart-muted">Es una sugerencia, no una transferencia. Comprueba que los pagos y otras reservas estén al día antes de mover dinero.</p>';
+}
+
 function clearRedistribution(){
  el('home-redistribution').hidden=true;el('home-redistribution').open=false;el('home-redistribution-content').replaceChildren();el('home-redistribution-summary').textContent='';
 }
@@ -3891,6 +3994,7 @@ function renderRecoveryTargets(target,day){
  return '<details id="recovery-target-details" class="redistribution-impact"><summary>Mi plan para cubrir lo que falta</summary><p class="smart-muted">Simulación después de completar las transferencias sugeridas. No cuenta ingresos ni transferencias pendientes hasta recibirlos. No incluye otros faltantes fuera de este cálculo.</p>'+label+pace+'<ul>'+target.deadlines.map(e=>'<li><strong>'+safe(e.due)+'</strong><span>Reserva adicional acumulada necesaria: '+money(e.total)+'</span></li>').join('')+'</ul><label>Fecha de mi próximo cobro<input id="recovery-next-pay" type="date" min="'+safe(day)+'"></label><label>Frecuencia<select id="recovery-pay-cadence"><option value="0">Un cobro</option><option value="7">Cada 7 días</option><option value="14">Cada 14 días</option></select></label><p id="recovery-pay-target" role="status" aria-live="polite">Elige la fecha para estimar cuánto reservar por cobro.</p><button type="button" class="secondary" id="recovery-full-plan">Abrir presupuesto de recuperación</button></details>';
 }
 function renderRedistribution(data,day,d,plan=smartRedistributionPlan(data,day,d)){
+ if(plan.mode==='bank-first')return renderBankDirectedPlan(data,plan);
  const panel=el('home-redistribution'),content=el('home-redistribution-content');
  // Preserve only transient controls in this existing panel; clearing the panel or logging out discards them.
  const prior={pay:el('recovery-next-pay')?.value||'',cadence:el('recovery-pay-cadence')?.value||'0',recoveryOpen:el('recovery-target-details')?.open||false,destinationOpen:el('redistribution-destination-details')?.open||false};
@@ -4189,7 +4293,7 @@ function homeReserveOverview(data,day,bank,d=smartDashboard(data,day),diagnosis=
   const e=evidence(g.account);
   if(future||!['manual','bank'].includes(e.kind)){unverified+=g.required;todayUnverified+=dueNow;continue;}
   const otherReserves=(data.smartFinance?.rules.find(r=>r.account===a.account)?.protected||0)+subBucketExtra(data,a.account,week.rows)+subBucketCoupleReserve(data,a.account)+extraCouple(a.account);
-  const cash=Math.max(0,usable(a,e)-otherReserves);
+  const cash=Math.max(0,(e.kind==='bank'?e.limit-a.pendingOut:usable(a,e))-otherReserves);
   covered+=Math.min(g.required,cash);todayCovered+=Math.min(dueNow,cash);
  }
  const total=sum(groups.map(g=>g.required)),todayTotal=sum(todayGroups.map(g=>g.required));
@@ -4229,15 +4333,16 @@ function renderSmartDashboard(){
   if(!ready){for(const id of ids)el(id).replaceChildren();el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();renderDailyReservePanel(state,localDay(),{accounts:[]},{moves:[]});clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const bank=redistributionBankContext();preventiveLastKey=preventiveFreshnessKey(day,bank);
-  const redistribution=smartRedistributionPlan(state,day,d,bank);
+  const conservative=smartRedistributionPlan(state,day,d,bank);
+  const redistribution=bankDirectedTransferPlan(state,day,d,bank)||conservative;
   const liquidity=bucketLiquidityGuidance(state,day,bank,d);
   renderRedistribution(state,day,d,redistribution);
   renderDailyReservePanel(state,day,d,redistribution);
   const flow=renderPrePayday();
   renderSpendingProtection();
-  const health=smartFinancialHealth(state,d,redistribution,flow),diagnosis=health.diagnosis,taxPlanningLater=yearEndTaxPlanning(state,day);
+  const health=smartFinancialHealth(state,d,conservative,flow),diagnosis=health.diagnosis,taxPlanningLater=yearEndTaxPlanning(state,day);
   if(taxPlanningLater){health.notices=health.notices.filter(n=>n.kind!=='tax');health.action=smartPreventiveNextAction(state,{...d,notices:health.notices});}
-  const liquidityReview=liquidity.some(g=>g.status!=='protected'&&(g.status!=='confirmed'||g.unreconciled!==0));
+  const liquidityReview=liquidity.some(g=>g.status!=='protected'&&g.status!=='confirmed');
   if(liquidityReview){diagnosis.personalMargin=null;if(diagnosis.status==='covered')diagnosis.status='review';}
   const diagnosisMessages={
    risk:['Hay compromisos que requieren atención','Revisa los pagos atrasados, faltantes o facturas sin cuenta antes de gastar.'],
@@ -4261,7 +4366,7 @@ function renderSmartDashboard(){
   el('home-summary').innerHTML='<section class="home-reserve-card" aria-label="Resumen de próximos pagos"><div class="home-reserve-heading"><div><span>Pagos vencidos y de los próximos 7 días</span><strong>'+amt(overview.total)+'</strong></div><small>Hasta '+safe(dateLabel(overview.until))+'</small></div>'+
     (overview.total?'<progress max="100" value="'+reserveRatio+'" aria-label="Cobertura de próximos pagos verificada según datos"></progress><div class="home-reserve-split"><div><span>Cubierto según datos</span><b>'+amt(overview.confirmedCovered)+'</b></div><div><span>Falta cubrir según datos</span><b>'+amt(overview.confirmedGap)+'</b></div></div>'+(overview.unverified?'<p class="smart-muted"><strong>'+amt(overview.unverified)+' por verificar</strong> · No contamos saldos sin confirmar.</p>':''):'<p class="smart-muted">No hay pagos propios registrados para este periodo.</p>')+todayNote+
     '<a href="#calendar-title" data-finance-link>Ver próximos pagos</a></section>'+
-    '<div class="home-money-grid">'+tile('Tu dinero registrado',amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile('Excedente para otras metas',overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
+    '<div class="home-money-grid">'+tile('Tu dinero registrado',amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile('Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
     '<p class="home-money-caption">Estimaciones después de las reservas registradas de '+d.horizon+' días. Sin ingresos futuros ni dinero de otras personas.</p>'+
     '<div id="home-diagnosis" class="home-diagnosis" data-status="'+(periodOnly?'review':diagnosis.status)+'"><strong>'+safe(diagnosisTitle)+'</strong><p>'+safe(diagnosisDetail)+'</p></div>'+
     '<details class="smart-panel home-details"><summary>Ver detalles financieros</summary><p class="smart-muted">El dinero registrado puede diferir del saldo bancario. No cuenta dinero ajeno, pero incluye el IVU reservado. Las estimaciones no autorizan gastar.</p><div class="smart-coverage"><div><strong>Pagos y reservas hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress></div><div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall),'No todo vence hoy')+tile('Dinero de otras personas',amt(s.managedBalance))+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile(taxPlanningLater?'Estimación contributiva anual':'Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),taxPlanningLater?'Revisar planificación en enero. No cambia tus obligaciones.':'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
@@ -4272,30 +4377,31 @@ function renderSmartDashboard(){
   if(liquidity.length){
     const detail=document.createElement('details');detail.className='home-bank-coverage';
     const summary=document.createElement('summary');summary.textContent='Cobertura de buckets vinculados';detail.append(summary);
-    const note=document.createElement('p');note.className='smart-muted';note.textContent='Compara banco y registros sin sumar ambos. El saldo bancario no conciliado no aumenta el dinero elegible para redistribuir.';detail.append(note);
-    for(const g of liquidity){const p=document.createElement('p');p.textContent=state.accounts[g.account]+': '+(g.status==='protected'?'Fondos protegidos.':g.status!=='confirmed'?'Saldo por verificar.':'Reserva '+money(g.required)+' · Falta según banco '+money(g.bankGap)+' · Falta según criterio conservador '+money(g.gap)+' · Excedente elegible '+money(g.confirmedSurplus)+'.'+(g.unreconciled!==0?' Revisa la diferencia con tus registros.':''));detail.append(p);}
+    const note=document.createElement('p');note.className='smart-muted';note.textContent='Los saldos recientes orientan las transferencias sugeridas. Los registros siguen siendo independientes; las estimaciones de gasto mantienen un criterio conservador.';detail.append(note);
+    for(const g of liquidity){const p=document.createElement('p');p.textContent=state.accounts[g.account]+': '+(g.status==='protected'?'Fondos protegidos.':g.status!=='confirmed'?'Saldo por verificar.':'Reserva '+money(redistribution.details?.get(g.account)?.required??g.required)+' · Saldo para reservas '+money(g.bankAdjusted)+'.');detail.append(p);}
     el('home-summary').querySelector('.home-details').append(detail);
   }
   const messages={cashRisk:n=>[n.day>day?'Prepara tus próximos pagos':'Revisa la cobertura de hoy','Primer faltante estimado sin nuevos ingresos: '+n.day+' · hasta '+amt(n.amount)+' por cubrir. Revisa la proyección.','#home-cash-flow'],bankShortfall:n=>['El banco muestra un faltante adicional',amt(n.amount)+' más de lo que indican tus registros. Revisa los saldos y la propuesta.','#home-redistribution'],bankReview:()=>['Revisa tus saldos bancarios','Hay cuentas vinculadas cuya información no permite confirmar la cobertura.','#bank-connections'],flowReview:()=>['Revisa tu flujo de dinero','La evaluación tiene información incompleta o saldos bancarios inferiores a los registrados. Confirma antes de gastar.','#home-cash-flow'],overdue:n=>['Tienes pagos atrasados',amt(n.amount)+' siguen pendientes. Revisa cuáles pagaste y registra los pagos realizados en el calendario.','#calendar-title'],ivu:n=>['IVU pendiente de remitir',amt(n.amount)+' registrados como obligación; no es ingreso propio. Completa las transferencias y confirma la planilla.','#smart-ivu-section'],setup:()=>['Configura tu perfil','Define metas y reservas antes de utilizar las recomendaciones.','#smart-setup-section'],unassigned:n=>['Elige de dónde pagar tus facturas',amt(n.amount)+' corresponden a pagos sin cuenta asignada. Abre el calendario y selecciona la cuenta que usarás.','#calendar-title'],shortfall:n=>['Reservas para próximos pagos',amt(n.amount)+' por completar dentro del periodo evaluado. Revisa las fechas: no todo vence hoy.','#calendar-title'],pending:n=>['Transferencias pendientes',amt(n.amount)+' están pendientes de salir de tus cuentas propias.','#moves'],tax:n=>['Separa dinero para impuestos',amt(n.amount)+' pendientes según tu propia estimación. Añade las cantidades a tus pagos o reservas para tenerlas en cuenta al repartir ingresos.','#smart-setup-section'],shared:n=>['Reembolsos pendientes',amt(n.amount)+' todavía no se han recibido. No se cuentan como efectivo.','#smart-shared'],target:n=>['Meta alcanzada',state.accounts[n.account]+' alcanzó su objetivo según saldo registrado ajustado. Revisa el próximo reparto.','#income']};
   const action=health.action;
-  const showRedistribution=(redistribution.proposed>0&&['shortfall','overdue','cashRisk','bankShortfall'].includes(action.kind))||redistribution.bankExtra>0||redistribution.destinationNotes.some(n=>n.uncertain);
+  const showRedistribution=redistribution.mode!=='bank-first'&&((redistribution.proposed>0&&['shortfall','overdue','cashRisk','bankShortfall'].includes(action.kind))||redistribution.bankExtra>0||redistribution.destinationNotes.some(n=>n.uncertain));
   const extraActions={
    ownAccount:()=>['Crea una cuenta para tu propio dinero','Separa tus fondos de los que administras para otras personas.','#account-balances'],
    recordBills:()=>['Anota tus próximas responsabilidades','Sin facturas propias registradas no podemos evaluar si tus próximos pagos están cubiertos.','#calendar-title'],
    personalRole:()=>['Identifica tu dinero para gastos personales','Asigna ese propósito a un bucket para poder estimar el margen disponible.','#smart-setup-section'],
    review:()=>['Revisa antes de gastar',redistribution.bankExtra>0?'El banco informa menos dinero del necesario para tus pagos. Revisa la propuesta.':redistribution.destinationNotes.some(n=>n.uncertain)?'No podemos confirmar la cobertura bancaria de algunos pagos. Revisa sus saldos antes de gastar.':'No detectamos faltantes en las obligaciones registradas. Verifica otros gastos y prueba la proyección antes de comprometer dinero.','#calendar-title']
   };
-  const [actionTitle,actionDetail,actionLink]=(messages[action.kind]||extraActions[action.kind])(action);
+  const nextMove=redistribution.mode==='bank-first'?redistribution.moves[0]:null;
+  const [actionTitle,actionDetail,actionLink]=nextMove?['Transferencia sugerida',money(nextMove.amount)+' de '+state.accounts[nextMove.source]+' a '+state.accounts[nextMove.destination]+'. '+(nextMove.day?'Para preparar tus próximos pagos.':'Para completar su meta por prioridad.'),'#home-redistribution']:(messages[action.kind]||extraActions[action.kind])(action);
   const actionPanel=el('home-next-action');
   actionPanel.dataset.tone=homeNeedsAttention(action,overview,day)?'warning':'info';
   actionPanel.hidden=false;
-  el('home-next-action-content').innerHTML='<strong>'+safe(actionTitle)+'</strong><p>'+safe(actionDetail)+'</p><a href="'+actionLink+'" data-finance-link>Ir al próximo paso</a>'+(showRedistribution?'<button type="button" class="secondary" id="home-review-redistribution">'+(redistribution.proposed>0?'Revisar redistribución de '+money(redistribution.proposed):'Revisar cobertura de pagos')+'</button>':'')+'<small>Orientación basada en tus registros; no garantiza que todos tus gastos estén cubiertos.</small>';
+  el('home-next-action-content').innerHTML='<strong>'+safe(actionTitle)+'</strong><p>'+safe(actionDetail)+'</p><a href="'+actionLink+'" data-finance-link>Ir al próximo paso</a>'+(showRedistribution?'<button type="button" class="secondary" id="home-review-redistribution">'+(redistribution.proposed>0?'Revisar redistribución de '+money(redistribution.proposed):'Revisar cobertura de pagos')+'</button>':'')+'<small>'+(nextMove?'Según saldos bancarios recientes y reservas configuradas. No mueve dinero.':'Orientación basada en tus registros; no garantiza que todos tus gastos estén cubiertos.')+'</small>';
   if(showRedistribution)el('home-review-redistribution').addEventListener('click',()=>{const panel=el('home-redistribution');if(panel.hidden)return;panel.open=true;panel.querySelector('summary').focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});});
   el('home-alert-count').textContent=attention.length?'· '+attention.length+' por atender':'';
   el('smart-home-insights').innerHTML=health.notices.length?health.notices.map(n=>{const [title,detail,link]=messages[n.kind](n);return '<article class="smart-notice" data-tone="'+(homeNeedsAttention(n,overview,day)?'warning':n.tone==='positive'?'positive':'info')+'"><strong>'+safe(title)+'</strong><p>'+safe(detail)+'</p><a href="'+link+'" data-finance-link>Revisar</a></article>';}).join(''):'<p class="smart-muted">No hay revisiones adicionales según los datos registrados.</p>';
   el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.slice(0,3).map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
   const goals=d.accounts.filter(a=>a.target!==null);
-  el('smart-home-goals').innerHTML=goals.length?'<div class="smart-goal-grid">'+goals.map(a=>{const p=a.target?Math.max(0,Math.min(100,Math.floor(a.adjusted/a.target*100))):100;return '<article class="smart-goal"><strong>'+safe(state.accounts[a.account])+'</strong><div><b>'+amt(a.adjusted)+'</b><span> / '+amt(a.target)+'</span></div><progress max="100" value="'+p+'" aria-label="Progreso de '+safe(state.accounts[a.account])+'"></progress><small>'+(a.targetGap?amt(a.targetGap)+' por completar':'Meta alcanzada')+(a.pendingIn?' · '+amt(a.pendingIn)+' pendiente de recibir':'')+'</small></article>';}).join('')+'</div>':'<p class="smart-muted">Todavía no tienes metas de balance. Configúralas en Smart Setup.</p>';
+  el('smart-home-goals').innerHTML=goals.length?'<div class="smart-goal-grid">'+goals.map(a=>{const actual=redistribution.details?.get(a.account),target=actual?.required??a.target,balance=actual?.balance??a.adjusted;const p=target?Math.max(0,Math.min(100,Math.floor(balance/target*100))):100;return '<article class="smart-goal"><strong>'+safe(state.accounts[a.account])+'</strong><div><b>'+amt(balance)+'</b><span> / '+amt(target)+'</span></div><progress max="100" value="'+p+'" aria-label="Progreso de '+safe(state.accounts[a.account])+'"></progress><small>'+(balance<target?amt(target-balance)+' por completar':'Meta alcanzada')+(a.pendingIn?' · '+amt(a.pendingIn)+' pendiente de recibir':'')+'</small></article>';}).join('')+'</div>':'<p class="smart-muted">Todavía no tienes metas de balance. Configúralas en Smart Setup.</p>';
 }
 
 function render(openEntryIndex) {
@@ -5476,6 +5582,7 @@ async function bankCheckAccess(){
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect()||bankCanReconnect())resumeBankReturn();
+  void refreshStaleBankBalances();
  }catch{ /* Banking is optional; the manual application stays available. */ }
 }
 updateBankAccess();
@@ -5606,7 +5713,9 @@ function bucketPlainAdvice(e,g,difference,role){
 }
 function renderBucketBankEvidence(){
  const context=redistributionBankContext(),today=localDay();
- const guidance=new Map(ready&&cloudUser?bucketLiquidityGuidance(state,today,context).map(r=>[r.account,r]):[]);
+ const d=ready&&cloudUser?smartDashboard(state,today):null;
+ const guidance=new Map(d?bucketLiquidityGuidance(state,today,context,d).map(r=>[r.account,r]):[]);
+ const plan=d?bankDirectedTransferPlan(state,today,d,context):null;
  const ledger=ready?balancesFor(state.entries.filter(x=>x.day<=today),state.expenses.filter(x=>x.day<=today),state.opening,state.manualTransfers.filter(x=>x.day<=today)).posted:[];
  const purposes={income:'Aquí recibes el dinero de tu trabajo o negocio.',responsibilities:'Este dinero es para pagar tus responsabilidades.',personal:'Este dinero es para tus gastos personales, después de revisar tus pagos.',savings:'Aquí guardas dinero para tus metas y emergencias.',managed:'Este dinero pertenece a otra persona.',tax:'Aquí separas dinero para contribuciones.',ivu:'Este dinero está separado para remitir el IVU.'};
  for(const node of document.querySelectorAll('[data-bucket-bank]')){
@@ -5624,40 +5733,45 @@ function renderBucketBankEvidence(){
   if(purposes[role])node.append(para(purposes[role]));
   if(fresh){
    label.textContent='Disponible según el banco';amount.textContent=money(e.available);
-   node.append(para('Anotado en la app hasta hoy: '+money(ledger[i]),'bucket-registered-mini'));
+   node.append(para('Actualizado: '+bankDate(e.stamp),'bucket-purpose'));
   }else if(e){
    label.textContent='Anotado en la app hasta hoy';amount.textContent=money(ledger[i]);
   }
-  if(g?.required>0){
+  const status=plan?.details.get(i),required=status?.required??g?.required??0;
+  const covered=g?.status==='confirmed'?Math.min(required,Math.max(0,g.bankAdjusted)):0;
+  if(required>0){
    const box=document.createElement('div');box.className='bucket-reserve-mini';
    const caption=document.createElement('div');caption.className='bucket-reserve-label';const left=document.createElement('span'),right=document.createElement('strong');
    left.textContent='Dinero que necesitas guardar';
-   right.textContent=g.status==='confirmed'?Math.floor(g.covered/g.required*100)+'%':money(g.required);caption.append(left,right);box.append(caption,para('Para tus metas y próximos pagos; no todo vence hoy.'));
+   right.textContent=g.status==='confirmed'?Math.floor(covered/required*100)+'%':money(required);caption.append(left,right);box.append(caption,para('Para tus metas y próximos pagos; no todo vence hoy.'));
    if(g.status==='confirmed'){
-    const bar=document.createElement('progress');bar.max=100;bar.value=Math.max(0,Math.min(100,Math.floor(g.covered/g.required*100)));bar.setAttribute('aria-label','Dinero que puedes contar para esta reserva');
-    const foot=document.createElement('small');foot.textContent='Podemos contar '+money(g.covered)+' de '+money(g.required)+'.';
-    box.append(bar,foot,para(g.covered<g.required?'Faltan '+money(g.required-g.covered)+' para completar esta reserva.':'La reserva está cubierta según tus datos.'));
-    if(g.registeredAdjusted<0)box.append(para('Además, hay un saldo negativo en tus registros que debes revisar.'));
-    note('Lo que podemos contar para guardar usa el menor saldo entre el banco y tus registros, descontando las transferencias pendientes. No es dinero nuevo.');
+    const bar=document.createElement('progress');bar.max=100;bar.value=Math.max(0,Math.min(100,Math.floor(covered/required*100)));bar.setAttribute('aria-label','Dinero que puedes contar para esta reserva');
+    const foot=document.createElement('small');foot.textContent='Tienes '+money(covered)+' de '+money(required)+'.';
+    box.append(bar,foot,para(covered<required?'Faltan '+money(required-covered)+' para completar esta reserva.':'Meta cubierta según el banco.'));
+    if(g.bankAdjusted<e.available)box.append(para('Se descuentan transferencias pendientes y retenciones.'));
+    note('La reserva se calcula con el menor saldo bancario actual o disponible, descontando transferencias pendientes.');
    }else{
     box.append(para('Aún no podemos decir cuánto tienes guardado. No tomamos el saldo como cero.'));
    }
    node.append(box);
   }
-  const advice=bucketPlainAdvice(e,g,difference,role);
+  const outgoing=plan?.moves.filter(m=>m.source===i)||[],incoming=plan?.moves.filter(m=>m.destination===i)||[];
+  const transfer=outgoing[0]||incoming[0];
+  const advice=transfer?{title:outgoing.length?'Puedes mover dinero':'Puedes completar esta reserva',message:(outgoing.length?'Mueve '+money(transfer.amount)+' a '+state.accounts[transfer.destination]+'. Conservas '+money(transfer.sourceAfter)+'.':'Recibe '+money(transfer.amount)+' de '+state.accounts[transfer.source]+'. Después tendrías '+money(transfer.destinationAfter)+'.')+((outgoing.length+incoming.length)>1?' Hay más sugerencias.':''),href:'#home-redistribution',link:'Ver transferencia sugerida'}:g?.status==='confirmed'&&fresh?{title:required&&covered<required?'Aún falta guardar dinero':required?'Meta cubierta':'Saldo actualizado',message:plan&&plan.status!=='none'&&required>0?bankPlanMessage(plan.status):required&&covered<required?'Todavía falta dinero para tu meta.':required?'Conserva esta reserva para su propósito.':'Configura una meta si quieres que la app evalúe excedentes.',href:plan&&plan.status!=='none'?'#home-redistribution':'#smart-setup-section',link:plan&&plan.status!=='none'?'Ver sugerencias':'Ver mis metas'}:bucketPlainAdvice(e,g,difference,role);
   const instruction=document.createElement('div');instruction.className='bucket-next-step';
-  const title=document.createElement('strong');title.className='bucket-status';title.dataset.tone=advice.title==='Reserva cubierta según tus datos'?'neutral':'warning';title.textContent='Qué hacer ahora: '+advice.title;
+  const title=document.createElement('strong');title.className='bucket-status';title.dataset.tone=transfer||advice.title==='Meta cubierta'||advice.title==='Saldo actualizado'||advice.title==='Reserva cubierta según tus datos'?'neutral':'warning';title.textContent='Qué hacer ahora: '+advice.title;
   const link=document.createElement('a');link.href=advice.href==='#bank-review'?'#bank-review/bucket/'+i:advice.href;link.dataset.financeLink='';link.textContent=advice.link;
   instruction.append(title,para(advice.message),link);node.append(instruction);
   if(!e)continue;
   details.hidden=false;
   if(e.status==='review'){note('No podemos comprobar el vínculo bancario de este bucket.');continue;}
   const rows=[['Saldo del banco antes de retenciones',e.current===null?'No disponible':money(e.current)],['Disponible según el banco',e.available===null?'No disponible':money(e.available)],['Anotado en la app hasta hoy',money(ledger[i])],['Diferencia (banco menos app)',difference===null?'No disponible':money(difference)]];
-  if(g?.status==='confirmed')rows.push(['Cuánto necesitas guardar',money(g.required)],['Faltante según banco',money(g.bankGap)],['Faltante considerando banco y registros',money(g.gap)],['Dinero que podría sobrar para revisar',money(g.confirmedSurplus)]);
+  if(g?.status==='confirmed')rows.push(['Cuánto necesitas guardar',money(required)],['Falta según el banco',money(Math.max(0,required-g.bankAdjusted))],['Excedente potencial antes de otras prioridades',money(status?.initial||0)]);
   else if(g?.required!==undefined)rows.push(['Cuánto necesitas guardar',money(g.required)]);
   const list=document.createElement('dl');list.className='bucket-detail-list';
   for(const [key,value] of rows){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=value;row.append(dt,dd);list.append(row);}
   details.prepend(list);
+  const review=document.createElement('a');review.href='#bank-review/bucket/'+i;review.dataset.financeLink='';review.textContent='Revisar movimientos';details.append(review);
   if(g?.status==='protected')note('Fondos protegidos: no los contamos como dinero propio para repartir.');
   note('Última consulta: '+(Number.isFinite(Date.parse(e.stamp))?bankDate(e.stamp):'Sin sincronizar')+'.');
  }
@@ -5899,6 +6013,41 @@ async function refreshBankSelection(itemId=null){
  if(Object.hasOwn(result,'balances'))return 'Balances actualizados: '+result.balances+' de '+result.total+' · Movimientos consultados: '+result.transactions+' de '+result.total+'. '+(result.failed||result.mode==='blocked'?'La actualización fue parcial o incompleta; se conservan los últimos datos disponibles.':'Consulta completada. Los registros financieros no se modifican automáticamente.')+suffix;
  if(result.mode==='blocked'||result.failed)return result.updated+' de '+result.total+' instituciones sincronizadas. Las demás requieren revisión; se conservan los últimos datos disponibles.'+suffix;
  return result.updated+' institución(es) sincronizadas. Los saldos y movimientos bancarios no modifican tus registros automáticamente.';
+}
+// Foreground balance refresh, at most once per institution per 24 hours on
+// this device, and only with split-sync access. No auto-reconnect or retries.
+function autoBalanceCandidates(data,now,lastAttempt){
+ if(data?.pilot_split_sync!==true||data.reconnect_pending&&Number(data.reconnect_pending.expires)>now)return [];
+ return data.items.filter(i=>i.status==='connected'&&typeof i.id==='string'&&!bankConnectionStale(i)&&!bankSyncPaused(i,now)&&!bankStampFresh(bankBalanceStamp(i),now)&&i.accounts.some(a=>Number.isInteger(a.bucket)&&a.type==='depository')&&now-lastAttempt(i.id)>=86400000).map(i=>i.id);
+}
+async function refreshStaleBankBalances(){
+ if(!ready||!cloudUser||!bankCanonical()||!bankCanConnect()||bankBusy||document.hidden||bankLink)return;
+ try{if(sessionStorage.getItem('msb-plaid-oauth'))return;}catch{return;}
+ const user=cloudUser.id,epoch=cloudEpoch,attempt=bankAccessAttempt,now=Date.now();
+ const key=id=>'mara-bank-balance-attempt:'+user+':'+id;
+ let ids;
+ try{ids=autoBalanceCandidates(bankData,now,id=>Number(localStorage.getItem(key(id)))||0);}catch{return;}
+ if(!ids.length)return;
+ await bankTask(async()=>{
+  let successes=0;
+  for(const id of ids){
+   if(!ready||cloudUser?.id!==user||cloudEpoch!==epoch||bankAccessAttempt!==attempt||!bankCanConnect()||document.hidden||bankLink)break;
+   // Re-read attempt before writing; if storage is unavailable, do not automate.
+   const time=Date.now();
+   if(!autoBalanceCandidates(bankData,time,i=>Number(localStorage.getItem(key(i)))||0).includes(id))continue;
+   localStorage.setItem(key(id),String(time));
+   try{
+    const fresh=await bankRequest({action:'sync_balance',item_id:id});
+    if(!ready||cloudUser?.id!==user||cloudEpoch!==epoch||bankAccessAttempt!==attempt)return;
+    if(!Array.isArray(fresh?.items))throw Error('Respuesta incompleta.');
+    renderBank(fresh);successes++;
+   }catch{
+    // Never retry automatically. Refresh stored health only, without another provider call.
+    if(ready&&cloudUser?.id===user&&cloudEpoch===epoch&&bankAccessAttempt===attempt)try{const latest=await bankRequest({action:'list'});if(ready&&cloudUser?.id===user&&cloudEpoch===epoch&&bankAccessAttempt===attempt&&Array.isArray(latest?.items))renderBank(latest);}catch{}
+   }
+  }
+  return successes===ids.length?'Saldos actualizados automáticamente. Sugerencias recalculadas.':'Actualización automática parcial; revisa los bancos que necesitan atención.';
+ });
 }
 el('bank-refresh').onclick=()=>bankTask(()=>refreshBankSelection());
 el('bank-retry-access').onclick=()=>void bankCheckAccess();
@@ -7684,6 +7833,7 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('hashchange',showView);
 window.addEventListener('focus',refreshPreventiveFreshness);
+window.addEventListener('focus',()=>void refreshStaleBankBalances());
 document.addEventListener('visibilitychange',refreshPreventiveFreshness);
 setInterval(refreshPreventiveFreshness,60000);
 showView();
