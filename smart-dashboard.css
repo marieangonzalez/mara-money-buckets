@@ -717,13 +717,6 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
   }
   #goal-plan-modal > p {font-size:.87rem;line-height:1.45;margin:8px 0 12px}
   #goal-plan-modal #goal-plan-form {display:flex;flex-direction:column;gap:10px}
-  #goal-plan-modal #goal-plan-form > label:has(#goal-plan-import) {
-    order:5;
-    font-size:.8rem;
-    margin-top:12px;
-  }
-  #goal-plan-modal #goal-plan-form > label:has(#goal-plan-import) input {font-size:.8rem;max-width:100%}
-  #goal-plan-modal .goal-plan-income {order:0}
   #goal-plan-modal #goal-use-profile {min-height:44px;white-space:normal}
   #goal-plan-modal #goal-plan-form :is(input,select) {max-width:100%}
 }
@@ -736,7 +729,6 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 #goal-plan-modal #goal-use-profile {width:100%;min-height:44px}
 @media(max-width:600px) {
  #goal-plan-modal .goal-plan-advanced {font-size:.82rem}
- #goal-plan-modal #goal-plan-form > .goal-plan-advanced:first-child {order:5}
 }
 
 /* Compact goal cards remain readable at narrow phone widths and with larger text. */
@@ -747,4 +739,15 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
  .smart-home .smart-goal-grid{grid-template-columns:minmax(0,1fr);gap:8px}
  .smart-home .smart-goal{min-width:0;padding:11px 12px}
  .smart-home .smart-goal small{line-height:1.45}
+}
+
+/* Keep the visual order, focus order and reading order aligned. On phones,
+   open the planner at its heading rather than immediately raising the keyboard. */
+@media (max-width:700px){
+ #goal-plan-modal #goal-plan-form {min-width:0}
+ #goal-plan-modal .goal-plan-income,#goal-plan-modal .goal-plan-items {grid-template-columns:minmax(0,1fr);gap:10px}
+ #goal-plan-modal :is(label,input,select,button,summary) {min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #goal-plan-modal :is(input:not([type=file]),select,button) {font-size:1rem;min-height:44px}
+ #goal-plan-modal .goal-plan-item {padding:12px}
+ #goal-plan-modal #goal-dialog-title:focus {outline:none}
 }

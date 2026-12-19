@@ -204,3 +204,12 @@ test('bank cards preserve specific stale and missing warnings instead of duplica
  assert.ok(section.includes("g.status!=='stale'&&g.status!=='missing'&&g.status!=='review'"));
  assert.ok(section.includes("Reserva pendiente por movimientos futuros"));
 });
+
+test('goal planner preserves visual and keyboard order without mobile autofocus of an input', () => {
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const form=source.slice(source.indexOf('<form id="goal-plan-form">'),source.indexOf('</form>',source.indexOf('<form id="goal-plan-form">')));
+ assert.ok(form.indexOf('id="goal-income"')<form.indexOf('id="goal-plan-import"'));
+ assert.ok(form.indexOf('Revisar distribución propuesta')<form.indexOf('id="goal-plan-import"'));
+ assert.match(source,/id="goal-dialog-title" tabindex="-1"/);
+ assert.ok(source.includes("matchMedia('(max-width:700px)').matches?el('goal-dialog-title'):el('goal-income')"));
+});

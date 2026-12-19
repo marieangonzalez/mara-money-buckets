@@ -950,10 +950,9 @@ body.cloud-locked #home-overview { display:none; }
 </div>
 <div class="actions"><button id="confirm-reset" type="submit">Respaldar y poner balances en $0</button><button id="cancel-reset" type="button" class="secondary" autofocus>Cancelar</button></div><p id="reset-status" role="status"></p></form></dialog>
 <dialog id="goal-plan-modal" class="goal-plan-modal" aria-labelledby="goal-dialog-title">
-<div class="bucket-modal-header"><h2 id="goal-dialog-title">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
+<div class="bucket-modal-header"><h2 id="goal-dialog-title" tabindex="-1">Repartir según mis metas</h2><button id="close-goal-plan" type="button" class="secondary" aria-label="Cerrar planificador">×</button></div>
 <p>Prepara una propuesta para tus próximos ingresos. Revísala antes de aplicarla: no se mueve dinero automáticamente.</p>
 <form id="goal-plan-form">
-<details class="goal-plan-advanced"><summary>Opciones avanzadas: importar un borrador</summary><label>Cargar un borrador preparado<input id="goal-plan-import" type="file" accept=".json,application/json"></label></details>
 <div class="goal-plan-income">
 <label>Ingreso disponible para repartir ($)<input id="goal-income" type="text" inputmode="decimal" required placeholder="0.00"></label>
 <label>Con qué frecuencia lo recibes<select id="goal-income-cadence"><option value="weekly">Cada semana</option><option value="biweekly">Cada dos semanas</option><option value="monthly" selected>Cada mes</option><option value="quarterly">Cada tres meses</option><option value="yearly">Cada año</option></select></label>
@@ -962,6 +961,7 @@ body.cloud-locked #home-overview { display:none; }
 <button id="goal-use-profile" type="button" class="secondary">Preparar propuesta automática</button><p id="goal-profile-hint" class="muted" role="status"></p><details id="goal-tax-reserve" class="module-help" hidden><summary>Incluir reserva contributiva calculada</summary><p class="muted">Usa el importe pendiente de reservar que guardaste en Smart Setup. Confirma que no lo incluiste en otro bucket ni en el calendario.</p><p id="goal-tax-needed"></p><div class="goal-plan-income"><label>Cuenta contributiva<select id="goal-tax-account"></select></label><label>Frecuencia de los aportes<select id="goal-tax-cadence"></select></label><label>Aportes que faltan<input id="goal-tax-periods" type="number" min="1" max="366" step="1"></label></div><button id="goal-apply-tax-reserve" type="button" class="secondary">Incorporar al borrador</button><p id="goal-tax-hint" role="status"></p></details><div id="goal-plan-items" class="goal-plan-items"></div>
 <label>Bucket que recibirá el dinero restante<select id="goal-remainder" required></select></label>
 <button type="submit">Revisar distribución propuesta</button>
+<details class="goal-plan-advanced"><summary>Opciones avanzadas: importar un borrador</summary><label>Cargar un borrador preparado<input id="goal-plan-import" type="file" accept=".json,application/json"></label></details>
 </form>
 <p id="goal-plan-message" role="status" aria-live="polite"></p>
 <div id="goal-plan-result"></div>
@@ -6840,7 +6840,7 @@ function openGoalPlanner(draft=null){
       +'<label>En cuántos meses quieres completarla<input id="goal-months-'+index+'" type="number" min="1" max="600" step="1" value="'+item.months+'"></label></div></section>';
   }).join('');
   for(const section of el('goal-plan-items').children)updateGoalItemFields(section);
-  renderGoalTaxReserve(plan);invalidateGoalProposal();if(plan?.conflicts||plan?.unassigned||plan?.oneTime||plan?.raised)el('goal-profile-hint').textContent=profileDraftWarnings(plan);if(!el('goal-plan-modal').open)el('goal-plan-modal').showModal();el('goal-income').focus();
+  renderGoalTaxReserve(plan);invalidateGoalProposal();if(plan?.conflicts||plan?.unassigned||plan?.oneTime||plan?.raised)el('goal-profile-hint').textContent=profileDraftWarnings(plan);if(!el('goal-plan-modal').open){el('goal-plan-modal').showModal();const focusTarget=matchMedia('(max-width:700px)').matches?el('goal-dialog-title'):el('goal-income');focusTarget.focus({preventScroll:true});}
 }
 function renderGoalTaxReserve(plan){
  const t=state.smartFinance?.tax,eligible=activeIndices().filter(i=>state.smartFinance?.rules.some(r=>r.account===i&&r.role==='tax'));
