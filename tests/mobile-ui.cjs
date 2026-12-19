@@ -96,6 +96,20 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.equal(await goals.nth(1).locator('progress').count(),0);
    assert.equal(await goals.nth(2).locator('progress').getAttribute('value'),'100');
    assert.match(await goals.nth(2).locator('progress').getAttribute('aria-label'),/saldo bancario/);
+   await page.locator('#mobile-nav a[href="#account-balances"]').click();
+   await page.locator('#account-balances').waitFor({state:'visible'});
+   const duplicates=await page.evaluate(()=>{
+     const saved=bankData;
+     try{
+       const items=structuredClone(saved.items);
+       // Duplicate a physical bank account across two otherwise valid mapped buckets.
+       for(const i of [0,2]){items[i].balance_synced_at=new Date(Date.now()-60000).toISOString();items[i].accounts[0].account_id='same-physical-fixture';}
+       bankData={items};renderBucketBankEvidence();
+       return [0,2].map(i=>{const node=document.querySelector('[data-bucket-bank="'+i+'"]');return {message:node.textContent,balance:node.closest('.bucket-card').querySelector('.bucket-card-label').textContent,progress:node.querySelectorAll('progress').length};});
+     }finally{bankData=saved;renderBucketBankEvidence();renderSmartDashboard();}
+   });
+   for(const duplicate of duplicates){assert.match(duplicate.message,/Vínculo bancario por revisar/);assert.match(duplicate.balance,/Anotado en la app/);assert.equal(duplicate.progress,0);}
+
    assert.deepEqual(await layout(),{width,scroll:width});
    await page.locator('#mobile-record').click();
    await page.locator('#mobile-record-links a[href="#income"]').click();

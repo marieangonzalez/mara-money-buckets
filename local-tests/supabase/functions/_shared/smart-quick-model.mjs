@@ -791,6 +791,11 @@ async function refreshConnectedBanks({request,canSync,isCurrent,onData,itemId=nu
 }
 function bankBalanceStamp(item){return Object.hasOwn(item,'balance_synced_at')?item.balance_synced_at:item.synced_at;}
 function bankTransactionStamp(item){return Object.hasOwn(item,'transactions_synced_at')?item.transactions_synced_at:item.synced_at;}
+// The same provider account cannot establish independent balances for multiple buckets.
+function duplicateBankAccountLink(account,items){
+ const id=account?.account_id;
+ return typeof id==='string'&&id.length>0&&items.flatMap(item=>item.accounts||[]).filter(a=>a.account_id===id).length!==1;
+}
 // View-only comparison. A bank balance never becomes a ledger balance or increases spendable funds.
 function linkedBucketEvidence(data,bucket,items,now){
  if(!Number.isInteger(bucket)||data.removedAccounts?.includes(bucket)||!data.accounts[bucket])return null;
@@ -798,7 +803,7 @@ function linkedBucketEvidence(data,bucket,items,now){
  if(!links.length)return null;
  if(links.length!==1)return {status:'review'};
  const {item,a}=links[0],stamp=Date.parse(bankBalanceStamp(item));
- if(item.status!=='connected'||a.bucketName!==data.accounts[bucket]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {status:'review'};
+ if(item.status!=='connected'||a.bucketName!==data.accounts[bucket]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD'||duplicateBankAccountLink(a,items))return {status:'review'};
  const cents=value=>Number.isFinite(value)&&Number.isSafeInteger(Math.round(value*100))?Math.round(value*100):null;
  const current=cents(a.balances.current),available=cents(a.balances.available);
  if(bankConnectionStale(item)||!Number.isFinite(stamp)||!Number.isFinite(now)||stamp>now||now-stamp>86400000)return {status:'stale',current,available,stamp:bankBalanceStamp(item)};
@@ -810,7 +815,7 @@ function redistributionBankLimit(data,account,items,now){
  if(!links.length)return {kind:'manual',limit:null};
  if(links.length!==1)return {kind:'review',limit:0};
  const {item,a}=links[0],stamp=Date.parse(bankBalanceStamp(item));
- if(item.status!=='connected'||a.bucketName!==data.accounts[account]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD')return {kind:'review',limit:0};
+ if(item.status!=='connected'||a.bucketName!==data.accounts[account]||a.type!=='depository'||a.balances?.iso_currency_code!=='USD'||duplicateBankAccountLink(a,items))return {kind:'review',limit:0};
  if(bankConnectionStale(item)||!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
  const current=a.balances.current,available=a.balances.available;
  if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};

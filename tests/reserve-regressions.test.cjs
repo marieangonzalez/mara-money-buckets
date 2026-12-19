@@ -220,7 +220,7 @@ test('bank cards preserve specific stale and missing warnings instead of duplica
  assert.equal(advice(missing,{status:'future'},0,'savings').title,'Saldo bancario incompleto');
  assert.equal(advice({status:'fresh',current:5000,available:5000},{status:'future'},0,'savings').title,'Reserva pendiente por movimientos futuros');
  const render=source.slice(end,source.indexOf('\nfunction ',end+9));
- assert.ok(render.includes("const verified=g?.status==='confirmed'&&(!plan||Boolean(status))"));
+ assert.ok(render.includes("const verified=g?.status==='confirmed';"));
  assert.ok(render.includes("const covered=verified?"));
  assert.ok(render.includes("right.textContent=verified?"));
  assert.ok(render.includes("Cobertura no confirmada."));
@@ -234,4 +234,21 @@ test('goal planner preserves visual and keyboard order without mobile autofocus 
  assert.ok(form.indexOf('Revisar distribución propuesta')<form.indexOf('id="goal-plan-import"'));
  assert.match(source,/id="goal-dialog-title" tabindex="-1"/);
  assert.ok(source.includes("matchMedia('(max-width:700px)').matches?el('goal-dialog-title'):el('goal-income')"));
+});
+
+test('bank coverage rejects the same provider account mapped to distinct buckets', () => {
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=source.indexOf('function duplicateBankAccountLink('),end=source.indexOf('function bankLiquidityReviewStatus(',begin);
+ const model=new Function('bankConnectionStale','bankBalanceStamp',source.slice(begin,end)+';return {linkedBucketEvidence,redistributionBankLimit};')(()=>false,item=>item.balance_synced_at);
+ const now=Date.now(),stamp=new Date(now-60000).toISOString(),data={accounts:['A','B'],removedAccounts:[]};
+ const acct=(bucket,id)=>({account_id:id,bucket,bucketName:data.accounts[bucket],type:'depository',balances:{current:150,available:150,iso_currency_code:'USD'}});
+ const bank=accounts=>[{status:'connected',balance_synced_at:stamp,accounts}];
+ const unique=bank([acct(0,'a'),acct(1,'b')]);
+ assert.equal(model.linkedBucketEvidence(data,0,unique,now).status,'fresh');
+ assert.deepEqual(model.redistributionBankLimit(data,0,unique,now),{kind:'bank',limit:15000});
+ const duplicate=bank([acct(0,'same'),acct(1,'same')]);
+ for(const i of [0,1]){
+  assert.equal(model.linkedBucketEvidence(data,i,duplicate,now).status,'review');
+  assert.deepEqual(model.redistributionBankLimit(data,i,duplicate,now),{kind:'review',limit:0});
+ }
 });
