@@ -121,3 +121,22 @@ test('home goal labels distinguish ledger-only, unreconciled and verified covera
   assert.equal(label(covered,{status:'confirmed',gap:0,unreconciled:1},fmt),'Meta registrada; cobertura bancaria por verificar');
   assert.equal(label(covered,{status:'future',gap:0,unreconciled:0},fmt),'Meta registrada; cobertura bancaria por verificar');
 });
+
+test('home, bank and goal-planner mount points exist exactly once', () => {
+  const fs=require('node:fs');
+  const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  for(const id of ['smart-home-goals','smart-home-insights','smart-home-next','home-next-action','home-next-action-content','goal-plan-modal','goal-plan-message','goal-plan-form','smart-setup-section']){
+    const matches=[...html.matchAll(new RegExp('\\bid=["\\\']'+id+'["\\\']','g'))];
+    assert.equal(matches.length,1,'Expected one markup mount point: '+id);
+  }
+});
+
+test('home navigation anchors point to existing document IDs', () => {
+  const fs=require('node:fs');
+  const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+  const targets=['calendar-title','smart-setup-section'];
+  for(const id of targets){
+    assert.ok(html.includes('href="#'+id+'"'),'Expected home link to '+id);
+    assert.ok(new RegExp('\\bid=["\\\']'+id+'["\\\']').test(html),'Missing anchor target '+id);
+  }
+});
