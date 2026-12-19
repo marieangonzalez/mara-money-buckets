@@ -799,6 +799,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{location.hash='banking-title';showView();setBankView('summary');});
     assert.equal(await page.locator('#bank-connect').isVisible(),true);
     assert.equal(await page.locator('#bank-refresh').isVisible(),true);
+    assert.equal(await page.locator('#bank-status-dialog').isHidden(),true);
+    await page.locator('#bank-status-open').click();
+    assert.equal(await page.locator('#bank-status-dialog').isVisible(),true);
+    assert.equal(await page.locator('#bank-access-note').isVisible(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#bank-status-dialog').isHidden(),true);
     assert.equal(await page.locator('[data-bank-panel=accounts]').isHidden(),true);
     await page.locator('#bank-manage-link').click();
     await page.locator('#bank-accounts-panel').waitFor({state:'visible'});
@@ -979,7 +985,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await card.locator('.bucket-next-step').innerText(),/Ver consejo/);
     await card.locator('.bucket-next-step button').click();
     assert.equal(await page.locator('#simple-info-dialog').isVisible(),true);
-    assert.match(await page.locator('#simple-info-content').innerText(),/movimientos/i);
+    assert.match(await page.locator('#simple-info-content').innerText(),/Saldo actualizado/);
+    assert.match(await page.locator('#simple-info-content').innerText(),/Configura una meta/);
+    assert.equal(await page.locator('#simple-info-content a').getAttribute('href'),'#smart-setup-section');
     await page.keyboard.press('Escape');
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),null);
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
