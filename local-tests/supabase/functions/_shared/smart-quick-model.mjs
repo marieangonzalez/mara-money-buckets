@@ -725,11 +725,15 @@ function bankConnectionStale(item){return !!item?.connection_health;}
 function bankRecoveryText(code){
  return code==='RATE_LIMIT'?'Demasiados intentos o solicitudes. La conexión está en pausa; espera antes de volver a intentar.':code==='ITEM_LOCKED'?'El banco ha bloqueado el acceso (ITEM_LOCKED). Verifica o desbloquea el acceso en la app oficial del banco antes de volver a conectar.':code==='ITEM_LOGIN_REQUIRED'?'Necesitas volver a conectar este banco antes de actualizarlo.':null;
 }
-function bankConnectionLabel(item){
- if(bankCooldown(item))return 'En pausa por seguridad';
+function bankStampFresh(stamp,now=Date.now()){
+ const time=Date.parse(stamp);
+ return Number.isFinite(time)&&Number.isFinite(now)&&time<=now&&now-time<=86400000;
+}
+function bankConnectionLabel(item,now=Date.now()){
+ if(bankCooldown(item,now))return 'En pausa por seguridad';
  if(bankNeedsLogin(item))return 'Requiere reconexión';
  if(bankConnectionStale(item))return 'Pendiente de actualización';
- if([bankBalanceStamp(item),bankTransactionStamp(item)].some(v=>!Number.isFinite(Date.parse(v))||Date.now()-Date.parse(v)>86400000))return 'Datos desactualizados';
+ if([bankBalanceStamp(item),bankTransactionStamp(item)].some(v=>!bankStampFresh(v,now)))return 'Datos desactualizados';
  return 'Conectado';
 }
 function bankSyncErrorLabel(message,status){

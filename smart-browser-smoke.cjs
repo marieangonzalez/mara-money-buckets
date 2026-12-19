@@ -804,6 +804,24 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>renderBank({items:[{id:'fixture',status:'connected',institution_name:'Banco ficticio',accounts:[{account_id:'a',name:'Cuenta ficticia',bucket:0,bucketName:'Origen de prueba',balances:{current:100,available:90,iso_currency_code:'USD'}}],transactions:[{transaction_id:'t',account_id:'a',name:'Movimiento ficticio',date:localDay(),amount:10,iso_currency_code:'USD',pending:false}]}]}));
     assert.match(await page.locator('#bank-connected-summary').textContent(),/Banco ficticio/);
     assert.match(await page.locator('#bank-connected-summary').textContent(),/1 cuentas · 1 movimientos/);
+    const overviewFixture=await page.evaluate(()=>{
+      const now=new Date().toISOString(),old=new Date(Date.now()-2*86400000).toISOString();
+      const prior=bankData,before=JSON.stringify(state);
+      try{
+        renderBankOverview({items:[
+          {status:'connected',institution_name:'Banco A',balance_synced_at:now,transactions_synced_at:old,accounts:[{type:'depository',balances:{current:123,iso_currency_code:'USD'}}],transactions:[]},
+          {status:'connected',institution_name:'Banco B',balance_synced_at:old,transactions_synced_at:now,accounts:[{type:'depository',balances:{current:456,iso_currency_code:'USD'}}],transactions:[]}
+        ]});
+        return {rows:[...el('bank-overview').querySelectorAll('.bank-metric')].map(e=>e.textContent),amounts:el('bank-overview').querySelectorAll('.bank-positive').length,states:[...el('bank-connected-summary').querySelectorAll('article')].map(e=>e.textContent),unchanged:before===JSON.stringify(state)};
+      }finally{renderBankOverview(prior);}
+    });
+    assert.ok(overviewFixture.rows.some(t=>t.includes('Saldo de depósitos actualizado (parcial)')&&t.includes('123')));
+    assert.ok(overviewFixture.rows.some(t=>t.includes('Saldo de depósitos anterior (por verificar)')&&t.includes('456')));
+    assert.equal(overviewFixture.amounts,2,'Bank amounts rendered as formatted spans rather than escaped HTML');
+    assert.match(overviewFixture.states[0],/Saldo: Actualizado · Movimientos: Por verificar/);
+    assert.match(overviewFixture.states[1],/Saldo: Por verificar · Movimientos: Actualizados/);
+    assert.ok(overviewFixture.unchanged);
+
     const reconnectUI=await page.evaluate(async()=>{
       const priorAccess=bankAccess,priorClient=cloudClient,priorData=bankData,priorPlaid=window.Plaid,priorLink=bankLink,priorSession=sessionStorage.getItem('msb-plaid-oauth'),before=JSON.stringify(state),calls=[];
       let handlers,opened=0;
@@ -910,6 +928,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     const card=page.locator('[data-bucket-index="0"]');
     assert.match(await card.locator('.bucket-card-label').innerText(),/Disponible según el banco/);
     assert.match(await card.locator('.bucket-card-amount').innerText(),/90\.00/);
+    assert.match(await card.locator('.bucket-registered-mini').innerText(),/Anotado en la app hasta hoy/);
+    assert.match(await card.locator('.bucket-next-step').innerText(),/Qué hacer ahora/);
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),null);
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
     assert.equal(await card.locator('.bucket-reserve-mini').count(),0,'No reserve progress for a zero target');
@@ -917,8 +937,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await card.locator('.bucket-bank-detail').innerText(),/Diferencia/);
     assert.match(await card.locator('.bucket-bank-detail').innerText(),/Última consulta/);
     await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,balance_synced_at:new Date(Date.now()-2*86400000).toISOString()}]});});
-    assert.match(await card.locator('.bucket-card-label').innerText(),/Saldo registrado/);
+    assert.match(await card.locator('.bucket-card-label').innerText(),/Anotado en la app/);
     assert.match(await card.locator('.bucket-status').first().innerText(),/desactualizado/);
+    assert.match(await card.locator('.bucket-next-step').innerText(),/no repitas intentos/);
+    assert.equal(await card.locator('.bucket-next-step a').getAttribute('href'),'#bank-connections');
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),'');
     await card.locator('.bucket-card-details > summary').click();
     await page.evaluate(()=>{renderBank(window.__compactBank);delete window.__compactBank;history.replaceState(null,'','#inicio');showView();});

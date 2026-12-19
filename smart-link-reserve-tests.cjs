@@ -42,7 +42,9 @@ vm.runInContext([
  section('function subBucketCoupleReserve(','function subBucketPosition('),
  section('function dailyReserveRates(','let dailyRateTicket='),
  section('function isIvu(','function ivuLedger('),
- section('function homeReserveOverview(','function renderSmartDashboard(')
+ section('function homeReserveOverview(','function renderSmartDashboard('),
+ section('function bankOverviewSnapshot(','function renderBankOverview('),
+ section('function bucketPlainAdvice(','function renderBucketBankEvidence(')
 ].join('\n'),context);
 const run=src=>vm.runInContext(src,context);
 let count=0;
@@ -137,6 +139,42 @@ async function reset(){
  equal([overdue.total,overdue.todayTotal],[17000,8000],'overdue payment explicitly included in week and today total');
  const stale=overview(d,dash,bank(120,'2026-12-10T14:00:00Z'));
  equal([stale.covered,stale.gap,stale.todayGap,stale.unknown],[null,null,null,true],'stale balance is unknown, not zero');
+ equal([stale.confirmedCovered,stale.confirmedGap,stale.unverified,stale.todayUnverified],[0,0,15000,6000],'stale amount explicitly isolated, never a confirmed shortage');
+ const mixedData={...d,bills:[...d.bills,bill('known-pay',2,12000,day),bill('unassigned-mixed',null,1000,day)]};
+ const mixed=overview(mixedData,dash,bank(120,'2026-12-10T14:00:00Z'));
+ equal([mixed.confirmedCovered,mixed.confirmedGap,mixed.unverified],[10000,3000,15000],'independent registered coverage and shortage remain visible with stale bank');
+ equal([mixed.todayConfirmedCovered,mixed.todayConfirmedGap,mixed.todayUnverified],[10000,3000,6000],'today mixed evidence identifies known shortage');
+ equal(mixed.confirmedCovered+mixed.confirmedGap+mixed.unverified,mixed.total,'coverage decomposition preserves total');
+ equal(mixed.todayConfirmedCovered+mixed.todayConfirmedGap+mixed.todayUnverified,mixed.todayTotal,'today decomposition preserves total');
+ context.overview=mixed;
+ check(run("homeNeedsAttention({kind:'shortfall'},overview,day)"),'unknown obligation cannot hide independently known due-today shortage');
+ const mixedItems=[
+   {status:'connected',balance_synced_at:day+'T14:00:00Z',transactions_synced_at:'2026-12-10T14:00:00Z',accounts:[{type:'depository',balances:{current:100,iso_currency_code:'USD'}},{type:'credit',balances:{current:99,iso_currency_code:'USD'}}]},
+   {status:'connected',balance_synced_at:'2026-12-10T14:00:00Z',transactions_synced_at:day+'T14:00:00Z',accounts:[{type:'depository',balances:{current:200,iso_currency_code:'USD'}}]},
+   {status:'connected',balance_synced_at:day+'T16:00:00Z',transactions_synced_at:day+'T16:00:00Z',accounts:[{type:'depository',balances:{current:300,iso_currency_code:'USD'}}]},
+   {status:'connected',balance_synced_at:day+'T14:00:00Z',transactions_synced_at:day+'T14:00:00Z',connection_health:{code:'ITEM_LOCKED',needs_reconnect:true},accounts:[{type:'depository',balances:{current:400,iso_currency_code:'USD'}}]},
+   {status:'connected',balance_synced_at:day+'T14:00:00Z',transactions_synced_at:day+'T14:00:00Z',accounts:[{type:'depository',balances:{current:null,iso_currency_code:'USD'}}]},
+   {status:'disconnected',synced_at:day+'T14:00:00Z',accounts:[{type:'depository',balances:{current:500,iso_currency_code:'USD'}}]}
+ ];
+ Object.assign(context,{mixedItems,now});
+ const combined=run('bankOverviewSnapshot(mixedItems,now)');
+ equal([...combined.fresh],[['USD',10000]],'fresh bank total ignores credit, stale, future, blocked and disconnected');
+ equal([...combined.stale],[['USD',90000]],'earlier bank observations separately aggregated');
+ equal([combined.freshBalances,combined.freshTransactions,combined.missing,combined.freshCount,combined.staleCount],[2,2,1,1,3],'independent balances and movements with missing account count');
+ equal(run('bankConnectionLabel(mixedItems[2],now)'),'Datos desactualizados','future timestamps are not current');
+ check(run('bankStampFresh(day+"T14:00:00Z",now)'),'recent timestamp accepted');
+ check(!run('bankStampFresh(day+"T16:00:00Z",now)'),'future timestamp rejected');
+ const advice=(e,g,difference,role)=>{Object.assign(context,{e,g,difference,role});return run('bucketPlainAdvice(e,g,difference,role)');};
+ const freshEvidence={status:'fresh',available:5000,current:5000};
+ check(advice(freshEvidence,{status:'confirmed',required:10000,covered:2000},3000,'responsibilities').href==='#bank-review','mismatch directs user to review movements before funding');
+ check(advice(freshEvidence,{status:'confirmed',required:10000,covered:2000},0,'responsibilities').href==='#calendar-title','confirmed shortfall points to payments');
+ check(advice(freshEvidence,{status:'confirmed',required:10000,covered:2000},0,'savings').href==='#smart-setup-section','savings shortfall points to goals, not a transfer');
+ check(advice({status:'stale'},null,null,'savings').message.includes('no repitas intentos'),'stale bank gives safe concrete instructions');
+ check(advice(freshEvidence,{status:'protected'},0,'managed').message.includes('No lo cuentes'),'third-party money protected');
+ check(advice(freshEvidence,{status:'confirmed',required:10000,covered:10000},0,'responsibilities').message.includes('No significa'),'covered does not imply spendable');
+ check(advice(null,null,null,'personal').message.includes('Anota el dinero'),'manual bucket guidance');
+
+
  const blockedBank=bank(120);blockedBank.items[0].connection_health={code:'ITEM_LOCKED',needs_reconnect:true};
  const blockedOverview=overview(d,dash,blockedBank);
  equal([blockedOverview.covered,blockedOverview.gap,blockedOverview.unknown],[null,null,true],'recent but locked bank balance is unverified');
