@@ -4176,6 +4176,11 @@ function homeReserveOverview(data,day,bank,d=smartDashboard(data,day),diagnosis=
  }
  return {total,covered:unknown?null:covered,gap,todayTotal,todayGap,unknown,personal,goals,until:week.until};
 }
+function goalCoverageLabel(account,bankEvidence,formatAmount){
+ if(account.targetGap>0)return formatAmount(account.targetGap)+' por completar según registros';
+ if(!bankEvidence)return 'Meta cubierta según registros';
+ return bankEvidence.status==='confirmed'&&bankEvidence.gap===0&&bankEvidence.unreconciled===0?'Meta cubierta y conciliada':'Meta registrada; cobertura bancaria por verificar';
+}
 function verifiedGoalNotices(notices,liquidity){
  const bankStatus=new Map(liquidity.map(item=>[item.account,item]));
  return notices.filter(n=>{
@@ -4265,7 +4270,7 @@ function renderSmartDashboard(){
   el('smart-home-next').innerHTML=d.next.length?'<ul class="smart-next-list">'+d.next.slice(0,3).map(b=>'<li><div><strong>'+safe(b.name)+'</strong><small>'+safe(dateLabel(b.day))+(b.overdue?' · Vencido':'')+' · '+safe(state.accounts[b.account])+'</small></div><b>'+amt(b.amount)+'</b></li>').join('')+'</ul>':'<p class="smart-muted">No hay próximos pagos propios asignados dentro del horizonte.</p>';
   const goalBankStatus=new Map(liquidity.map(g=>[g.account,g]));
   const goals=d.accounts.filter(a=>a.target!==null);
-  el('smart-home-goals').innerHTML=goals.length?'<div class="smart-goal-grid">'+goals.map(a=>{const p=a.target?Math.max(0,Math.min(100,Math.floor(a.adjusted/a.target*100))):100;return '<article class="smart-goal"><strong>'+safe(state.accounts[a.account])+'</strong><div><b>'+amt(a.adjusted)+'</b><span> / '+amt(a.target)+'</span></div><progress max="100" value="'+p+'" aria-label="Progreso de '+safe(state.accounts[a.account])+'"></progress><small>'+(a.targetGap?amt(a.targetGap)+' por completar según registros':(goalBankStatus.get(a.account)?(goalBankStatus.get(a.account).status==='confirmed'&&goalBankStatus.get(a.account).gap===0&&goalBankStatus.get(a.account).unreconciled===0?'Meta cubierta y conciliada':'Meta registrada; cobertura bancaria por verificar'):'Meta cubierta según registros'))+(a.pendingIn?' · '+amt(a.pendingIn)+' pendiente de recibir':'')+'</small></article>';}).join('')+'</div>':'<p class="smart-muted">Todavía no tienes metas de balance. Configúralas en Smart Setup.</p>';
+  el('smart-home-goals').innerHTML=goals.length?'<div class="smart-goal-grid">'+goals.map(a=>{const p=a.target?Math.max(0,Math.min(100,Math.floor(a.adjusted/a.target*100))):100;return '<article class="smart-goal"><strong>'+safe(state.accounts[a.account])+'</strong><div><b>'+amt(a.adjusted)+'</b><span> / '+amt(a.target)+'</span></div><progress max="100" value="'+p+'" aria-label="Progreso de '+safe(state.accounts[a.account])+'"></progress><small>'+goalCoverageLabel(a,goalBankStatus.get(a.account),amt)+(a.pendingIn?' · '+amt(a.pendingIn)+' pendiente de recibir':'')+'</small></article>';}).join('')+'</div>':'<p class="smart-muted">Todavía no tienes metas de balance. Configúralas en Smart Setup.</p>';
 }
 
 function render(openEntryIndex) {
