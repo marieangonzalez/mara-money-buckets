@@ -406,6 +406,19 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#home-summary').isHidden(),true);
     assert.equal(await page.locator('#finance101-lessons button').count(),3);
     assert.equal(await page.locator('#finance101-recommend').isVisible(),true);
+    const learningEvidence=await page.evaluate(()=>{
+      const day=localDay(),data=state,d=smartDashboard(data,day);
+      const before=JSON.stringify(data);
+      const overview={confirmedGap:12345,unverified:200,total:12545,personal:null};
+      const evidence=finance101Evidence(data,day,d,overview,null,null);
+      const bank={now:Date.now(),items:[{id:'test',status:'connected',transactions_synced_at:new Date().toISOString(),accounts:[{type:'depository',bucket:d.accounts[0].account,account_id:'test-own'}],transactions:[{transaction_id:'tx-1',account_id:'test-own',date:day},{transaction_id:'tx-1',account_id:'test-own',date:day},{transaction_id:'tx-2',account_id:'test-own',date:day,pending:true},{transaction_id:'tx-other',account_id:'unlinked',date:day}]}]};
+      const moves=finance101Evidence(data,day,d,overview,bank,null);
+      return {recommendation:evidence.recommendation,payments:evidence.rows.pagos,movements:moves.rows.movimientos,unchanged:before===JSON.stringify(data)};
+    });
+    assert.equal(learningEvidence.recommendation,'pagos');
+    assert.match(learningEvidence.payments,/123[.,]45/);
+    assert.match(learningEvidence.movements,/1 movimiento/);
+    assert.ok(learningEvidence.unchanged);
     const beforeLearn=await page.evaluate(()=>JSON.stringify(state));
     await page.locator('#finance101-lessons [data-finance101-lesson="saldo"]').click();
     assert.equal(await page.locator('#finance101-dialog').evaluate(e=>e.open),true);
@@ -748,7 +761,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{location.hash='inicio';showView();});
 
     // Inspect every applicable grouped navigation route at both screen widths.
-    const routes=await page.locator('#mobile-more-links a').evaluateAll(as=>as.filter(a=>!a.hidden&&!a.closest('details').hidden).map(a=>a.hash.slice(1)));
+    const routes=await page.locator('#mobile-more-links a').evaluateAll(as=>as.filter(a=>!a.hidden&&!a.closest('details')?.hidden).map(a=>a.hash.slice(1)));
     assert.ok(routes.includes('bank-connections'));
     for(const id of routes){
       await page.evaluate(id=>{location.hash=id;showView({});},id);

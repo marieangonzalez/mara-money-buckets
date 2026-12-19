@@ -6773,6 +6773,13 @@ function finance101Evidence(data,day,d,overview,bank,plan){
  const gap=overview.confirmedGap,unverified=overview.unverified;
  const hasRecent=!!bank?.items?.some(i=>i.status==='connected'&&bankStampFresh(bankBalanceStamp(i),bank.now)&&!bankConnectionStale(i));
  const recentOwn=plan?.mode==='bank-first'&&plan.details?.size>0;
+ const ownIndices=new Set(d.accounts.map(a=>a.account)),recentTransactions=new Set();
+ for(const item of bank?.items||[]){
+  if(item.status!=='connected'||bankConnectionStale(item)||!bankStampFresh(bankTransactionStamp(item),bank.now))continue;
+  const linked=new Set((item.accounts||[]).filter(a=>a.type==='depository'&&ownIndices.has(a.bucket)&&a.account_id).map(a=>a.account_id));
+  for(const t of item.transactions||[])if(t.transaction_id&&linked.has(t.account_id)&&!t.pending&&t.date>=shiftBillDay(day,-6)&&t.date<=day)recentTransactions.add(String(item.id)+':'+t.transaction_id);
+ }
+ const recentMovementNote=recentTransactions.size?' El banco muestra '+recentTransactions.size+' movimiento(s) no pendientes de los últimos 7 días en cuentas propias vinculadas. No los contamos todos como ingresos o gastos.':'';
  const monthActivity=data.entries.some(e=>!e.archived&&e.day>=day.slice(0,7)+'-01'&&e.day<=day)||data.expenses.some(e=>!e.archived&&e.day>=day.slice(0,7)+'-01'&&e.day<=day);
  const savings=d.accounts.filter(a=>a.role==='savings');
  const within=e=>!e.archived&&e.day>=day.slice(0,7)+'-01'&&e.day<=day;
@@ -6782,7 +6789,7 @@ function finance101Evidence(data,day,d,overview,bank,plan){
  const rows={
   saldo:recentOwn?'Tienes cuentas propias con saldo bancario reciente. Revisa las reservas antes de gastar.':hasRecent?'Hay datos recientes del banco, pero no todos se han verificado como dinero propio.':'No hay suficiente saldo bancario propio reciente verificado; no asumimos que el dinero faltante sea cero.',
   buckets:d.accounts.length?'Tienes '+d.accounts.length+' bucket(s) propios'+(d.managedCount?' y '+d.managedCount+' para dinero administrado':'')+'. Cada uno tiene su propósito.':'Todavía no hay buckets propios configurados.',
-  movimientos:pending>0?money(pending)+' en repartos pendientes según tus registros. Una transferencia pendiente no es un ingreso adicional.':'No hay repartos pendientes en los registros activos. Revisa los movimientos del banco si los tienes conectados.',
+  movimientos:(pending>0?money(pending)+' en repartos pendientes según tus registros. Una transferencia pendiente no es un ingreso adicional.':'No hay repartos pendientes en los registros activos.')+recentMovementNote,
   presupuesto:monthActivity?'Este mes has registrado '+money(d.summary.income)+' de ingresos propios y '+money(d.summary.ownExpense)+' de gastos propios. Son registros, no un balance bancario completo.':'Aún no hay movimientos registrados este mes para comparar ingresos y gastos.',
   pagos:overview.total>0?'Pagos registrados dentro de los próximos 7 días, incluyendo vencidos: '+money(overview.total)+'. '+(gap>0?'Faltante según los datos: '+money(gap)+'. ':'')+(unverified>0?'Por comprobar: '+money(unverified)+'. ':'')+(!gap&&!unverified?'Cubiertos según los datos disponibles.':''):'No hay pagos propios registrados para los próximos 7 días. Comprueba si falta alguno.',
   ahorro:savings.length?savings.some(a=>a.target>0)?'Tienes una meta en un bucket de ahorros. Consulta el saldo y avance desde Cuentas.':'Tienes un bucket de ahorros. Puedes definir una meta si te resulta útil.':'Aún no hay un bucket propio de ahorros identificado.',
@@ -6795,7 +6802,7 @@ function finance101Evidence(data,day,d,overview,bank,plan){
  };
  // Explicit priorities: incomplete coverage first; then verifications and pending
  // transfers, then educational topics related to the configured profile/records.
- const recommendation=gap>0?'pagos':unverified>0?'saldo':pending>0?'movimientos':!d.configured?'buckets':business&&(d.taxNeeded>0||d.ivuOutstanding>0)?'contribuciones':business?'variable':monthActivity&&d.summary.ownExpense>d.summary.income?'presupuesto':null;
+ const recommendation=gap>0?'pagos':unverified>0?'saldo':pending>0?'movimientos':!d.configured?'buckets':business&&(d.taxNeeded>0||d.ivuOutstanding>0)?'contribuciones':business?'variable':monthActivity&&d.summary.ownExpense>d.summary.income?'presupuesto':recentTransactions.size?'movimientos':null;
  return {rows,recommendation};
 }
 function clearFinance101(){
