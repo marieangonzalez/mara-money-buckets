@@ -5579,7 +5579,12 @@ function renderBucketBankEvidence(){
    const foot=document.createElement('small');foot.textContent=money(g.covered)+' de '+money(g.required)+(g.gap>0?' · Pendiente: '+money(g.gap):' · Meta cubierta');box.append(caption,bar,foot);node.append(box);
   }
   const rows=[['Saldo actual del banco',e.current===null?'No disponible':money(e.current)],['Disponible según el banco',e.available===null?'No disponible':money(e.available)],['Registrado hasta hoy',money(ledger[i])],['Diferencia (banco menos registro)',difference===null?'No disponible':money(difference)]];
-  if(g?.status==='confirmed')rows.push(['Reserva objetivo',money(g.required)],['Por reservar según banco',money(g.bankGap)],['Por reservar según banco y registro',money(g.gap)],['Excedente elegible para evaluar',money(g.confirmedSurplus)]);
+  if(g?.status==='confirmed'){
+   const dashboard=smartDashboard(state,today),accountPlan=dashboard.accounts.find(a=>a.account===i),rule=state.smartFinance?.rules.find(r=>r.account===i);
+   rows.push(['Reserva objetivo',money(g.required)]);
+   if(accountPlan){rows.push(['Obligaciones del horizonte',money(accountPlan.required)]);if(rule?.target>0)rows.push(['Meta manual configurada',money(rule.target)]);}
+   rows.push(['Por reservar según banco',money(g.bankGap)],['Por reservar según banco y registro',money(g.gap)],['Excedente elegible para evaluar',money(g.confirmedSurplus)]);
+  }
   else if(g?.required!==undefined)rows.push(['Reserva objetivo',money(g.required)]);
   const list=document.createElement('dl');list.className='bucket-detail-list';
   for(const [key,value] of rows){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=value;row.append(dt,dd);list.append(row);}
@@ -5587,7 +5592,7 @@ function renderBucketBankEvidence(){
   note(e.status==='stale'?'Saldo desactualizado: no confirma dinero disponible.':e.status==='missing'||!fresh?'Falta información bancaria.':difference===0?'Los importes coinciden; esto no confirma que todos los movimientos estén conciliados.':'Revisa la diferencia antes de ajustar registros.');
   if(g?.status==='protected')note('Fondos protegidos: excluidos del reparto propio.');
   else if(g&&g.status!=='confirmed')note('Cobertura por verificar; no se propone usar este saldo.');
-  else if(g?.status==='confirmed')note('El cálculo conservador usa el menor saldo ajustado entre banco y registro; no autoriza gastos ni transferencias.');
+  else if(g?.status==='confirmed')note('La meta utiliza el mayor valor entre obligaciones del horizonte más apartados adicionales y la meta manual configurada. Los apartados adicionales pueden aumentar el objetivo. La cobertura usa el menor saldo ajustado entre banco y registro. Revisa el calendario y los apartados para detectar posibles duplicados; este resultado no autoriza gastos ni transferencias.');
   note('Última consulta: '+(Number.isFinite(Date.parse(e.stamp))?bankDate(e.stamp):'Sin sincronizar')+'.');
  }
 }
