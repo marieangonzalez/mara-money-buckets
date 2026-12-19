@@ -5624,7 +5624,6 @@ function renderBucketBankEvidence(){
   if(fresh){
    label.textContent='Disponible según el banco';amount.textContent=money(e.available);
    node.append(para('Anotado en la app hasta hoy: '+money(ledger[i]),'bucket-registered-mini'));
-   if(difference!==0&&difference!==null)node.append(para('Tus números difieren por '+money(Math.abs(difference))+'.','bucket-purpose'));
   }else if(e){
    label.textContent='Anotado en la app hasta hoy';amount.textContent=money(ledger[i]);
   }
