@@ -5597,7 +5597,7 @@ function renderBucketBankEvidence(){
   else status('Saldo actual coincide','neutral');
   if(fresh){const p=document.createElement('p');p.className='bucket-registered-mini';p.textContent='Registrado: '+money(Number(amount.dataset.registered));node.append(p);}
   if(g?.status==='protected')status('Fondos protegidos','neutral');
-  else if(g&&g.status!=='confirmed')status('Reserva por verificar');
+  else if(g&&g.status!=='confirmed'&&g.status!=='stale'&&g.status!=='missing'&&g.status!=='review')status(g.status==='future'?'Reserva pendiente por movimientos futuros':'Reserva por verificar');
   else if(g?.status==='confirmed'&&g.gap>0)status('Falta reservar '+money(g.gap));
   if(g?.status==='confirmed'&&g.required>0){
    const coverage=Math.max(0,Math.min(100,Math.floor(g.covered/g.required*100)));
