@@ -1,0 +1,113 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {configureAssets,withTestBase,loadTestPage}=require('../test-assets.cjs');
+const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_modules/playwright');
+(async()=>{
+ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+ const browser=await engine.launch({headless:true});
+ try{
+  for(const width of [320,390,430]){
+   const page=await browser.newPage({...devices['iPhone 13'],viewport:{width,height:844},reducedMotion:'reduce'});
+   page.setDefaultTimeout(10000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await configureAssets(page);
+   await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
+   await page.evaluate(()=>{
+    const d=extendAccounts(initial(),['Responsabilidades de ejemplo','Meta de ahorro de ejemplo','Gastos personales de ejemplo']);
+    d.rates=[5000,3000,2000];d.opening=[50000,25000,10000];d.purposes=['Pagos','Ahorros','Personal'];
+    d.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['responsibilities','savings','personal'].map((role,account)=>({account,role,target:[80000,50000,10000][account],protected:0,priority:50})),overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+    state=validate(d);cloudUser={id:'mobile-fixture',email:'fixture@example.invalid'};cloudUnlock();
+   });
+   const before=await page.evaluate(()=>JSON.stringify(state));
+   assert.equal(await page.locator('#mobile-nav').isVisible(),true);
+   assert.equal(await page.locator('#learning-tip').isVisible(),true);
+   const layout=()=>page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+   assert.deepEqual(await layout(),{width,scroll:width});
+   const tip=await page.locator('#learning-tip').boundingBox(),nav=await page.locator('#mobile-nav').boundingBox();
+   assert.ok(tip.x>=0&&tip.x+tip.width<=width+1&&tip.y+tip.height<=nav.y,'advice must not cover navigation');
+   await page.locator('#learning-toggle').click();
+   assert.equal(await page.locator('#learning-tip').isVisible(),false);
+   await page.locator('#mobile-more').click();
+   await page.locator('#mobile-more-links summary').filter({hasText:'Planificación'}).click();
+   await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();
+   await page.locator('#planner-home a[href="#planner-goals"]').click();
+   await page.locator('#planner-goals').waitFor({state:'visible'});
+   assert.equal(await page.locator('#smart-home-goals .smart-goal').count(),3);
+   for(const card of await page.locator('#smart-home-goals .smart-goal').all()){
+     const box=await card.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width+1);
+     assert.equal(await card.locator('progress').count(),1);
+   }
+   await page.locator('#mobile-more').click();
+   await page.locator('#mobile-more-links summary').filter({hasText:'Finanzas personales'}).click();
+   await page.locator('#mobile-more-links a[href="#goal-plan-section"]').click();
+   await page.waitForFunction(()=>location.hash==='#goal-plan-section');
+   assert.equal(await page.locator('#learning-tip').isVisible(),false);
+   await page.locator('#open-goal-plan').click();
+   const dialog=page.locator('#goal-plan-modal');
+   assert.equal(await dialog.isVisible(),true);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'goal-dialog-title','mobile open should not focus a text field');
+   assert.equal(await dialog.locator('form > :first-child').getAttribute('class'),'goal-plan-income');
+   assert.equal(await dialog.locator('form > :last-child summary').innerText(),'Opciones avanzadas: importar un borrador');
+   const box=await dialog.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width+1&&box.height<=844);
+   const sizes=await dialog.evaluate(e=>({w:e.clientWidth,sw:e.scrollWidth,sh:e.scrollHeight,h:e.clientHeight}));
+   console.log('goal layout',width,sizes);
+   assert.ok(sizes.sw<=sizes.w+1,'goal dialog horizontal overflow');
+   await page.locator('#goal-income').fill('2500');
+   await page.locator('#goal-remainder').selectOption('2');
+   await page.locator('#goal-plan-form button[type=submit]').click();
+   assert.match(await page.locator('#goal-plan-message').innerText(),/Propuesta completa: 100 %/);
+   assert.equal(await page.locator('#apply-goal-plan').isEnabled(),true);
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'preview does not modify financial state');
+   await page.locator('#close-goal-plan').click();
+   assert.equal(await dialog.isVisible(),false);
+   await page.locator('#mobile-nav a[href="#account-balances"]').click();
+   await page.waitForFunction(()=>location.hash==='#account-balances');
+   await page.evaluate(()=>{
+     bankAccess={epoch:cloudEpoch,user:cloudUser.id};
+     const acct=(bucket,current,available)=>({bucket,bucketName:state.accounts[bucket],account_id:'fixture-'+bucket,type:'depository',balances:{current,available,iso_currency_code:'USD'}});
+     const item=(id,stamp,account)=>({id,status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:[account],transactions:[]});
+     const fresh=new Date(Date.now()-60000).toISOString(),old=new Date(Date.now()-2*86400000).toISOString();
+     bankData={items:[item('stale',old,acct(0,500,500)),item('missing',fresh,acct(1,250,null)),item('fresh',fresh,acct(2,100,100))]};renderBucketBankEvidence();renderSmartDashboard();
+   });
+   const stale=page.locator('[data-bucket-bank="0"]'),missing=page.locator('[data-bucket-bank="1"]'),fresh=page.locator('[data-bucket-bank="2"]');
+   assert.match(await stale.innerText(),/Saldo bancario desactualizado/);assert.doesNotMatch(await stale.innerText(),/Reserva por verificar/);
+   assert.match(await missing.innerText(),/Saldo bancario incompleto/);assert.doesNotMatch(await missing.innerText(),/Reserva por verificar/);
+   assert.match(await fresh.innerText(),/Meta cubierta según banco/);
+   assert.equal(await stale.locator('progress').count(),0,'stale coverage is not zero');
+   assert.equal(await missing.locator('progress').count(),0,'missing coverage is not zero');
+   await stale.locator('.bucket-next-step button').click();
+   await page.locator('#simple-info-dialog').waitFor({state:'visible'});
+   assert.match(await page.locator('#simple-info-content').innerText(),/no repitas intentos/);
+   await page.locator('#simple-info-dialog [data-simple-close]').click();
+   await page.locator('#mobile-nav a[href="#inicio"]').click();
+   await page.locator('#mara-assistant-open').click();
+   await page.locator('#mara-assistant-dialog [data-mara-question]').first().click();
+   assert.match(await page.locator('#mara-assistant-answer').innerText(),/pagos|registrados/i);
+   await page.locator('#mara-assistant-dialog [data-simple-close]').click();
+   await page.locator('#mobile-more').click();
+   await page.locator('#mobile-more-links summary').filter({hasText:'Planificación'}).click();
+   await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();
+   await page.locator('#planner-home a[href="#planner-goals"]').click();
+   await page.locator('#planner-goals').waitFor({state:'visible'});
+   const goals=page.locator('#smart-home-goals .smart-goal');
+   assert.equal(await goals.nth(0).locator('progress').count(),0);
+   assert.match(await goals.nth(0).innerText(),/Por verificar/);
+   assert.equal(await goals.nth(1).locator('progress').count(),0);
+   assert.equal(await goals.nth(2).locator('progress').getAttribute('value'),'100');
+   assert.match(await goals.nth(2).locator('progress').getAttribute('aria-label'),/saldo bancario/);
+   assert.deepEqual(await layout(),{width,scroll:width});
+   await page.locator('#mobile-record').click();
+   await page.locator('#mobile-record-links a[href="#income"]').click();
+   await page.waitForFunction(()=>location.hash==='#income');
+   await page.locator('#income').waitFor({state:'visible'});
+   await page.locator('#account-balances').waitFor({state:'hidden'});
+   assert.equal(await page.locator('#mobile-nav [aria-current="page"]').count(),1);
+   assert.deepEqual(errors,[]);
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),before);
+   console.log('passed',name,width);
+   await page.close();
+  }
+ }finally{await browser.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1;});

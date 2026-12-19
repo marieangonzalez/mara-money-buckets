@@ -821,11 +821,21 @@ function redistributionBankLimit(data,account,items,now){
  return {kind:'bank',limit:cents}; // A negative balance is a deficit, not zero.
 }
 // Compare bank and ledger without treating unrecorded balances as spendable.
+function bankLiquidityReviewStatus(evidenceKind,hasFutureMovement){
+ if(evidenceKind!=='bank')return evidenceKind;
+ return hasFutureMovement?'future':null;
+}
 function bucketLiquidityGuidance(data,day,bank,d=smartDashboard(data,day)){
  if(!bank||!data.smartFinance)return [];
  const rows=billForecast(data.bills,[],data.removedAccounts||[],day,d.horizon).rows;
  const coupled=coupleLedger(data.coupleFinances||[]).locations;
- const future=[data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day));
+ const futureAccounts=new Set();
+ for(const e of data.entries||[])if(!e.archived&&e.day>day){
+  futureAccounts.add(e.source);
+  for(let i=0;i<(e.parts||[]).length;i++)if(i!==e.source&&e.parts[i]>0&&e.done?.[i])futureAccounts.add(i);
+ }
+ for(const e of data.expenses||[])if(!e.archived&&e.day>day)futureAccounts.add(e.account);
+ for(const e of data.manualTransfers||[])if(!e.archived&&e.day>day){futureAccounts.add(e.source);futureAccounts.add(e.destination);}
  const goalAccounts=new Set((data.goalPlan?.items||[]).filter(g=>g.amount>0||g.funded>0).map(g=>g.account));
  return data.accounts.flatMap((name,i)=>{
   if(data.removedAccounts?.includes(i))return [];
@@ -835,12 +845,13 @@ function bucketLiquidityGuidance(data,day,bank,d=smartDashboard(data,day)){
   if(!a||isManaged(data,i)||isIvu(data,i))return [{account:i,status:'protected'}];
   const extra=Math.max(0,(coupled.get(i)?.balance||0)-subBucketCoupleReserve(data,i))+Math.max(0,subBucketExtra(data,i,rows,true)-subBucketExtra(data,i,rows));
   const required=Math.max(a.required+extra,rule?.target||0);
-  if(evidence.kind!=='bank'||future)return [{account:i,status:future?'future':evidence.kind,required}];
+  const reviewStatus=bankLiquidityReviewStatus(evidence.kind,futureAccounts.has(i));
+  if(reviewStatus)return [{account:i,status:reviewStatus,required}];
   const bankAdjusted=evidence.limit-a.pendingOut,confirmed=Math.min(a.adjusted,bankAdjusted);
   const gap=Math.max(0,required-confirmed),bankGap=Math.max(0,required-bankAdjusted);
   const eligible=['income','personal','responsibilities'].includes(rule?.role)&&!goalAccounts.has(i);
   const restricted=d.unassigned>0||d.taxNeeded>0||d.ivuOutstanding>0||(coupled.get(null)?.balance||0)>0;
-  return [{account:i,status:'confirmed',required,covered:Math.min(required,Math.max(0,confirmed)),gap,bankGap,bankAdjusted,registeredAdjusted:a.adjusted,unreconciled:bankAdjusted-a.adjusted,confirmedSurplus:eligible&&!restricted?Math.max(0,confirmed-required):0}];
+  return [{account:i,status:'confirmed',required,obligations:a.required,additionalReserves:extra,manualTarget:rule?.target||0,covered:Math.min(required,Math.max(0,confirmed)),gap,bankGap,bankAdjusted,registeredAdjusted:a.adjusted,unreconciled:bankAdjusted-a.adjusted,confirmedSurplus:eligible&&!restricted?Math.max(0,confirmed-required):0}];
  });
 }
 function profileReserveGuidance(data,config,day){

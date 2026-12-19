@@ -1,0 +1,44 @@
+name: Financial regression checks
+
+on:
+  push:
+    branches:
+      - fix/mobile-advice-goal-planner-20261219
+      - feature/integrated-mobile-banking-20261219
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'smart-finance.js'
+      - 'smart-dashboard.css'
+      - 'academic.css'
+      - 'tests/**'
+      - '.github/workflows/reserve-regressions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  financial-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run financial regression tests
+        run: node --test tests/reserve-regressions.test.cjs
+
+  mobile-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --prefix local-tests
+      - run: npx --prefix local-tests playwright install --with-deps chromium webkit
+      - name: Test mobile interface on isolated fixtures
+        run: node tests/mobile-ui.cjs
