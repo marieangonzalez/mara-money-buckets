@@ -1,0 +1,47 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {proposeAllocation,reserveEstimate,forecastCash} = require('../smart-finance.js');
+
+const account = (id, changes={}) => ({
+  id,rate:0,balance:0,target:null,required:0,priority:0,managed:false,...changes
+});
+
+test('reserve estimate subtracts paid and already reserved amounts once', () => {
+  assert.deepEqual(reserveEstimate({annual:220100,paid:31508,reserved:0,periods:10}),
+    {outstanding:188592,needed:188592,perPeriod:18860});
+  assert.deepEqual(reserveEstimate({annual:220100,paid:0,reserved:31508,periods:10}),
+    {outstanding:220100,needed:188592,perPeriod:18860});
+});
+
+test('allocation prioritizes obligations, without counting target and required twice', () => {
+  const result=proposeAllocation({income:100000,accounts:[
+    account('responsibilities',{rate:4200,balance:31508,target:220100,required:220100,priority:90}),
+    account('personal',{rate:5800,balance:0,priority:20})
+  ]});
+  assert.equal(result.rows[0].effectiveTarget,220100);
+  assert.equal(result.rows[0].allocated,100000);
+  assert.equal(result.rows[1].allocated,0);
+  assert.equal(result.retained,0);
+});
+
+test('partner-managed balances are not allocated as personal income', () => {
+  const result=proposeAllocation({income:10000,accounts:[
+    account('business',{rate:10000,priority:10}),
+    account('partner',{rate:0,balance:55000,managed:true})
+  ]});
+  assert.equal(result.rows[1].allocated,0);
+  assert.equal(result.rows[1].projected,55000);
+  assert.equal(result.rows[0].allocated,10000);
+});
+
+test('cash forecast does not treat future deposits as present money', () => {
+  const result=forecastCash({start:'2026-12-19',days:2,
+    accounts:[{id:'reg',balance:5000,protected:0,managed:false}],
+    events:[
+      {day:'2026-12-19',account:'reg',amount:-8000,kind:'bill',label:'Pago'},
+      {day:'2026-12-20',account:'reg',amount:10000,kind:'income',label:'Ingreso futuro'}
+    ]});
+  assert.equal(result.firstGap,'2026-12-19');
+  assert.equal(result.points[0].shortfall,3000);
+});
