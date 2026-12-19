@@ -5570,12 +5570,13 @@ function renderBucketBankEvidence(){
   if(fresh){const p=document.createElement('p');p.className='bucket-registered-mini';p.textContent='Registrado: '+money(Number(amount.dataset.registered));node.append(p);}
   if(g?.status==='protected')status('Fondos protegidos','neutral');
   else if(g&&g.status!=='confirmed')status('Reserva por verificar');
+  else if(g?.status==='confirmed'&&g.gap>0)status('Falta reservar '+money(g.gap));
   if(g?.status==='confirmed'&&g.required>0){
    const coverage=Math.max(0,Math.min(100,Math.floor(g.covered/g.required*100)));
    const box=document.createElement('div');box.className='bucket-reserve-mini';
    const caption=document.createElement('div');caption.className='bucket-reserve-label';const left=document.createElement('span'),right=document.createElement('strong');left.textContent='Progreso de reserva';right.textContent=coverage+'%';caption.append(left,right);
    const bar=document.createElement('progress');bar.max=100;bar.value=coverage;bar.setAttribute('aria-label','Reserva cubierta según banco y registros');
-   const foot=document.createElement('small');foot.textContent=money(g.covered)+' de '+money(g.required);box.append(caption,bar,foot);node.append(box);
+   const foot=document.createElement('small');foot.textContent=money(g.covered)+' de '+money(g.required)+(g.gap>0?' · Pendiente: '+money(g.gap):' · Meta cubierta');box.append(caption,bar,foot);node.append(box);
   }
   const rows=[['Saldo actual del banco',e.current===null?'No disponible':money(e.current)],['Disponible según el banco',e.available===null?'No disponible':money(e.available)],['Registrado hasta hoy',money(ledger[i])],['Diferencia (banco menos registro)',difference===null?'No disponible':money(difference)]];
   if(g?.status==='confirmed')rows.push(['Reserva objetivo',money(g.required)],['Por reservar según banco',money(g.bankGap)],['Por reservar según banco y registro',money(g.gap)],['Excedente elegible para evaluar',money(g.confirmedSurplus)]);
