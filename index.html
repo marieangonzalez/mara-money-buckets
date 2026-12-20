@@ -4329,12 +4329,16 @@ function bankPlanAction(status){
 }
 function renderBankDirectedPlan(data,plan){
  const panel=el('home-redistribution'),content=el('home-redistribution-content');
+ // Solo mostrar movimientos vinculados a obligaciones próximas; los excedentes de metas
+ // no prueban que el dinero sea transferible ni que exista una obligación pendiente.
+ const eligibleMoves=plan.moves.filter(m=>m.day);
+ if(!eligibleMoves.length){panel.hidden=true;panel.open=false;content.replaceChildren();el('home-redistribution-summary').textContent='';return;}
  panel.hidden=false;
- el('home-redistribution-summary').textContent=plan.proposed?' · '+money(plan.proposed)+' sugeridos':'';
+ el('home-redistribution-summary').textContent=' · '+money(sum(eligibleMoves.map(m=>m.amount)))+' por revisar';
  const next=bankPlanAction(plan.status),potential=sum([...plan.details.values()].map(a=>a.initial));
  content.innerHTML=
- (plan.moves.length?'<ul class="redistribution-list">'+plan.moves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+' · '+money(m.amount)+'</strong><p>'+(m.day?'Para pagos programados desde '+safe(m.day)+'.':'Para completar su meta por prioridad.')+' Después de toda la propuesta: '+safe(data.accounts[m.source])+' conserva '+money(m.sourceAfter)+' (reserva '+money(m.sourceFloor)+'); '+safe(data.accounts[m.destination])+' tendría '+money(m.destinationAfter)+' de '+money(m.destinationTarget)+'.</p></li>').join('')+'</ul>':'<p><strong>'+safe(bankPlanMessage(plan.status))+'</strong></p>'+(next?'<a href="'+next[0]+'" data-finance-link>'+next[1]+'</a>':'')+(potential&&next?'<p>Excedente potencial: '+money(potential)+' · no disponible para transferir hasta revisar.</p>':''))+
- (plan.before?'<p>'+(plan.moves.length?'Falta después de la propuesta: ':'Falta para completar tus metas: ')+'<strong>'+money(plan.after)+'</strong>.</p>':'')+
+ (eligibleMoves.length?'<ul class="redistribution-list">'+eligibleMoves.map(m=>'<li><strong>'+safe(data.accounts[m.source])+' → '+safe(data.accounts[m.destination])+' · '+money(m.amount)+'</strong><p>'+(m.day?'Para pagos programados desde '+safe(m.day)+'.':'Para completar su meta por prioridad.')+' Después de toda la propuesta: '+safe(data.accounts[m.source])+' conserva '+money(m.sourceAfter)+' (reserva '+money(m.sourceFloor)+'); '+safe(data.accounts[m.destination])+' tendría '+money(m.destinationAfter)+' de '+money(m.destinationTarget)+'.</p></li>').join('')+'</ul>':'<p><strong>'+safe(bankPlanMessage(plan.status))+'</strong></p>'+(next?'<a href="'+next[0]+'" data-finance-link>'+next[1]+'</a>':'')+(potential&&next?'<p>Excedente potencial: '+money(potential)+' · no disponible para transferir hasta revisar.</p>':''))+
+ (plan.before?'<p>'+(eligibleMoves.length?'Falta según el plan completo: ':'Falta para completar tus metas: ')+'<strong>'+money(plan.after)+'</strong>.</p>':'')+
  (plan.pending?'<p>'+money(plan.pending)+' pendientes de recibir: no se duplican ni se cuentan como saldo.</p>':'')+
  (plan.destinationNotes.length?'<p class="smart-muted">Algunos saldos no se pudieron verificar. <a href="#bank-connections" data-finance-link>Revisar bancos</a>.</p>':'')+
  '<details class="module-help"><summary>Cómo se calcula</summary><p>Usamos saldos recientes, metas, prioridades y transferencias pendientes. No movemos dinero automáticamente. Verifica los pagos y reservas antes de transferir.</p></details>';
