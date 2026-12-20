@@ -101,25 +101,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
     const r=e.getBoundingClientRect();
     return r.left>=0 && r.right<=innerWidth && e.querySelector('thead').getBoundingClientRect().height>1;
    }),true,'calendar table stays within viewport and retains its headings '+width);checks++;
-   assert.equal(await calendarTop.evaluate(e=>{
-    const name=e.querySelector('thead .bill-name-cell').getBoundingClientRect();
-    const category=e.querySelector('thead th:nth-child(3)').getBoundingClientRect();
-    return e.scrollLeft===0 && Math.abs(name.right-category.left)<=1;
-   }),true,'category begins after the pinned name before scrolling '+width);checks++;
-   if(width===320||width===1440)await calendarTop.screenshot({path:path.join(out,width+'-tabla-calendario.png')});
-   if(width<=768){
-    assert.equal(await calendarTop.evaluate(e=>e.scrollWidth>e.clientWidth),true,'table scrolls inside its wrapper '+width);checks++;
-    await calendarTop.focus();
-    await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(()=>document.querySelector('#bill-list .bill-scroll').scrollLeft>0);
+   if(width<=900){
+    assert.equal(await calendarTop.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true,'compact calendar has no horizontal scroll '+width);checks++;
+    assert.equal(await page.locator('#bill-list thead .bill-secondary-cell').first().isVisible(),false);checks++;
+    assert.equal(await page.locator('#bill-list tbody .bill-name-cell').first().isVisible(),true);checks++;
+   }else{
     assert.equal(await calendarTop.evaluate(e=>{
-     const left=e.getBoundingClientRect().left;
-     const checkbox=e.querySelector('tbody .bill-check-cell').getBoundingClientRect();
-     const name=e.querySelector('tbody .bill-name-cell').getBoundingClientRect();
-     return Math.abs(checkbox.left-left)<=2 && Math.abs(name.left-checkbox.right)<=2;
-    }),true,'checkbox and name stay pinned while scrolling '+width);checks++;
-    await calendarTop.evaluate(e=>e.scrollTo({left:0,behavior:'instant'}));
+     const name=e.querySelector('thead .bill-name-cell').getBoundingClientRect();
+     const category=e.querySelector('thead th:nth-child(3)').getBoundingClientRect();
+     return e.scrollLeft===0 && Math.abs(name.right-category.left)<=1;
+    }),true,'desktop category follows pinned name '+width);checks++;
    }
+   if(width===320||width===1440)await calendarTop.screenshot({path:path.join(out,width+'-tabla-calendario.png')});
+   assert.equal(await page.locator('#bill-filter').inputValue(),'pending');checks++;
+   await page.locator('#bill-filter').selectOption('all');
    assert.equal(await page.locator('#bill-list [data-bill-pay="paid"]').isChecked(),true);checks++;
    assert.equal(await page.locator('#bill-list [data-bill-pay="paid"]').isDisabled(),true);checks++;
    assert.equal(await page.locator('#bill-list [data-bill-pay="soon"]').isChecked(),false);checks++;
@@ -131,6 +126,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await billSearch.fill('Sin coincidencias de prueba');
    assert.equal(await page.locator('#bill-list .bill-empty').isVisible(),true);checks++;
    await billSearch.fill('');
+   await page.locator('#bill-extra-filters summary').click();
    const categoryFilter=page.locator('#bill-category-filter');
    const accountFilter=page.locator('#bill-account-filter');
    const defaultCategory=await categoryFilter.inputValue(),defaultAccount=await accountFilter.inputValue();
@@ -147,7 +143,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await sortByAmount.click();
    assert.equal(await sortByAmount.locator('..').getAttribute('aria-sort'),'descending');checks++;
    assert.deepEqual(await billNames(),['Factura vencida de ejemplo','Pago futuro de ejemplo','Inscripción de ejemplo','Internet de ejemplo']);checks++;
-   await page.locator('[data-bill-sort="due"]').click();
+   await page.locator('#bill-order').selectOption('due:asc');
    await calendarTop.evaluate(e=>{e.scrollLeft=0;});
    const billEditor=page.locator('#bill-editor');
    assert.equal(await billEditor.evaluate(e=>e.open),false,'calendar form starts collapsed '+width);checks++;
@@ -166,6 +162,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || './local-tests/node_mo
    await page.locator('#bill-cancel').click();
    assert.equal(await billEditor.evaluate(e=>!e.open && e.querySelector('summary')===document.activeElement),true);checks++;
    assert.equal(await page.locator('#bill-name').inputValue(),'');checks++;
+   await page.locator('[data-bill-detail="soon"] summary').click();
    await page.locator('[data-bill-edit="soon"]').click();
    assert.equal(await editorSummary.innerText(),'Editar responsabilidad económica');checks++;
    assert.equal(await page.locator('#bill-name').inputValue(),'Internet de ejemplo');checks++;

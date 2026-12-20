@@ -779,3 +779,54 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .report-trend-fill{height:100%;background:#754187;border-radius:10px}
 .report-trend-fill.out{background:#bf6f88}
 @media(max-width:350px){.report-trend-row{gap:4px;grid-template-columns:55px minmax(0,1fr) auto;font-size:.76rem}}
+
+/* Responsibilities: one usable table with an adaptive layout, not duplicate controls. */
+.bill-list-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px}
+.bill-list-heading h4{margin:0}
+.bill-list-heading a{font-size:.85rem;min-height:44px;display:inline-flex;align-items:center}
+.bill-toolbar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;align-items:end}
+.bill-toolbar label{min-width:0;margin:0}
+.bill-extra-filters{grid-column:1/-1;margin:0;padding:6px 10px}
+.bill-extra-filters summary{min-height:40px;display:flex;align-items:center}
+.bill-filter-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.bill-filter-status{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;margin:4px 0 8px;font-size:.8rem;color:#665171}
+.bill-filter-status button{min-height:44px;margin:0;font-size:.8rem}
+.bill-filter-status button[hidden]{display:none!important}
+.bill-row-detail{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.bill-row-detail summary{min-height:44px;display:flex;align-items:center;font-size:.85rem;color:#643578;cursor:pointer}
+.bill-mobile-meta,.bill-mobile-label{display:none}
+.bill-row-detail .bill-actions{padding-bottom:4px}
+.bill-row-detail .bill-actions button{min-height:44px}
+@media(max-width:900px){
+ #bill-calendar #bill-table-hint{display:none}
+ #bill-list .bill-scroll{overflow-x:visible;scroll-padding:0}
+ #bill-list .bill-table{display:block;min-width:0;width:100%;table-layout:auto}
+ #bill-list .bill-table :is(thead,tbody){display:block}
+ #bill-list .bill-table tr{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(82px,30%);grid-template-areas:"pay name amount" "pay due status" "details details details";align-items:start;border-bottom:1px solid var(--bill-border)}
+ #bill-list .bill-table tr:last-child{border-bottom:0}
+ #bill-list .bill-table thead tr{grid-template-areas:"pay name amount"}
+ #bill-list .bill-table :is(th,td){min-width:0;width:auto;border:0;padding:6px 7px;position:static;box-shadow:none;text-align:start}
+ #bill-list .bill-table .bill-check-cell{grid-area:pay;display:grid;place-items:center;padding:4px;align-self:stretch;width:auto}
+ #bill-list .bill-table tbody .bill-check-cell input{width:28px;height:28px}
+ #bill-list .bill-table .bill-name-cell{grid-area:name;width:auto;font-size:.94rem}
+ #bill-list .bill-table .bill-amount{grid-area:amount;text-align:right;font-size:.9rem;font-variant-numeric:tabular-nums}
+ #bill-list .bill-table .bill-due-cell{grid-area:due;font-size:.78rem}
+ #bill-list .bill-table .bill-status-cell{grid-area:status;text-align:right}
+ #bill-list .bill-table .bill-action-cell{grid-area:details;width:auto;padding:0 8px 4px 44px}
+ #bill-list .bill-table .bill-secondary-cell,#bill-list .bill-table thead :is(.bill-due-cell,.bill-status-cell,.bill-action-cell){display:none}
+ #bill-list .bill-table .bill-empty{grid-column:1/-1}
+ #bill-list .bill-status-chip{font-size:.72rem;padding:3px 6px;max-width:100%}
+ #bill-list .bill-last-paid{font-size:.72rem;overflow-wrap:anywhere}
+ #bill-list .bill-mobile-label{display:inline;font-size:.74rem;color:#665171}
+ #bill-list .bill-row-detail summary{min-height:44px;margin:0;padding:0}
+ #bill-list .bill-mobile-meta{display:block;font-size:.82rem;color:#665171}
+ #bill-list .bill-mobile-meta p{margin:3px 0;overflow-wrap:anywhere}
+}
+@media(max-width:400px){
+ #bill-list .bill-table tr{grid-template-columns:40px minmax(0,1fr) minmax(76px,30%)}
+ #bill-list .bill-table .bill-action-cell{padding-inline-start:40px}
+ #bill-list .bill-table .bill-check-cell input{width:25px;height:25px}
+ #bill-list .bill-table :is(th,td){padding-inline:5px}
+}
+.bill-extra-filters summary::after,.bill-row-detail summary::after{content:'›';margin-inline-start:auto;padding-inline-start:6px;font-size:1.1rem;line-height:1}
+.bill-extra-filters[open]>summary::after,.bill-row-detail[open]>summary::after{transform:rotate(90deg)}

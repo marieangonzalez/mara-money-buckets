@@ -773,10 +773,10 @@ body.cloud-locked #home-overview { display:none; }
   <h3 id="bill-calendar-title">Mis responsabilidades económicas</h3>
 </div>
 <ul id="bill-metrics" class="bill-metrics" aria-label="Resumen financiero del calendario">
-  <li class="bill-metric"><span>Pendiente del mes</span><strong id="bill-metric-pending">—</strong><small>Incluye vencidos anteriores</small></li>
-  <li class="bill-metric"><span>Pagado del mes</span><strong id="bill-metric-paid">—</strong></li>
-  <li class="bill-metric"><span>Próximos 7 días</span><strong id="bill-metric-upcoming">—</strong><small>Incluye hoy</small></li>
-  <li class="bill-metric bill-metric-reserve"><span>Falta reservar</span><strong id="bill-metric-shortfall">—</strong><small>Pagos propios del mes, incluidos los vencidos</small></li>
+  <li class="bill-metric"><span>Pendiente del mes · todas</span><strong id="bill-metric-pending">—</strong><small>Incluye vencidos anteriores</small></li>
+  <li class="bill-metric"><span>Pagado del mes · todas</span><strong id="bill-metric-paid">—</strong></li>
+  <li class="bill-metric"><span>Próximos 7 días · todas</span><strong id="bill-metric-upcoming">—</strong><small>Incluye hoy</small></li>
+  <li class="bill-metric bill-metric-reserve"><span>Falta reservar · propios</span><strong id="bill-metric-shortfall">—</strong><small>Pagos propios del mes, incluidos los vencidos</small></li>
 </ul>
 <details id="bill-funding-details" class="spaced">
   <summary>Ver cobertura por cuenta</summary>
@@ -839,29 +839,31 @@ body.cloud-locked #home-overview { display:none; }
 <p id="budget-link-context"></p><label>Gasto registrado<select id="budget-link-expense" required></select></label><p class="muted">Solo cambia la clasificación. No se vuelve a descontar del saldo.</p>
 <div class="actions"><button type="submit">Guardar clasificación</button><button type="button" class="secondary" id="budget-link-cancel">Cancelar</button></div><p id="budget-link-error" role="alert"></p></form>
 </dialog>
-<h4 id="bill-table-title">Responsabilidades programadas</h4>
+<div class="bill-list-heading"><h4 id="bill-table-title">Responsabilidades programadas</h4><a href="#bill-history-details" id="bill-history-shortcut" data-finance-link>Ver pagos realizados</a></div>
 <div class="bill-toolbar">
   <label>Buscar <input id="bill-search" type="search" placeholder="Nombre o categoría" maxlength="100" autocomplete="off"></label>
-  <label>Estado <select id="bill-filter"><option value="all">Todas</option><option value="pending">Todas sin pagar</option><option value="later">Pendientes a más de 7 días</option><option value="soon">Por vencer</option><option value="overdue">Vencidas</option><option value="paid">Pagadas</option></select></label>
+  <label>Estado <select id="bill-filter"><option value="pending" selected>Pendientes</option><option value="all">Todas</option><option value="later">Pendientes a más de 7 días</option><option value="soon">Por vencer</option><option value="overdue">Vencidas</option><option value="paid">Completadas sin otro vencimiento</option></select></label>
+  <details id="bill-extra-filters" class="bill-extra-filters"><summary>Más filtros</summary><div class="bill-filter-fields">
   <label>Categoría <select id="bill-category-filter"><option value="">Todas</option></select></label>
-  <label>Cuenta bancaria <select id="bill-account-filter"><option value="">Todas</option></select></label>
+  <label>Cuenta bancaria <select id="bill-account-filter"><option value="">Todas</option></select></label><label>Orden <select id="bill-order"><option value="due:asc">Vencimiento (próximos primero)</option><option value="due:desc">Vencimiento (lejanos primero)</option><option value="amount:asc">Cantidad (menor primero)</option><option value="amount:desc">Cantidad (mayor primero)</option><option value="category:asc">Categoría (A–Z)</option><option value="category:desc">Categoría (Z–A)</option></select></label></div></details>
 </div>
+<div class="bill-filter-status"><span id="bill-result-count" role="status" aria-live="polite"></span><button type="button" class="secondary" id="bill-clear-filters" hidden>Restablecer filtros</button></div>
 <div id="bill-list">
   <p id="bill-table-hint" class="bill-scroll-hint muted">Desplaza la tabla para ver más columnas.</p>
   <div class="bill-scroll" role="region" aria-labelledby="bill-table-title" tabindex="0">
-    <table class="bill-table" aria-labelledby="bill-table-title">
-      <thead><tr>
-        <th scope="col" class="bill-check-cell">Pago</th>
-        <th scope="col" class="bill-name-cell">Nombre</th>
-        <th scope="col"><button class="bill-sort" type="button" data-bill-sort="category">Categoría</button></th>
-        <th scope="col">Cuenta bancaria</th>
-        <th scope="col">Frecuencia</th>
-        <th scope="col" aria-sort="ascending"><button class="bill-sort" type="button" data-bill-sort="due">Vencimiento</button></th>
-        <th scope="col" class="bill-amount"><button class="bill-sort" type="button" data-bill-sort="amount">Cantidad</button></th>
-        <th scope="col">Estado</th>
-        <th scope="col">Acciones</th>
+    <table role="table" class="bill-table" aria-labelledby="bill-table-title">
+      <thead role="rowgroup"><tr role="row">
+        <th role="columnheader" scope="col" class="bill-check-cell">Pago</th>
+        <th role="columnheader" scope="col" class="bill-name-cell">Nombre</th>
+        <th role="columnheader" scope="col" class="bill-secondary-cell"><button class="bill-sort" type="button" data-bill-sort="category">Categoría</button></th>
+        <th role="columnheader" scope="col" class="bill-secondary-cell">Cuenta bancaria</th>
+        <th role="columnheader" scope="col" class="bill-secondary-cell">Frecuencia</th>
+        <th role="columnheader" scope="col" class="bill-due-cell" aria-sort="ascending"><button class="bill-sort" type="button" data-bill-sort="due">Vencimiento</button></th>
+        <th role="columnheader" scope="col" class="bill-amount"><button class="bill-sort" type="button" data-bill-sort="amount">Cantidad</button></th>
+        <th role="columnheader" scope="col" class="bill-status-cell">Estado</th>
+        <th role="columnheader" scope="col" class="bill-action-cell">Acciones</th>
       </tr></thead>
-      <tbody id="bill-rows"></tbody>
+      <tbody role="rowgroup" id="bill-rows"></tbody>
     </table>
   </div>
 </div>
@@ -2939,7 +2941,7 @@ function cloudLock() {
   for (const value of el('bill-metrics').querySelectorAll('strong')) value.textContent='—';
   for (const scroll of el('bill-calendar').querySelectorAll('.bill-scroll')) scroll.scrollLeft=0;
   el('bill-horizon').value='30';
-  el('bill-filter').value='all';
+  el('bill-filter').value='pending';el('bill-order').value='due:asc';el('bill-extra-filters').open=false;el('bill-result-count').textContent='';el('bill-clear-filters').hidden=true;
   billSort={field:'due',direction:'asc'};
   for (const id of ['entry','expense','manual-transfer','report-form','edit-bank','reset-form']) el(id).reset();
   el('income-business-options').open=false;el('expense-business-options').open=false;resetFinancialPages();
@@ -4994,6 +4996,7 @@ function renderBillAccounts(selected=el('bill-account').value) {
   account.value=indices.includes(Number(selected))?selected:'';
 }
 const billStatusLabels={paid:'Pagado',overdue:'Vencido',soon:'Por vencer',later:'Pendiente'};
+const billDisplayAmount=b=>b.due?billRemaining(b):b.amount;
 const billDateMarkup=day=>'<time datetime="'+safe(day)+'">'+safe(day)+'</time>';
 function renderBillRows() {
   if (!ready) return;
@@ -5002,30 +5005,33 @@ function renderBillRows() {
     query:el('bill-search').value,status:el('bill-filter').value,
     category:el('bill-category-filter').value,account:el('bill-account-filter').value
   };
-  const rows=billRows(bills,today,filters,billSort);
+  const rows=billRows(bills,today,filters,billSort);if(billSort.field==='amount')rows.sort((a,b)=>(billSort.direction==='desc'?-1:1)*(billDisplayAmount(a)-billDisplayAmount(b)));el('bill-order').value=billSort.field+':'+billSort.direction;
   for (const button of el('bill-list').querySelectorAll('[data-bill-sort]')) {
     const header=button.closest('th');
     if (button.dataset.billSort===billSort.field) header.setAttribute('aria-sort',billSort.direction==='asc'?'ascending':'descending');
     else header.removeAttribute('aria-sort');
   }
-  const empty=bills.length?'Ninguna responsabilidad coincide con los filtros.':'Todavía no tienes pagos programados.';
+  const open=new Set([...el('bill-rows').querySelectorAll('details[open][data-bill-detail]')].map(x=>x.dataset.billDetail));
+  el('bill-result-count').textContent=rows.length+' de '+bills.length+' responsabilidades';
+  el('bill-clear-filters').hidden=!filters.query&&filters.status==='pending'&&!filters.category&&!filters.account&&billSort.field==='due'&&billSort.direction==='asc';
+  const empty=bills.length?(filters.status==='pending'&&!filters.query&&!filters.category&&!filters.account?'No hay responsabilidades pendientes. Consulta los pagos realizados.':'Ninguna responsabilidad coincide con los filtros.'):'Todavía no tienes pagos programados.';
   el('bill-rows').innerHTML=rows.length?rows.map(bill=>{
     const id=safe(bill.id),name=safe(bill.name),status=billStatus(bill,today);
-    return `<tr>
-      <td class="bill-check-cell"><input type="checkbox" aria-label="${bill.due?'Marcar como pagada: ':'Pagada: '}${name}" data-bill-pay="${id}" data-bill-due="${bill.due??''}"${bill.due?'':' checked disabled'}></td>
-      <th scope="row" class="bill-name-cell"><span class="bill-name-text">${name}</span></th>
-      <td>${safe(bill.category||'Sin categoría')}</td>
-      <td>${safe(billAccountName(bill.account))}</td>
-      <td>${billLabels[bill.frequency]}</td>
-      <td>${bill.due?billDateMarkup(bill.due):'—'}</td>
-      <td class="bill-amount">${money(bill.due?billRemaining(bill):bill.amount)}${billPaidPart(bill)?`<small class="bill-last-paid">Abonado: ${money(billPaidPart(bill))} de ${money(bill.amount)}</small>`:''}</td>
-      <td><span class="bill-status-chip bill-status-${status==='later'?'pending':status}">${billStatusLabels[status]}</span>${bill.lastPaid?`<small class="bill-last-paid">Último pago ${billDateMarkup(bill.lastPaid.day)}</small>`:''}</td>
-      <td><div class="bill-actions">
+    return `<tr role="row">
+      <td role="cell" class="bill-check-cell"><input type="checkbox" aria-label="${bill.due?'Marcar como pagada: ':'Pagada: '}${name}" data-bill-pay="${id}" data-bill-due="${bill.due??''}"${bill.due?'':' checked disabled'}></td>
+      <th role="rowheader" scope="row" class="bill-name-cell"><span class="bill-name-text">${name}</span></th>
+      <td role="cell" class="bill-secondary-cell">${safe(bill.category||'Sin categoría')}</td>
+      <td role="cell" class="bill-secondary-cell">${safe(billAccountName(bill.account))}</td>
+      <td role="cell" class="bill-secondary-cell">${billLabels[bill.frequency]}</td>
+      <td role="cell" class="bill-due-cell"><span class="bill-mobile-label">Vence: </span>${bill.due?billDateMarkup(bill.due):'—'}</td>
+      <td role="cell" class="bill-amount">${money(billDisplayAmount(bill))}${billPaidPart(bill)?`<small class="bill-last-paid">Abonado: ${money(billPaidPart(bill))} de ${money(bill.amount)}</small>`:''}</td>
+      <td role="cell" class="bill-status-cell"><span class="bill-status-chip bill-status-${status==='later'?'pending':status}">${billStatusLabels[status]}</span>${bill.lastPaid?`<small class="bill-last-paid">Último pago ${billDateMarkup(bill.lastPaid.day)}</small>`:''}</td>
+      <td role="cell" class="bill-action-cell"><details class="bill-row-detail" data-bill-detail="${id}"${open.has(bill.id)?' open':''}><summary aria-label="Detalles de ${name}">Detalles</summary><div class="bill-mobile-meta"><p>Cuenta: ${safe(billAccountName(bill.account))}</p><p>Frecuencia: ${billLabels[bill.frequency]}</p><p>Categoría: ${safe(bill.category||'Sin categoría')}</p></div><div class="bill-actions">
         <button type="button" class="secondary" data-bill-edit="${id}" aria-label="Editar ${name}">Editar</button>
         <button type="button" class="secondary" data-bill-remove="${id}" aria-label="Eliminar ${name}">Eliminar</button>
-      </div></td>
+      </div></details></td>
     </tr>`;
-  }).join(''):'<tr><td colspan="9" class="bill-empty">'+empty+'</td></tr>';
+  }).join(''):'<tr role="row"><td role="cell" colspan="9" class="bill-empty">'+empty+'</td></tr>';
 }
 function renderBillHistory() {
   if (!ready) return;
@@ -5356,7 +5362,7 @@ function renderBills(posted) {
   const monthDays=(Date.parse(shiftBillMonth(today,0,31))-Date.parse(today))/86400000;
   const monthCoverage=paymentCoverage(state,today,monthDays,bank,dash);
   el('bill-metric-shortfall').textContent=money(monthCoverage.confirmedGap)+(monthCoverage.unverified?' + por verificar':'');
-  el('bill-summary').textContent='Pagos propios hasta '+coverage.until+': '+money(coverage.total)+' · Faltan '+money(coverage.confirmedGap)+(coverage.manual?' (según banco y/o registros)':' (según saldos verificados)')+(coverage.unverified?' · '+money(coverage.unverified)+' por verificar':'');
+  el('bill-summary').textContent='Pagos propios hasta '+coverage.until+': '+money(coverage.total)+' · '+money(coverage.confirmedGap)+' por cubrir según los datos actuales'+(coverage.unverified?' · '+money(coverage.unverified)+' por verificar':'')+(coverage.accounts.some(a=>a.source==='unassigned')?' · Hay pagos sin cuenta activa':'')+'.';
   el('bill-funding').innerHTML=coverage.accounts.length?`<div class="bill-scroll" tabindex="0" role="region" aria-label="Cobertura por cuenta">
     <table class="bill-table bill-funding-table" aria-label="Cobertura por cuenta">
       <thead><tr><th scope="col">Cuenta bancaria</th><th scope="col" class="bill-amount">Pendiente</th><th scope="col" class="bill-amount">Para pagos</th><th scope="col" class="bill-amount">Falta reservar</th></tr></thead>
@@ -5372,8 +5378,12 @@ function renderBills(posted) {
   renderBillPlanning();
 }
 el('bill-search').addEventListener('input',renderBillRows);
+el('bill-history-shortcut').onclick=()=>{el('bill-history-details').open=true;};
+el('bill-clear-filters').onclick=()=>{el('bill-search').value='';el('bill-filter').value='pending';el('bill-category-filter').value='';el('bill-account-filter').value='';billSort={field:'due',direction:'asc'};renderBillRows();};
+
 for(const id of ['bill-filter','bill-category-filter','bill-account-filter']) el(id).addEventListener('change',renderBillRows);
 for(const id of ['bill-history-month','bill-history-year']) el(id).addEventListener('change',renderBillHistory);
+el('bill-order').addEventListener('change',()=>{const [field,direction]=el('bill-order').value.split(':');billSort={field,direction};renderBillRows();});
 el('bill-horizon').addEventListener('change',()=>renderBills());
 el('bill-list').querySelector('thead').addEventListener('click',event=>{
   const button=event.target.closest('[data-bill-sort]');
