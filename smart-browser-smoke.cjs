@@ -506,7 +506,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       const before=JSON.stringify(data);
       const overview={confirmedGap:12345,unverified:200,total:12545,personal:null};
       const evidence=finance101Evidence(data,day,d,overview,null,null);
-      const bank={now:Date.now(),items:[{id:'test',status:'connected',transactions_synced_at:new Date().toISOString(),accounts:[{type:'depository',bucket:d.accounts[0].account,account_id:'test-own'}],transactions:[{transaction_id:'tx-1',account_id:'test-own',date:day},{transaction_id:'tx-1',account_id:'test-own',date:day},{transaction_id:'tx-2',account_id:'test-own',date:day,pending:true},{transaction_id:'tx-other',account_id:'unlinked',date:day}]}]};
+      const now=Date.now();const bank={now,items:[{id:'test',status:'connected',transactions_synced_at:new Date(now-1000).toISOString(),accounts:[{type:'depository',bucket:d.accounts[0].account,account_id:'test-own'}],transactions:[{transaction_id:'tx-1',account_id:'test-own',date:day},{transaction_id:'tx-1',account_id:'test-own',date:day},{transaction_id:'tx-2',account_id:'test-own',date:day,pending:true},{transaction_id:'tx-other',account_id:'unlinked',date:day}]}]};
       const moves=finance101Evidence(data,day,d,overview,bank,null);
       return {recommendation:evidence.recommendation,payments:evidence.rows.pagos,movements:moves.rows.movimientos,unchanged:before===JSON.stringify(data)};
     });
