@@ -312,3 +312,21 @@ test('bank calendar reconciliation rejects duplicate hints and inventory expense
  assert.equal(valid.next.expenses.length,1);
  assert.equal(valid.next.expenses[0].billPayment.id,'rent');
 });
+
+test('multiple reserves linked to one bill subtract its forecast only once', () => {
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=html.indexOf('function subBucketExtra(');
+ const end=html.indexOf('\nfunction subBucketPosition(',begin);
+ assert.ok(begin>=0&&end>begin,'Expected sub-bucket reserve helper');
+ const extra=new Function('sum',html.slice(begin,end)+';return subBucketExtra;')(values=>values.reduce((a,b)=>a+b,0));
+ const data={subBuckets:[
+  {account:0,bill:'rent',reserved:8000,target:8000},
+  {account:0,bill:'rent',reserved:7000,target:7000},
+  {account:0,bill:null,reserved:2000,target:5000}
+ ]};
+ const forecast=[{bill:{id:'rent',account:0},required:10000}];
+ assert.equal(extra(data,0,forecast,false),7000,'Only one $100 bill offset applies to combined $150 linked reserves');
+ assert.equal(extra(data,0,forecast,true),10000,'Unlinked target remains protected');
+ assert.equal(extra(data,0,[],false),17000,'All reserves remain protected without forecast');
+ assert.equal(extra(data,1,forecast,false),0,'Reserves do not leak into another account');
+});
