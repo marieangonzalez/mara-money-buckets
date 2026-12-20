@@ -5089,8 +5089,13 @@ function recurringReserveProjection(data,today){
    const occurrences=Math.max(1,billOccurrencesThrough(b,today));
    const pending=billRequired(b,occurrences);
    const days=Math.max(0,Math.round((Date.parse(b.due)-Date.parse(today))/86400000));
+   const linked=(data.subBuckets||[]).find(s=>s.bill===b.id&&s.account===b.account);
+   const reserved=Math.min(pending,linked?.reserved||0),remaining=pending-reserved;
+   const eligible=boundedInt(b.account,0,data.accounts.length-1)&&!data.removedAccounts?.includes(b.account)&&!isManaged(data,b.account)&&!isIvu(data,b.account)&&!b.id.startsWith('payroll-');
    return {id:b.id,name:b.name,account:b.account,due:b.due,days,pending,amount:b.amount,frequency:b.frequency,
-    monthly:Math.ceil(b.amount*billPeriods[b.frequency]/12),daily:days?Math.ceil(pending/days):null};
+    reserved,remaining,linked:linked?.id||null,eligible,
+    monthly:Math.ceil(b.amount*billPeriods[b.frequency]/12),daily:days?Math.ceil(remaining/days):null,
+    weekly:days?Math.ceil(remaining*Math.min(7,days)/days):null};
   }).sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id));
 }
 function reserveContributionProposal(data,today){
@@ -5117,7 +5122,7 @@ function resetReservePlan(){
 function renderReservePlan(){
  resetReservePlan();
  const rows=recurringReserveProjection(state,localDay());
- el('reserve-plan-schedule').innerHTML=rows.length?rows.map(r=>'<div class="note"><strong>'+safe(r.name)+'</strong> · '+safe(billAccountName(r.account))+'<p>'+safe(billLabels[r.frequency])+' · '+money(r.amount)+' · Próxima fecha: '+safe(r.due)+'</p><p>'+ (r.days?'Pendiente previsto: '+money(r.pending)+' · '+money(r.daily)+' por día calendario hasta esa fecha':'Previsto para hoy o vencido: '+money(r.pending))+'</p><p class="muted">Promedio mensual: '+money(r.monthly)+' (antes de descontar aportaciones existentes).</p></div>').join(''):'<p class="muted">No hay reservas recurrentes identificadas en el calendario.</p>';
+  el('reserve-plan-schedule').innerHTML=rows.length?rows.map(r=>'<div class="note"><strong>'+safe(r.name)+'</strong> · '+safe(billAccountName(r.account))+'<p>'+safe(billLabels[r.frequency])+' · '+money(r.amount)+' · Próxima fecha: '+safe(r.due)+'</p><p>Compromiso pendiente: '+money(r.pending)+' · Apartado virtual nominal: '+money(r.reserved)+'</p><p><strong>Por apartar: '+money(r.remaining)+'</strong>'+ (r.days?' · '+money(r.weekly)+' para los próximos '+Math.min(7,r.days)+' días ('+money(r.daily)+'/día calendario)':' · Revisa el vencimiento y la cobertura del saldo')+'</p><p class="muted">Promedio mensual: '+money(r.monthly)+'. El apartado no confirma saldo bancario ni pago; revísalo al cerrar cada vencimiento.</p>'+ (ready&&r.eligible?'<button type="button" class="secondary" data-reserve-bill="'+safe(r.id)+'">'+(r.linked?'Revisar apartado vinculado':'Crear apartado vinculado')+'</button>':'')+'</div>').join(''):'<p class="muted">No hay reservas recurrentes identificadas en el calendario.</p>';
  el('reserve-plan-preview').disabled=!ready||!state.subBuckets.some(x=>x.bill===null&&x.target>x.reserved);
 }
 el('reserve-plan-preview').onclick=()=>{
@@ -8730,7 +8735,23 @@ function subRefresh(id=''){
 function subSave(next,id,message){
  if(save(next)){render();subRefresh(id);el('sub-message').textContent=message;}else el('sub-message').textContent=el('status').textContent;
 }
-el('sub-open').addEventListener('click',()=>{if(!ready)return;subEpoch=cloudEpoch;el('sub-form').reset();el('sub-adjust-form').reset();el('sub-account').innerHTML=options(subEligible());el('sub-message').textContent='';subRefresh();el('sub-modal').showModal();});
+function openSubBucketEditor(reserveBill=null){
+ if(!ready||el('sub-modal').open)return;
+ const b=reserveBill?recurringReserveProjection(state,localDay()).find(r=>r.id===reserveBill&&r.eligible):null;
+ if(reserveBill&&!b)return;
+ subEpoch=cloudEpoch;el('sub-form').reset();el('sub-adjust-form').reset();el('sub-account').innerHTML=options(subEligible());el('sub-message').textContent='';
+ if(b)el('sub-account').value=String(b.account);
+ subRefresh(b?.linked||'');
+ if(b&&!b.linked){
+  el('sub-name').value=b.name.slice(0,65);el('sub-target').value=smartDollars(b.amount);el('sub-bill').value=b.id;
+  el('sub-message').textContent='Confirma el apartado para mantener el vencimiento original sin duplicarlo. Se creará vacío; añade aportaciones solo cuando haya dinero disponible.';
+ }
+ el('sub-modal').showModal();
+}
+el('sub-open').addEventListener('click',()=>openSubBucketEditor());
+el('reserve-plan-schedule').addEventListener('click',event=>{
+ const b=event.target.closest('[data-reserve-bill]');if(b)openSubBucketEditor(b.dataset.reserveBill);
+});
 for(const id of ['sub-close','sub-cancel'])el(id).addEventListener('click',()=>{subInvalidate();el('sub-modal').close();});
 el('sub-account').addEventListener('change',()=>subRefresh());el('sub-select').addEventListener('change',()=>subFill(el('sub-select').value));
 el('sub-form').addEventListener('input',subInvalidate);
