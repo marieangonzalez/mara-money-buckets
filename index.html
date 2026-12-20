@@ -873,7 +873,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Fecha real del pago <input id="bill-pay-day" type="date" required></label>
 <label>Importe realmente pagado ($) <input id="bill-pay-amount" inputmode="decimal" required></label>
 <label id="bill-pay-adjustment" hidden><input type="checkbox" id="bill-pay-settle"> El importe real liquida todo este vencimiento (no queda saldo pendiente)</label>
-<label>Cómo registrarlo <select id="bill-pay-match" required></select></label>
+<label>¿Ya anotaste este pago en Mara Money? <select id="bill-pay-match" required></select></label>
 <p id="bill-pay-preview" role="status" aria-live="polite"></p>
 <div class="actions"><button type="submit">Confirmar pago</button><button type="button" id="bill-pay-cancel" class="secondary">Cancelar</button></div>
 <p id="bill-pay-error" role="alert"></p></form></dialog>
@@ -5454,7 +5454,7 @@ function updateBillPayOptions(){
  select.replaceChildren();
  const add=(v,t,disabled=false)=>{const o=document.createElement('option');o.value=v;o.textContent=t;o.disabled=disabled;select.append(o);};
  add('','Selecciona…',true);
- if(!candidates.length)add('new','Registrar pago y descontar '+money(amount||0));
+ if(!candidates.length)add('new','No · anotar el pago y descontar '+money(amount||0));
  else add('new-distinct','Es otro pago distinto — registrar una nueva salida');
  for(const c of candidates){const eligible=c.eligible&&(!historical||c.expense.day===bill.day);add(String(c.index),c.expense.day+' · '+c.expense.note+' · '+money(c.expense.amount)+(eligible?' (ya anotado)':' (no disponible para vincular)'),!eligible);}
  select.value=[...select.options].some(o=>o.value===prev&&!o.disabled)?prev:!candidates.length?'new':'';
@@ -5462,7 +5462,8 @@ function updateBillPayOptions(){
  el('bill-pay-adjustment').hidden=historical||amount===remaining||!(amount>0);
  if(el('bill-pay-adjustment').hidden)adjust.checked=false;
  const result=historical?'No cambia el calendario. ':amount<remaining&&!adjust.checked&&amount>0?'Abono: quedarán '+money(remaining-amount)+' pendientes para '+bill.due+'. ':amount>remaining&&!adjust.checked?'Confirma si el importe real liquida este vencimiento. ':amount!==remaining&&adjust.checked?'El importe real liquidará este vencimiento. ':'';
- el('bill-pay-preview').textContent=result+(candidates.length?'Hay gastos similares. Vincula el correspondiente para no volver a descontarlo; si no coincide, revisa tus gastos antes de confirmar.':'Se registrará la salida en '+state.accounts[bill.account]+'. No se moverá dinero en el banco.');
+ const impact=select.value.startsWith('new')?'Se descontará '+money(amount||0)+' del saldo anotado en '+state.accounts[bill.account]+'.':select.value?'Se vinculará el gasto existente. No se descontará nuevamente.':'Hay gastos similares. Selecciona el pago que ya anotaste para evitar un descuento duplicado.';
+ el('bill-pay-preview').textContent=result+impact+' No se moverá dinero real ni se modificará el saldo informado por tu banco.';
 }
 function openBillPay(bill,historical=false){
  if(bill.account===null||state.removedAccounts?.includes(bill.account)||isManaged(state,bill.account)||isIvu(state,bill.account)){el('bill-status').textContent='Asigna una cuenta propia activa a esta responsabilidad antes de pagar.';return;}
@@ -5470,6 +5471,7 @@ function openBillPay(bill,historical=false){
  el('bill-pay-day').value=historical?bill.day:localDay();el('bill-pay-day').max=localDay();el('bill-pay-amount').value=((historical?bill.amount:billRemaining(bill))/100).toFixed(2);el('bill-pay-day').readOnly=historical;el('bill-pay-amount').readOnly=historical;
  el('bill-pay-match').replaceChildren();el('bill-pay-error').textContent='';updateBillPayOptions();el('bill-pay-dialog').showModal();
 }
+el('bill-pay-match').addEventListener('change',updateBillPayOptions);
 el('bill-pay-cancel').onclick=closeBillPay;
 el('bill-pay-dialog').addEventListener('close',()=>{billPayDraft=null;});
 for(const id of ['bill-pay-day','bill-pay-amount','bill-pay-settle'])el(id).addEventListener('input',()=>{if(id==='bill-pay-amount')el('bill-pay-settle').checked=false;updateBillPayOptions();});
