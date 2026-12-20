@@ -143,7 +143,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#pace-daily').fill('250');
     for(const day of [2,3,4,5,6])await page.locator('#pace-form input[value="'+day+'"]').check();
     await page.locator('#pace-form button[type=submit]').click();
-    await page.waitForFunction(()=>/1,250/.test(document.getElementById('pace-summary').textContent));
+    await page.waitForFunction(()=>/1,250/.test(document.getElementById('pace-summary').textContent)).catch(async error=>{
+      const diagnostic=await page.evaluate(()=>({daily:el('pace-daily').value,valid:el('pace-form').checkValidity(),weekdays:[...el('pace-form').querySelectorAll('input:checked')].map(e=>e.value),status:el('pace-status').textContent,summary:el('pace-summary').textContent,ready,ownerMatches:paceOwner===cloudUser?.id}));
+      throw Error(error.message+' · isolated pace fixture: '+JSON.stringify(diagnostic));
+    });
     assert.match(await page.locator('#pace-summary').innerText(),/1,250/);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),paceBefore,'Saving pace must not change financial records');
     await page.locator('#pace-clear').click();
