@@ -87,6 +87,19 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await page.locator('#budget-link-context').innerText(),/No hay gastos elegibles/);
     await page.locator('#budget-link-cancel').click();
 
+    await page.evaluate(()=>{
+      const day=localDay(),due=shiftBillDay(day,7);
+      state=validate({...state,bills:[{id:'reserve-home-fixture',name:'Reserva hogar',account:1,amount:42400,due,anchor:Number(due.slice(8)),frequency:'biweekly',lastPaid:null}],opening:state.accounts.map(()=>200000),subBuckets:[{id:'reserve-fixture',name:'Viajes',account:1,target:5000,reserved:0,priority:50,bill:null}]});render();
+    });
+    const reserveBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#reserve-plan summary').click();
+    assert.match(await page.locator('#reserve-plan-schedule').innerText(),/Reserva hogar/);
+    assert.match(await page.locator('#reserve-plan-schedule').innerText(),/por día calendario/);
+    await page.locator('#reserve-plan-preview').click();
+    assert.match(await page.locator('#reserve-plan-result').innerText(),/Viajes/);
+    assert.equal(await page.locator('#reserve-plan-apply').isVisible(),true);
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),reserveBefore);
+    await page.evaluate(()=>{el('reserve-plan').open=false;});
     await page.evaluate(()=>{state=window.planningFixture;delete window.planningFixture;el('bill-planning').open=false;render();history.replaceState(null,'','#inicio');showView();});
     assert.equal(await page.locator('#home-tools').count(),0);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);

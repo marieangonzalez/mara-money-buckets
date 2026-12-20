@@ -804,6 +804,14 @@ body.cloud-locked #home-overview { display:none; }
 <div id="budget-list"></div>
 <button id="budget-add" type="button" class="secondary">Añadir presupuesto</button>
 <h4>Mis apartados virtuales</h4><div id="bill-planning-reserves"></div>
+  <details id="reserve-plan" class="spaced">
+    <summary>Plan de aportaciones</summary>
+    <p class="muted">Estima cuánto separar para tus próximas reservas sin cambiar sus vencimientos. Las aportaciones sugeridas no mueven dinero.</p>
+    <div id="reserve-plan-schedule"></div>
+    <button type="button" id="reserve-plan-preview" class="secondary">Revisar aportaciones disponibles</button>
+    <div id="reserve-plan-result" aria-live="polite"></div>
+    <button type="button" id="reserve-plan-apply" hidden>Confirmar apartados virtuales</button>
+  </details>
   <button type="button" id="bill-planning-open" class="secondary">Gestionar apartados</button>
 </details>
 <dialog id="bill-planning-dialog" class="goal-plan-modal" aria-labelledby="bill-planning-title">
@@ -2911,7 +2919,7 @@ function cloudLock() {
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
   closeBudgetEditor();closeBudgetLink();el('budget-list').replaceChildren();el('expense-budget').replaceChildren(new Option('Sin presupuesto',''));el('expense-budget-field').hidden=true;
-  closeBillPlanning();el('bill-planning').open=false;el('bill-planning-review').replaceChildren();el('bill-planning-reserves').replaceChildren();
+  closeBillPlanning();resetReservePlan();el('reserve-plan').open=false;el('reserve-plan-schedule').replaceChildren();el('bill-planning').open=false;el('bill-planning-review').replaceChildren();el('bill-planning-reserves').replaceChildren();
   closeBillPay();el('bill-pay-form').reset();el('bill-pay-context').textContent='';el('bill-pay-preview').textContent='';el('bill-pay-error').textContent='';el('bill-pay-match').replaceChildren();el('expense-view').value='all';clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
   for (const id of ['bill-editor','bill-history-details','bill-funding-details']) el(id).open=false;
   for (const id of ['bill-search','bill-history-month']) el(id).value='';
@@ -4994,6 +5002,62 @@ function planBillToBudget(data,id,budget,today){
  return validate({...data,budgetSchema:1,budgets:[...(data.budgets||[]),budget],bills:data.bills.filter(x=>x.id!==id)});
 }
 let budgetDraft=null,budgetLinkDraft=null;
+// Recurring planning is a projection, not a new liability or a bank movement.
+function recurringReserveProjection(data,today){
+ if(!billDay(today))throw Error('Fecha de planificación inválida.');
+ return data.bills.filter(b=>b.due&&b.frequency!=='once'&&planningSuggestion(b)==='reserve')
+  .map(b=>{
+   const occurrences=Math.max(1,billOccurrencesThrough(b,today));
+   const pending=billRequired(b,occurrences);
+   const days=Math.max(0,Math.round((Date.parse(b.due)-Date.parse(today))/86400000));
+   return {id:b.id,name:b.name,account:b.account,due:b.due,days,pending,amount:b.amount,frequency:b.frequency,
+    monthly:Math.ceil(b.amount*billPeriods[b.frequency]/12),daily:days?Math.ceil(pending/days):null};
+  }).sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id));
+}
+function reserveContributionProposal(data,today){
+ if(!billDay(today))throw Error('Fecha de planificación inválida.');
+ if([...data.entries,...data.expenses,...data.manualTransfers].some(e=>!e.archived&&e.day>today))throw Error('Revisa los movimientos con fecha futura antes de calcular aportaciones.');
+ let next=data;const changes=[],gaps=[];
+ for(const account of data.accounts.keys()){
+  if(data.removedAccounts?.includes(account)||isManaged(data,account)||isIvu(data,account))continue;
+  const p=subBucketPosition(next,account,today);
+  if(p.gap){if(p.items.some(s=>s.bill===null&&s.target>s.reserved))gaps.push({account,gap:p.gap});continue;}
+  // Linked apartados still follow their own manual payment workflow.
+  for(const s of p.items.filter(s=>s.bill===null).sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
+   const now=subBucketPosition(next,account,today);
+   const amount=Math.max(0,Math.min(s.target-s.reserved,now.free));
+   if(amount){next=changeSubBucket(next,s.id,amount,today);changes.push({id:s.id,account,amount});}
+  }
+ }
+ return {next,changes,gaps};
+}
+let reservePlanTicket=null;
+function resetReservePlan(){
+ reservePlanTicket=null;el('reserve-plan-result').replaceChildren();el('reserve-plan-apply').hidden=true;
+}
+function renderReservePlan(){
+ resetReservePlan();
+ const rows=recurringReserveProjection(state,localDay());
+ el('reserve-plan-schedule').innerHTML=rows.length?rows.map(r=>'<div class="note"><strong>'+safe(r.name)+'</strong> · '+safe(billAccountName(r.account))+'<p>'+safe(billLabels[r.frequency])+' · '+money(r.amount)+' · Próxima fecha: '+safe(r.due)+'</p><p>'+ (r.days?'Pendiente previsto: '+money(r.pending)+' · '+money(r.daily)+' por día calendario hasta esa fecha':'Previsto para hoy o vencido: '+money(r.pending))+'</p><p class="muted">Promedio mensual: '+money(r.monthly)+' (antes de descontar aportaciones existentes).</p></div>').join(''):'<p class="muted">No hay reservas recurrentes identificadas en el calendario.</p>';
+ el('reserve-plan-preview').disabled=!ready||!state.subBuckets.some(x=>x.bill===null&&x.target>x.reserved);
+}
+el('reserve-plan-preview').onclick=()=>{
+ resetReservePlan();if(!ready||!cloudUser)return;
+ try{
+  const day=localDay(),r=reserveContributionProposal(state,day);
+  el('reserve-plan-result').innerHTML=(r.changes.length?r.changes.map(x=>'<p>'+safe(state.subBuckets.find(s=>s.id===x.id).name)+' · '+safe(billAccountName(x.account))+' <strong>+'+money(x.amount)+'</strong></p>').join(''):'<p>No hay margen registrado para completar apartados sin afectar los compromisos protegidos.</p>')+
+  r.gaps.map(x=>'<p class="note">'+safe(billAccountName(x.account))+' · Faltan '+money(x.gap)+' para cubrir compromisos y reservas existentes.</p>').join('')+
+  '<p class="muted">No incluye entradas pendientes, no libera apartados vinculados a facturas ni verifica el saldo bancario. Los límites de presupuestos son referencias, no efectivo apartado.</p>';
+  if(r.changes.length){reservePlanTicket={original:state,day,user:cloudUser.id,epoch:cloudEpoch,next:r.next};el('reserve-plan-apply').hidden=false;}
+ }catch(e){el('reserve-plan-result').textContent=e.message;}
+};
+el('reserve-plan-apply').onclick=()=>{
+ const t=reservePlanTicket;
+ if(!t||!ready||!cloudUser||state!==t.original||cloudUser.id!==t.user||cloudEpoch!==t.epoch||localDay()!==t.day){resetReservePlan();el('reserve-plan-result').textContent='Los datos cambiaron. Revisa la propuesta nuevamente.';return;}
+ if(!confirm('¿Confirmar los apartados virtuales propuestos sin transferir dinero ni registrar pagos?'))return;
+ if(!save(t.next)){el('reserve-plan-result').textContent='No se pudo guardar. Revisa la sincronización.';return;}
+ render();el('bill-status').textContent='Aportaciones virtuales guardadas. No se movió dinero.';
+};
 function closeBudgetEditor(){
  budgetDraft=null;if(el('budget-dialog').open)el('budget-dialog').close();el('budget-form').reset();el('budget-error').textContent='';el('budget-context').textContent='';
  for(const id of ['budget-account','budget-frequency','budget-amount'])el(id).disabled=false;
@@ -5089,7 +5153,7 @@ function renderBillPlanning(){
  }).join(''):'<p class="muted">No se detectaron gastos previstos para revisar por nombre.</p>';
  const rows=state.subBuckets||[];
  el('bill-planning-reserves').innerHTML=rows.length?rows.map(x=>'<div class="note"><strong>'+safe(x.name)+'</strong> · '+safe(billAccountName(x.account))+'<p>Meta: '+money(x.target)+' · Apartado: '+money(x.reserved)+' · Por completar: '+money(Math.max(0,x.target-x.reserved))+'</p></div>').join(''):'<p class="muted">Todavía no tienes apartados virtuales.</p>';
- el('bill-planning-open').disabled=!subEligible().length;renderBudgets();
+ el('bill-planning-open').disabled=!subEligible().length;renderBudgets();renderReservePlan();
 }
 el('bill-planning-open').onclick=()=>el('sub-open').click();
 el('bill-planning-review').onclick=event=>{
