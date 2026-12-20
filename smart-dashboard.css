@@ -830,3 +830,11 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 }
 .bill-extra-filters summary::after,.bill-row-detail summary::after{content:'›';margin-inline-start:auto;padding-inline-start:6px;font-size:1.1rem;line-height:1}
 .bill-extra-filters[open]>summary::after,.bill-row-detail[open]>summary::after{transform:rotate(90deg)}
+
+/* Bank review: expose a short next step without opening every transaction. */
+.bank-search{grid-template-columns:minmax(0,1fr)}
+.bank-transaction>summary>.bank-row-intent{grid-column:1/-1;justify-self:start;font-size:.72rem;line-height:1.2;font-weight:600;padding:3px 8px;border-radius:8px;background:#f1e7f8;color:#5d3779;overflow-wrap:anywhere}
+.bank-transaction>summary>.bank-row-intent[data-tone="warning"]{background:#fff4d9;color:#785013}
+.bank-transaction>summary>.bank-row-intent[hidden]{display:none}
+#bank-active-filters{color:#63556a;font-size:.76rem;margin:4px 0!important;overflow-wrap:anywhere}
+.bank-txn-detail .bank-existing-action,.bank-txn-detail [data-bank-calendar],.bank-txn-detail [data-bank-transfer]{min-height:44px}
