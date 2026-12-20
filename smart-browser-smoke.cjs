@@ -1116,6 +1116,23 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(directed.destination,/Sugerencia:.*700\.00/);
     assert.match(directed.suggestions,/700\.00/);
     assert.equal(directed.unchanged,true);
+    const negativeExplanation=await page.evaluate(()=>{
+      const savedState=state,savedBank=bankData,savedAccess=bankAccess,day=localDay();
+      try{
+        const data=extendAccounts(initial(),['Negocio prueba','Responsabilidades prueba']);
+        data.opening=[0,0];data.rates=[5800,4200];
+        data.entries=[{day,source:0,amount:18000,rates:[5800,4200],parts:[10440,7560],done:[false,false]}];
+        data.expenses=[{day,account:1,amount:9817,note:'Pago de prueba',category:'Otros'}];
+        state=validate(data);bankAccess=null;bankData={items:[]};render();
+        const card=document.querySelector('[data-bucket-index="1"]'),before=JSON.stringify(state);
+        return {amount:card.querySelector('.bucket-card-amount').textContent,detail:card.querySelector('.bucket-negative-breakdown').textContent,advice:card.querySelector('.bucket-next-step').textContent,unchanged:before===JSON.stringify(state)};
+      }finally{state=savedState;bankData=savedBank;bankAccess=savedAccess;render();}
+    });
+    assert.match(negativeExplanation.amount,/98\.17/);
+    assert.match(negativeExplanation.detail,/Transferencias pendientes de recibir.*75\.60/);
+    assert.match(negativeExplanation.advice,/Saldo anotado negativo/);
+    assert.equal(negativeExplanation.unchanged,true);
+
     const beforeCompare=await page.evaluate(()=>JSON.stringify(state));
     const compareStorage=await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
     await page.evaluate(()=>{
@@ -1137,9 +1154,16 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await card.locator('.bucket-next-step').innerText(),/Ver consejo/);
     await card.locator('.bucket-next-step button').click();
     assert.equal(await page.locator('#simple-info-dialog').isVisible(),true);
-    assert.match(await page.locator('#simple-info-content').innerText(),/Saldo actualizado/);
-    assert.match(await page.locator('#simple-info-content').innerText(),/Configura una meta/);
-    assert.equal(await page.locator('#simple-info-content a').getAttribute('href'),'#smart-setup-section');
+    const hasBankDifference=await page.evaluate(()=>bankCompareSnapshot(state,bankData.items[0].accounts[0],0,localDay()).difference!==0);
+    if(hasBankDifference){
+      assert.match(await page.locator('#simple-info-content').innerText(),/Tus números no coinciden/);
+      assert.match(await page.locator('#simple-info-content').innerText(),/no dupliques movimientos/);
+      assert.equal(await page.locator('#simple-info-content a').getAttribute('href'),'#bank-review/bucket/0');
+    }else{
+      assert.match(await page.locator('#simple-info-content').innerText(),/Saldo actualizado/);
+      assert.match(await page.locator('#simple-info-content').innerText(),/Configura una meta/);
+      assert.equal(await page.locator('#simple-info-content a').getAttribute('href'),'#smart-setup-section');
+    }
     await page.keyboard.press('Escape');
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),null);
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
