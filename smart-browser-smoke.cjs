@@ -61,6 +61,21 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
+    // Review a planned variable expense without silently editing the ledger.
+    await page.evaluate(()=>{
+      window.planningFixture=state;
+      const day=localDay();
+      state=validate({...state,bills:[{id:'gas-planning-fixture',name:'Presupuesto gasolina',category:'Transporte',account:1,amount:5000,frequency:'weekly',due:day,anchor:Number(day.slice(8)),lastPaid:null}]});
+      render();history.replaceState(null,'','#calendar-title');showView();
+    });
+    const planningBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#bill-planning summary').click();
+    await page.locator('[data-planning-convert="gas-planning-fixture"]').click();
+    assert.match(await page.locator('#bill-planning-preview').innerText(),/sin cambios/);
+    assert.equal(await page.locator('#bill-planning-confirm').isChecked(),false);
+    await page.locator('#bill-planning-cancel').click();
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),planningBefore);
+    await page.evaluate(()=>{state=window.planningFixture;delete window.planningFixture;el('bill-planning').open=false;render();history.replaceState(null,'','#inicio');showView();});
     assert.equal(await page.locator('#home-tools').count(),0);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);
     assert.equal(await page.locator('#practice-learning').isHidden(),true);
