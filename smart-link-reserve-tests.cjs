@@ -148,7 +148,7 @@ async function reset(){
  const eight=run('paymentCoverage(fixture,day,8,bank,dash)');
  equal([eight.confirmedGap,eight.total],[103000,115000],'later bill is included only in the longer period');
  context.sample={overview:seven,redistribution:{mode:'bank-first',status:'tax',moves:[]},accounts:d.accounts};
- equal(run("maraAssistantAnswer(sample,'¿Puedo mover dinero?').href"),'#goal-plan-section','assistant links actual tax blocker without implying transfer');
+ equal(run("maraAssistantAnswer(sample,'¿Puedo mover dinero?').tax"),true,'assistant links actual tax blocker without implying transfer');
  check(run("maraAssistantAnswer(sample,'¿Me alcanza para mis pagos?').text").includes('$30.00'),'assistant reads shared coverage');
  check(run("maraAssistantAnswer(sample,'explica la física cuántica').text").includes('no entiendo'),'local assistant rejects unsupported topics');
  const zero=overview(d,dash,bank(0));

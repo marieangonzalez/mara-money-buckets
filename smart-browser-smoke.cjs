@@ -895,7 +895,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
         return {rows:[...el('bank-overview').querySelectorAll('.bank-metric')].map(e=>e.textContent),amounts:el('bank-overview').querySelectorAll('.bank-positive').length,states:[...el('bank-connected-summary').querySelectorAll('article')].map(e=>e.textContent),unchanged:before===JSON.stringify(state)};
       }finally{renderBankOverview(prior);}
     });
-    assert.ok(overviewFixture.rows.some(t=>t.includes('Saldo de depósitos actualizado (parcial)')&&t.includes('123')));
+    assert.ok(overviewFixture.rows.some(t=>t.includes('Saldo actual de depósitos (parcial)')&&t.includes('123')));
     assert.ok(overviewFixture.rows.some(t=>t.includes('Saldo de depósitos anterior (por verificar)')&&t.includes('456')));
     assert.equal(overviewFixture.amounts,2,'Bank amounts rendered as formatted spans rather than escaped HTML');
     assert.match(overviewFixture.states[0],/Saldo: Actualizado · Movimientos: Por verificar/);

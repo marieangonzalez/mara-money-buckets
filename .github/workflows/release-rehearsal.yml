@@ -1,7 +1,7 @@
 name: Release rehearsal (no deployment)
 on:
   push:
-    branches: [feature/adaptive-profile-goals, feature/release-readiness, feature/final-release-candidate, feature/responsibility-payment-ledger-20261219, feature/integrated-mobile-banking-20261219, feature/smart-finance-redesign]
+    branches: [feature/partial-payments-audit-20261219, feature/adaptive-profile-goals, feature/release-readiness, feature/final-release-candidate, feature/responsibility-payment-ledger-20261219, feature/integrated-mobile-banking-20261219, feature/smart-finance-redesign]
   workflow_dispatch:
   pull_request:
     branches: [feature/smart-finance-redesign]
@@ -48,18 +48,18 @@ jobs:
           "$CLI" migration new --help
           mkdir -p "$RUNNER_TEMP/ledger-migration/supabase/migrations"
           cd "$RUNNER_TEMP/ledger-migration"
-          "$CLI" migration new protect_responsibility_payment_ledger
-          FILE=(supabase/migrations/*_protect_responsibility_payment_ledger.sql)
+          "$CLI" migration new protect_partial_payment_ledger
+          FILE=(supabase/migrations/*_protect_partial_payment_ledger.sql)
           test "${#FILE[@]}" -eq 1
           test -f "${FILE[0]}"
-          cp "$GITHUB_WORKSPACE/local-tests/payment-ledger-guard.candidate.sql" "${FILE[0]}"
-          cmp "${FILE[0]}" "$GITHUB_WORKSPACE/local-tests/payment-ledger-guard.candidate.sql"
+          cp "$GITHUB_WORKSPACE/local-tests/partial-payment-ledger-guard.candidate.sql" "${FILE[0]}"
+          cmp "${FILE[0]}" "$GITHUB_WORKSPACE/local-tests/partial-payment-ledger-guard.candidate.sql"
           sha256sum "${FILE[0]}"
       - name: Preserve CLI-generated migration for review (not deployed)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: payment-ledger-migration-${{ github.sha }}
-          path: ${{ runner.temp }}/ledger-migration/supabase/migrations/*_protect_responsibility_payment_ledger.sql
+          path: ${{ runner.temp }}/ledger-migration/supabase/migrations/*_protect_partial_payment_ledger.sql
           if-no-files-found: error
           retention-days: 7
       - name: Validate static release package (not deployed)
@@ -71,7 +71,7 @@ jobs:
           printf 'Candidate commit: %s\n' "$GITHUB_SHA"
           printf 'No deployment performed.\n'
       - name: Preserve validated public preview package
-        if: github.ref == 'refs/heads/feature/integrated-mobile-banking-20261219' || github.ref == 'refs/heads/feature/responsibility-payment-ledger-20261219'
+        if: github.ref == 'refs/heads/feature/partial-payments-audit-20261219' || github.ref == 'refs/heads/feature/integrated-mobile-banking-20261219' || github.ref == 'refs/heads/feature/responsibility-payment-ledger-20261219'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mara-money-static-${{ github.sha }}

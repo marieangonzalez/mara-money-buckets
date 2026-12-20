@@ -127,7 +127,7 @@ export function bankPlanningHints(item,transactionId,money,items,today){
  const label=v=>typeof v==='string'?v.slice(0,100):'';
  const bills=[],paid=[],transfers=[];
  if(draft.direction==='outflow'){
-  for(const b of money.bills||[])if(b.account===draft.account&&b.amount===draft.amount&&safeDay(b.due)&&dateDistance(b.due,draft.day)<=7)bills.push({id:b.id,name:label(b.name),day:b.due});
+  for(const b of money.bills||[])if(b.account===draft.account&&b.amount-(b.paidTowardDue||0)===draft.amount&&safeDay(b.due)&&dateDistance(b.due,draft.day)<=7)bills.push({id:b.id,name:label(b.name),day:b.due});
   for(const b of money.billHistory||[])if(b.account===draft.account&&b.amount===draft.amount&&safeDay(b.day)&&dateDistance(b.day,draft.day)<=3)paid.push({id:b.id,name:label(b.name),day:b.day});
  }
  for(const other of items||[]){
@@ -352,7 +352,7 @@ export function bankTransferPlan(doc,money,request,today,makeId,now=Date.now()){
   if(a?.type!=='depository'||a.balances?.iso_currency_code!=='USD'||!roles.includes(financial.smartFinance?.rules?.find(r=>r.account===d.account)?.role))return null;
   if(bank.items.flatMap(i=>(i.accounts||[]).filter(x=>x.bucket===d.account)).length!==1)return null;
   const near=(day,n)=>day&&Math.abs(Date.parse(day)-Date.parse(d.day))<=n*86400000;
-  if(financial.bills?.some(b=>b.account===d.account&&b.amount===d.amount&&near(b.due,7))||financial.billHistory?.some(b=>b.account===d.account&&b.amount===d.amount&&near(b.day,3)))return null;
+  if(financial.bills?.some(b=>b.account===d.account&&b.amount-(b.paidTowardDue||0)===d.amount&&near(b.due,7))||financial.billHistory?.some(b=>b.account===d.account&&b.amount===d.amount&&near(b.day,3)))return null;
   return {item,t,d};
  };
  const item=bank.items.find(i=>i.id===request.item_id),tx=item?.transactions?.find(t=>t.transaction_id===request.transaction_id);

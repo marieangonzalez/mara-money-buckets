@@ -37,10 +37,12 @@ test "$restored" = "$before"
 sql restored_fixture < release/migrations/20261211033950_plaid_production.sql
 { printf 'begin;\n'; cat release/migrations/20261212063923_protect_money_smart_format.sql; printf '\ncommit;\n'; } | sql restored_fixture
 { printf 'begin;\n'; cat local-tests/payment-ledger-guard.candidate.sql; printf '\ncommit;\n'; } | sql restored_fixture
+{ printf 'begin;\n'; cat local-tests/partial-payment-ledger-guard.candidate.sql; printf '\ncommit;\n'; } | sql restored_fixture
 after="$(docker exec "$FIXTURE_CONTAINER" psql -XAt -U postgres -d restored_fixture -c "select md5(string_agg(row_to_json(m)::text,',' order by user_id)) from public.mara_money_data m")"
 test "$after" = "$before"
 sql restored_fixture < local-tests/smart-format-guard.test.sql
 sql restored_fixture < local-tests/payment-ledger-guard.test.sql
+sql restored_fixture < local-tests/partial-payment-ledger-guard.test.sql
 sql restored_fixture <<'SQL'
 begin;
 set local role authenticated;
