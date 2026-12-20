@@ -7,6 +7,7 @@ on:
       - feature/integrated-mobile-banking-20261219
       - feature/partial-payments-audit-20261219
       - feature/responsibility-payment-ledger-20261219
+      - feature/daily-income-bank-shortcut-20261220
   pull_request:
     paths:
       - 'index.html'
