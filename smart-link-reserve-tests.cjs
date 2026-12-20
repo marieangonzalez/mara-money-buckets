@@ -35,7 +35,8 @@ vm.runInContext([
  section('async function bankTask(','async function refreshBankSelection('),
  section('function bankLinkDiagnostic(','el(\'bank-connect\').onclick='),
  section('const maxIncome =','const validDay ='),
- section('const billPeriods=','const billDay='),
+ section('const validDay =','function units('),
+ section('const billPeriods=','function validateBillHistory('),
  section('function shiftBillDay(','function nextBillDue('),
  section('function billOccurrencesThrough(','function billSummary('),
  section('const bankRecoveryCodes=','function profileReserveGuidance('),
@@ -50,6 +51,7 @@ vm.runInContext([
  section('function isIvu(','function ivuLedger('),
  section('function homeReserveOverview(','function renderSmartDashboard('),
  section('function bankOverviewSnapshot(','function renderBankOverview('),
+ section('function bucketRecordedBreakdown(','function bucketCardsMarkup('),
  section('function bucketPlainAdvice(','function renderBucketBankEvidence('),
  section('function bankReviewScope(','function renderBankTransactions(')
 ].join('\n'),context);
@@ -198,6 +200,12 @@ async function reset(){
  equal(run("bankReviewScope(scopeData,[scopeItem],'#bank-review')"),null,'general review is not scoped');
  check(!run("bankReviewScope(scopeData,[scopeItem],'#bank-review/bucket/99')").valid,'invalid route cannot expose unrelated transactions');
  check(!run("bankReviewScope(scopeData,[scopeItem,{...scopeItem,id:'other'}],'#bank-review/bucket/0')").valid,'ambiguous account must not show transactions');
+ check(!run("bankReviewScope(scopeData,[scopeItem,{...scopeItem,id:'other',accounts:[{...scopeAccount,bucket:null}]}],'#bank-review/bucket/0')").valid,'same physical account elsewhere blocks scoped review');
+ context.breakdownData={opening:[0,0],entries:[{day:'2026-12-18',source:0,amount:18000,parts:[10440,7560],done:[true,false]},{day:'2026-12-18',source:0,amount:2000,parts:[1000,1000],done:[true,true]},{day:'2026-12-19',source:0,amount:5000,parts:[0,5000],done:[true,true]}],expenses:[{day:'2026-12-18',account:1,amount:10000,billPayment:{id:'fixture'}},{day:'2026-12-18',account:1,amount:817},{day:'2026-12-18',account:1,amount:999,archived:true}],manualTransfers:[]};
+ const beforeBreakdown=JSON.stringify(context.breakdownData);
+ equal(run("bucketRecordedBreakdown(breakdownData,1,'2026-12-18')"),{opening:0,income:0,expenses:10817,paidResponsibilities:10000,incoming:1000,outgoing:0,pendingIn:7560,pendingOut:0,balance:-9817,expected:-2257},'negative balance explains actual paid expenses, completed and pending transfers without counting future or archived records');
+ check(beforeBreakdown===JSON.stringify(context.breakdownData),'balance breakdown is read-only');
+
  check(!run("bankReviewScope({...scopeData,removedAccounts:[0]},[scopeItem],'#bank-review/bucket/0')").valid,'removed bucket cannot access another account');
  check(!run("bankReviewScope(scopeData,[{...scopeItem,accounts:[{...scopeAccount,bucketName:'Old name'}]}],'#bank-review/bucket/0')").valid,'renamed or mismatched bank link cannot show transactions');
  check(!run("bankReviewScope(scopeData,[{...scopeItem,transactions_synced_at:'2000-01-01T00:00:00Z'}],'#bank-review/bucket/0')").fresh,'scope flags older transactions separately');
@@ -224,6 +232,14 @@ async function reset(){
  equal(proposal.moves.map(m=>[m.source,m.destination,m.amount,m.sourceAfter,m.destinationAfter]),[[0,1,60000,50000,90000]],'bank surplus funds recipient target without manual income; outgoing and pending incoming protected');
  equal([proposal.before,proposal.proposed,proposal.after,proposal.pending],[85000,60000,25000,10000],'unreceived pending remains a real gap');
  check(JSON.stringify([planData,planDash,planBank])===saved,'bank plan is read-only');
+ const possiblePaid={...planBank,items:[{...planBank.items[0],transactions_synced_at:day+'T14:00:00Z',transactions:[{account_id:'bank-1',amount:300,date:day,iso_currency_code:'USD'}]}]};
+ equal(bankPlan(planData,planDash,possiblePaid).status,'paymentReview','potential already-paid responsibility suspends additional suggested transfers');
+ check(!bankPlan(planData,planDash,possiblePaid).moves.length,'potential payment remains review only');
+ const ignoredPaid={...possiblePaid,items:[{...possiblePaid.items[0],transactions:possiblePaid.items[0].transactions.map(t=>({...t,decision:'ignore'}))}]};
+ equal(bankPlan(planData,planDash,ignoredPaid).status,'proposal','reviewed unrelated debit does not block plan');
+ const stalePaid={...possiblePaid,items:[{...possiblePaid.items[0],transactions_synced_at:'2026-12-01T14:00:00Z'}]};
+ equal(bankPlan(planData,planDash,stalePaid).status,'proposal','stale transaction does not assert a recent candidate');
+
  const highSavings={...planData,smartFinance:{rules:planData.smartFinance.rules.map(r=>r.account===3?{...r,priority:100}:r)},bills:[bill('urgent',1,80000,day)]};
  const urgentDash={...planDash,accounts:planDash.accounts.map(a=>a.account===1?{...a,required:80000,pendingIn:0}:a)};
  const urgent=bankPlan(highSavings,urgentDash);
