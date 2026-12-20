@@ -3469,7 +3469,7 @@ function reportUpcoming(data,today,days){
  const rows=forecast.rows.filter(r=>r.required&&(!active(r.bill.account)||!isManaged(data,r.bill.account)));
  const groups=new Map();
  for(const r of rows){const account=active(r.bill.account)?r.bill.account:null;groups.set(account,(groups.get(account)||0)+r.required);}
- const pending=sum(data.entries.filter(e=>!e.archived&&e.day<=today&&active(e.source)&&!isManaged(data,e.source)).map(e=>sum(e.parts.filter((p,i)=>i!==e.source&&active(i)&&!e.done[i]&&!e.cancelled?.includes(i)))));
+ const pending=sum(data.entries.filter(e=>!e.archived&&!e.external&&e.day<=today&&active(e.source)&&!isManaged(data,e.source)).map(e=>sum(e.parts.filter((p,i)=>i!==e.source&&active(i)&&!e.done[i]&&!e.cancelled?.includes(i)))));
  const reserved=sum((data.subBuckets||[]).filter(s=>active(s.account)&&!isManaged(data,s.account)&&!isIvu(data,s.account)).map(s=>s.reserved));
  return {until:forecast.until,total:sum(rows.map(r=>r.required)),overdue:sum(rows.map(r=>billRequired(r.bill,r.overdue))),unassigned:groups.get(null)||0,groups,pending,reserved};
 }

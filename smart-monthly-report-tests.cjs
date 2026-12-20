@@ -9,6 +9,7 @@ const data={accounts:['Negocio','Pagos','Owen','IVU','Eliminada'],removedAccount
  {day:'2026-11-20',source:0,amount:8000,parts:[8000,0,0,0,0],done:[false,false,false,false,false]},
  {day:'2026-11-21',source:0,amount:9000,parts:[9000,0,0,0,0],done:[false,false,false,false,false]},
  {day,source:2,external:true,amount:7000,parts:[0,0,7000,0,0],done:[false,false,false,false,false]},
+ {day,source:0,external:true,amount:3000,parts:[0,3000,0,0,0],done:[false,false,false,false,false]},
  {day,source:4,amount:99999,parts:[0,0,0,0,99999],done:[false,false,false,false,false]},
  {day,source:0,amount:90000,archived:true,parts:[90000,0,0,0,0],done:[false,false,false,false,false]},
  {day:'2026-12-21',source:0,amount:100000,parts:[0,100000,0,0,0],done:[false,false,false,false,false]}
@@ -24,7 +25,7 @@ const data={accounts:['Negocio','Pagos','Owen','IVU','Eliminada'],removedAccount
 const before=JSON.stringify(data);
 const r=m.reportMonthSnapshot(data,'2026-12',day);
 assert.deepEqual(r.period,{start:'2026-12-01',end:day,partial:true,previousStart:'2026-11-01',previousEnd:'2026-11-20'});
-assert.equal(r.current.income,10000);assert.equal(r.current.expense,5400);assert.equal(r.current.net,4600);assert.equal(r.current.external,7000);
+assert.equal(r.current.income,10000);assert.equal(r.current.expense,5400);assert.equal(r.current.net,4600);assert.equal(r.current.external,10000);
 assert.equal(r.current.ivu,1000);assert.equal(r.current.thirdExpense,1200);
 assert.equal(r.current.billPaid,2000);assert.equal(r.current.business,1000);assert.equal(r.current.other,2400);assert.equal(r.current.budget,1400);
 assert.equal([...r.current.categories.values()].reduce((a,b)=>a+b,0),5400);
