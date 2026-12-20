@@ -1696,7 +1696,7 @@ function bankCalendarProposal(data,draft,hints,matches,today){
  let expense=null;
  if(matches.length===1&&matches[0].kind==='expense'){
   expense=data.expenses[matches[0].index];
-  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.billPayment||expense.budgetId||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
+  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.billPayment||expense.budgetId||expense.shared||expense.stock||expense.ivuPayment||draft.possibleDuplicate)throw Error('El gasto existente requiere revisión manual.');
  }else if(matches.length||draft.possibleDuplicate)throw Error('Posible duplicado o transferencia. Revisa tus movimientos.');
  if(!expense&&data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
  const created=!expense;
