@@ -284,3 +284,31 @@ test('salon rent and material reserves cannot be counted as transferable surplus
  assert.equal(extra(data,0,[],false),35000,'Rent reserve remains protected if no scheduled rent appears in the forecast');
  assert.equal(extra(data,1,forecast,false),0,'Unrelated accounts cannot inherit business reserves');
 });
+
+test('bank calendar reconciliation rejects duplicate hints and inventory expense matches', () => {
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=html.indexOf('function bankCalendarProposal(');
+ const end=html.indexOf('\nfunction preserveBillScheduleCutoff(',begin);
+ assert.ok(begin>=0&&end>begin,'Expected bank calendar proposal helper');
+ const fn=new Function(
+  'billDay','boundedInt','maxIncome','billRemaining','checkBillSchedule','maxEntries',
+  'responsibilityExpenseCategory','payBill','billPaymentRecord',
+  html.slice(begin,end)+';return bankCalendarProposal;'
+ )(
+  v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v),
+  (v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max,1000000,
+  b=>b.amount-(b.paidTowardDue||0),()=>{},20000,
+  ()=> 'Otros',b=>b,b=>b
+ );
+ const bill={id:'rent',due:'2026-12-19',account:0,amount:100,name:'Renta salón'};
+ const draft={direction:'outflow',day:'2026-12-19',amount:100,account:0};
+ const hints={bills:[{id:'rent',day:'2026-12-19'}],paid:[],transfers:[]};
+ const base={accounts:['NEGOCIO'],bills:[bill],billHistory:[],expenses:[{day:draft.day,account:0,amount:100}],smartFinance:{rules:[{account:0,role:'income'}]}};
+ const match=[{kind:'expense',index:0}];
+ assert.throws(()=>fn({...base}, {...draft,possibleDuplicate:true},hints,match,'2026-12-20'),/revisión manual/);
+ assert.throws(()=>fn({...base,expenses:[{...base.expenses[0],stock:true}]},draft,hints,match,'2026-12-20'),/revisión manual/);
+ const valid=fn(base,draft,hints,match,'2026-12-20');
+ assert.equal(valid.created,false);
+ assert.equal(valid.next.expenses.length,1);
+ assert.equal(valid.next.expenses[0].billPayment.id,'rent');
+});
