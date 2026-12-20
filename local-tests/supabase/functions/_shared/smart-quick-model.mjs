@@ -492,6 +492,35 @@ function payBill(b,day){
   if(due!==null&&!billDay(due))throw Error('El próximo vencimiento está fuera del calendario permitido.');
   return {...b,due,lastPaid:{due:b.due,day}};
 }
+// Payment receipts and ledger entries share this stable occurrence key.
+function billExpenseLink(expense,id,due){return expense?.billPayment?.id===id&&expense.billPayment.due===due;}
+function billExpenseCandidates(data,bill,day,amount){
+ return (data.expenses||[]).flatMap((e,index)=>!e.archived&&e.account===bill.account&&e.amount===amount&&Math.abs(Date.parse(e.day)-Date.parse(day))<=7*86400000?[{index,expense:e,eligible:!e.billPayment&&!e.shared&&!e.stock&&!e.ivuPayment}]:[]);
+}
+function confirmManualBillPayment(data,id,due,day,amount,selection,today){
+ const bill=data.bills.find(b=>b.id===id);
+ if(!bill||!bill.due||bill.due!==due)throw Error('El vencimiento cambió. Abre el pago nuevamente.');
+ checkBillSchedule(bill,data.billHistory);
+ if(!billDay(day)||day>today||!boundedInt(amount,1,maxIncome))throw Error('Verifica la fecha real y el importe.');
+ if(bill.account===null||data.removedAccounts?.includes(bill.account)||isManaged(data,bill.account)||isIvu(data,bill.account))throw Error('Asigna una cuenta propia activa que no sea de IVU antes de confirmar.');
+ if(bill.id.startsWith('payroll-'))throw Error('Registra este pago mediante el flujo especializado de nómina.');
+ if(data.billHistory.some(p=>p.id===id&&p.due===due))throw Error('Este vencimiento ya está pagado.');
+ const candidates=billExpenseCandidates(data,bill,day,amount);
+ let expenses,receiptDay=day;
+ if(selection==='new'||selection==='new-distinct'){
+  if(candidates.length&&selection!=='new-distinct')throw Error('Hay gastos similares ya registrados. Selecciona el correspondiente o confirma explícitamente que es otro pago.');
+  if(data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
+  const category=validExpenseCategory(bill.category)?bill.category:'';
+  expenses=[...data.expenses,{day,account:bill.account,amount,note:bill.name.slice(0,120),category,billPayment:{id,due,origin:'created'}}];
+ }else{
+  const candidate=candidates.find(c=>String(c.index)===selection&&c.eligible);
+  if(!candidate)throw Error('Selecciona un gasto existente válido.');
+  receiptDay=candidate.expense.day;
+  if(receiptDay>today)throw Error('El gasto tiene fecha futura.');
+  expenses=data.expenses.map((e,i)=>i===candidate.index?{...e,billPayment:{id,due,origin:'linked'}}:e);
+ }
+ return {...data,expenses,bills:data.bills.map(b=>b.id===id?payBill(b,receiptDay):b),billHistory:[...data.billHistory,billPaymentRecord({...bill,amount},receiptDay)]};
+}
 // Build one local financial change for an explicitly confirmed calendar payment.
 function bankCalendarProposal(data,draft,hints,matches,today){
  if(draft.direction!=='outflow'||!billDay(draft.day)||draft.day>today||!boundedInt(draft.amount,1,maxIncome))throw Error('Solo se admiten pagos bancarios propios ya realizados.');
@@ -505,12 +534,13 @@ function bankCalendarProposal(data,draft,hints,matches,today){
  let expense=null;
  if(matches.length===1&&matches[0].kind==='expense'){
   expense=data.expenses[matches[0].index];
-  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
+  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.billPayment||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
  }else if(matches.length||draft.possibleDuplicate)throw Error('Posible duplicado o transferencia. Revisa tus movimientos.');
  if(!expense&&data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
  const created=!expense;
  // Category is copied only if supported by the ordinary expense form.
- const expenses=created?[...data.expenses,{day:draft.day,amount:draft.amount,account,note:bill.name.slice(0,120),category:validExpenseCategory(bill.category)?bill.category:''}]:data.expenses;
+ const billPayment={id:bill.id,due:bill.due,origin:created?'created':'linked'};
+ const expenses=created?[...data.expenses,{day:draft.day,amount:draft.amount,account,note:bill.name.slice(0,120),category:validExpenseCategory(bill.category)?bill.category:'',billPayment}]:data.expenses.map(e=>e===expense?{...e,billPayment}:e);
  const next={...data,expenses,bills:data.bills.map(b=>b.id===bill.id?payBill(b,draft.day):b),billHistory:[...data.billHistory,billPaymentRecord(bill,draft.day)]};
  return {created,bill,next};
 }
@@ -531,11 +561,22 @@ function correctBillPayment(data,id,due,changes=null) {
   const remaining=history.filter(p=>!(p.id===id&&p.due===due));
   const latest=remaining.filter(p=>p.id===id).sort((a,b)=>b.due.localeCompare(a.due))[0];
   let nextBill=bill,restored=false;
+  const linked=(data.expenses||[]).find(e=>billExpenseLink(e,id,due));
+  const editable=linked&&linked.billPayment.origin==='created'&&!linked.bankMovementId&&!linked.archived;
+  let expenses=data.expenses;
+  if(linked){
+    if(changes!==null){
+      if(!editable)throw Error('Este pago está vinculado a un gasto existente, conciliado o histórico. Revisa ese movimiento antes de corregirlo.');
+      expenses=data.expenses.map(e=>e===linked?{...e,day:changes.day,amount:changes.amount}:e);
+    }else{
+      expenses=editable?data.expenses.filter(e=>e!==linked):data.expenses.map(e=>{if(e!==linked)return e;const {billPayment,...rest}=e;return rest;});
+    }
+  }
   if(changes!==null){
     if(!billDay(changes.day)||!boundedInt(changes.amount,1,maxIncome))throw Error('Verifica la fecha y la cantidad pagada.');
     const corrected={...original,day:changes.day,amount:changes.amount};
     if(bill?.lastPaid?.due===due) nextBill={...bill,lastPaid:{due,day:corrected.day}};
-    return {...data,bills:bills.map(b=>b.id===id?nextBill:b),billHistory:history.map(p=>p===original?corrected:p)};
+    return {...data,...(linked?{expenses}:{}),bills:bills.map(b=>b.id===id?nextBill:b),billHistory:history.map(p=>p===original?corrected:p)};
   }
   if(bill){
     const isLast=bill.lastPaid?.due===due&&(!latest||latest.due<due);
@@ -553,7 +594,7 @@ function correctBillPayment(data,id,due,changes=null) {
       checkBillSchedule(nextBill,remaining);
     }
   }
-  return {next:{...data,bills:bills.map(b=>b.id===id?nextBill:b),billHistory:remaining},restored};
+  return {next:{...data,...(linked?{expenses}:{}),bills:bills.map(b=>b.id===id?nextBill:b),billHistory:remaining},restored};
 }
 function checkBillSchedule(bill,history) {
   if (bill.due===null) return;
@@ -1489,6 +1530,7 @@ function validate(data) {
       if (!validExpenseCategory(expense.category)) throw Error('El respaldo contiene una categoría de gasto inválida.');
       result.category = expense.category;
     }
+    if(expense.billPayment!==undefined){const b=expense.billPayment;if(!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||!billDay(b.due)||!['created','linked'].includes(b.origin)||expense.shared||expense.stock||expense.ivuPayment)throw Error('Referencia de pago de responsabilidad inválida.');result.billPayment={id:b.id,due:b.due,origin:b.origin};}
     if(expense.ivuPayment!==undefined){if(expense.ivuPayment!==true||expense.shared)throw Error('Pago de IVU inválido.');result.ivuPayment=true;}
     if(expense.businessExpense!==undefined){if(expense.businessExpense!==true||expense.stock||expense.shared||expense.ivuPayment)throw Error('Gasto comercial inválido.');result.businessExpense=true;}
     if(expense.stock!==undefined){const s=expense.stock;if(!s||expense.shared||expense.ivuPayment||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||typeof s.item!=='string'||!boundedInt(s.quantity,1,1000000)||typeof s.supplier!=='string'||s.supplier.length>100)throw Error('Compra de inventario inválida.');result.stock={id:s.id,item:s.item,quantity:s.quantity,supplier:s.supplier};}
@@ -1524,6 +1566,8 @@ function validate(data) {
   const business=validateBusiness(data.business);businessInventory({business,expenses:checkedExpenses});businessReceivables({business,entries});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
+  const receiptMap=new Map(billHistory.map(p=>[p.id+'|'+p.due,p])),linkedPayments=new Set();
+  for(const e of checkedExpenses){if(!e.billPayment)continue;const key=e.billPayment.id+'|'+e.billPayment.due,p=receiptMap.get(key);if(linkedPayments.has(key)||!p||p.account!==e.account||p.amount!==e.amount||p.day!==e.day)throw Error('Un pago de responsabilidad debe corresponder a un único gasto registrado.');linkedPayments.add(key);}
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;

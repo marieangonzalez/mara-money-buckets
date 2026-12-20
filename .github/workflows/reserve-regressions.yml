@@ -5,6 +5,7 @@ on:
     branches:
       - fix/mobile-advice-goal-planner-20261219
       - feature/integrated-mobile-banking-20261219
+      - feature/responsibility-payment-ledger-20261219
   pull_request:
     paths:
       - 'index.html'

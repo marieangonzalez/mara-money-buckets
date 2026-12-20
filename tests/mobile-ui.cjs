@@ -119,6 +119,30 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.equal(await page.locator('#mobile-nav [aria-current="page"]').count(),1);
    assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),before);
+   // Real controls on an isolated fixture: no hosted database or bank calls.
+   await page.evaluate(()=>{
+     bankAccess=null;bankData={items:[]};
+     writeCloudState=async()=>new Date().toISOString();
+     const d=localDay();
+     state=validate({...state,bills:[{id:'mobile-rent',name:'Renta de prueba',category:'Vivienda y servicios',account:0,amount:10000,frequency:'weekly',due:d,anchor:Number(d.slice(-2)),lastPaid:null}]});render();
+   });
+   const paymentBefore=await page.evaluate(()=>JSON.stringify(state));
+   await page.locator('#mobile-record').click();
+   await page.locator('#mobile-record-links a[href="#calendar-title"]').click();
+   await page.locator('#bill-calendar').waitFor({state:'visible'});
+   await page.locator('[data-bill-pay="mobile-rent"]').click();
+   const payDialog=page.locator('#bill-pay-dialog');await payDialog.waitFor({state:'visible'});
+   const payBox=await payDialog.boundingBox();assert.ok(payBox.x>=0&&payBox.x+payBox.width<=width+1);
+   assert.equal(await page.locator('#bill-pay-match').inputValue(),'new');
+   await page.locator('#bill-pay-cancel').click();
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),paymentBefore);
+   await page.locator('[data-bill-pay="mobile-rent"]').click();
+   await page.locator('#bill-pay-form button[type="submit"]').click();
+   await payDialog.waitFor({state:'hidden'});
+   assert.match(await page.locator('#bill-status').innerText(),/balance anotado se actualizó/);
+   const paid=await page.evaluate(()=>({expense:state.expenses.at(-1),paid:state.billHistory.at(-1),balance:balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[0]}));
+   assert.equal(paid.balance,40000);assert.equal(paid.expense.billPayment.id,'mobile-rent');assert.equal(paid.paid.amount,10000);
+   assert.deepEqual(errors,[]);
    console.log('passed',name,width);
    await page.close();
   }

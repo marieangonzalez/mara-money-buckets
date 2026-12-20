@@ -95,7 +95,8 @@ const pay=(data=sample,draft=paymentDraft,hints=paymentHints,matches=[])=>model.
 const paid=pay(),paidState=model.validate(paid.next);
 eq(paid.created,true);eq(paidState.expenses.length,1);eq(paidState.expenses[0].amount,10000);eq(paidState.bills[0].due,'2026-12-26');eq(paidState.billHistory[0].day,'2026-12-14');
 eq(paidState.billHistory[0].due,'2026-12-19');eq(JSON.stringify(sample),snapshot);
-const already={...sample,expenses:paidState.expenses};
+const already={...sample,expenses:paidState.expenses.map(({billPayment,...rest})=>rest)};
+throws(()=>pay({...sample,expenses:paidState.expenses},paymentDraft,paymentHints,[{kind:'expense',index:0}]));
 const matched=pay(already,{...paymentDraft,possibleDuplicate:true},paymentHints,[{kind:'expense',index:0}]);
 eq(matched.created,false);eq(matched.next.expenses.length,1);eq(matched.next.billHistory.length,1);
 throws(()=>pay(sample,{...paymentDraft,possibleDuplicate:true}));

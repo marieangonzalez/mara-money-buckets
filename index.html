@@ -500,7 +500,7 @@ body.cloud-locked #home-overview { display:none; }
 </nav>
 <dialog id="mobile-menu-sheet" class="mobile-sheet" aria-labelledby="mobile-sheet-title">
 <div class="mobile-sheet-head"><h2 id="mobile-sheet-title">Registrar</h2><button type="button" id="mobile-sheet-close" class="secondary" aria-label="Cerrar menú">×</button></div>
-<div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#spending">Registrar gasto</a><a href="#moves">Transferencias</a></div>
+<div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#calendar-title">Pagar responsabilidad</a><a href="#spending">Registrar otro gasto</a><a href="#moves">Transferencias</a></div>
 <div id="mobile-more-links" class="mobile-sheet-links" hidden><a class="finance101-menu" href="#finance-101-title">Finanzas 101</a><details class="menu-category"><summary>Finanzas personales</summary><div class="category-links"><a href="#account-balances">Mis buckets</a><a href="#home-daily-income">Ingresos del día</a><a href="#goal-plan-section">Metas y presupuesto</a><a href="#smart-subbuckets">Apartados virtuales</a></div></details>
 <details class="menu-category"><summary>Planificación</summary><div class="category-links"><a href="#planning-tools-title">Planificar mi dinero</a><a href="#calendar-title">Calendario de pagos</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-setup-section">Perfil y reservas</a></div></details>
 <details class="menu-category"><summary>Crédito y deudas</summary><div class="category-links"><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-debt">Préstamos y deudas</a></div></details>
@@ -680,7 +680,7 @@ body.cloud-locked #home-overview { display:none; }
 <div id="preview" class="spaced" aria-live="polite"></div>
 </section>
 <section id="spending" aria-labelledby="expense-title">
-<h3 id="expense-title">Registrar gasto</h3>
+<h3 id="expense-title">Otros gastos</h3><p class="note"><strong>¿Pagaste una responsabilidad programada?</strong> Confírmala en <a href="#calendar-title" data-finance-link>Responsabilidades</a>. Aquí registra compras personales, gastos del negocio y pagos no programados.</p>
 <details id="spending-protection" class="smart-panel" hidden><summary>¿Puedo permitirme este gasto?</summary><p class="smart-muted">Simula una compra de hoy sin registrarla. Se revisan tus pagos, reservas y metas del horizonte configurado.</p><label>Cuenta para la compra<select id="spending-protection-account"></select></label><label>Importe de la compra ($)<input id="spending-protection-amount" inputmode="decimal" placeholder="0.00"></label><div id="spending-protection-result" role="status" aria-live="polite"></div></details>
 <form id="expense">
 <label>Fecha <input id="expense-day" type="date" required></label>
@@ -688,7 +688,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Cuenta de donde salió <select id="expense-account" required></select></label>
 <label>Concepto <input id="expense-note" type="text" maxlength="120" placeholder="Almuerzo" required></label>
 <label>Categoría del gasto <select id="expense-category"></select></label>
-<details id="expense-business-options" class="form-options"><summary>Negocio e IVU</summary><label class="backup-check"><input type="checkbox" id="business-expense"> Gasto operacional del negocio (no inventario ni retiro personal)</label><label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label></details><button id="save-expense">Registrar gasto</button>
+<details id="expense-business-options" class="form-options"><summary>Gastos del negocio y pagos especiales</summary><label class="backup-check"><input type="checkbox" id="business-expense"> Gasto operacional del negocio (no inventario ni retiro personal)</label><label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label></details><button id="save-expense">Registrar gasto</button>
 </form>
 </section>
 </div>
@@ -821,7 +821,15 @@ body.cloud-locked #home-overview { display:none; }
     </table>
   </div>
 </div>
-<p class="bill-payment-note muted">La casilla registra el pago en el calendario. Usa <a href="#spending">Registrar gasto</a> para reflejarlo en el saldo bancario si aún no lo anotaste.</p>
+<p class="bill-payment-note muted">Marca un pago solo cuando ya lo hayas realizado. Se descontará una vez del saldo anotado en la app; si ya lo registraste, vincula el gasto existente.</p>
+<dialog id="bill-pay-dialog" class="goal-plan-modal" aria-labelledby="bill-pay-title">
+<form id="bill-pay-form"><h3 id="bill-pay-title">Confirmar pago</h3><p id="bill-pay-context"></p>
+<label>Fecha real del pago <input id="bill-pay-day" type="date" required></label>
+<label>Importe realmente pagado ($) <input id="bill-pay-amount" inputmode="decimal" required></label>
+<label>Cómo registrarlo <select id="bill-pay-match" required></select></label>
+<p id="bill-pay-preview" role="status" aria-live="polite"></p>
+<div class="actions"><button type="submit">Confirmar pago</button><button type="button" id="bill-pay-cancel" class="secondary">Cancelar</button></div>
+<p id="bill-pay-error" role="alert"></p></form></dialog>
 <details id="bill-history-details" class="spaced">
   <summary id="bill-history-title">Historial de pagos realizados</summary>
   <div class="bill-history-filters">
@@ -853,7 +861,7 @@ body.cloud-locked #home-overview { display:none; }
   <form id="bill-history-form">
     <label>Fecha real del pago <input type="date" id="bill-history-edit-day" min="2000-01-01" max="2199-12-31" required></label>
     <label>Cantidad pagada ($) <input id="bill-history-edit-amount" inputmode="decimal" required></label>
-    <p class="muted">Solo corrige el historial del calendario. No modifica el importe recurrente ni los gastos bancarios.</p>
+    <p class="muted">Si el pago creó un gasto manual, se corregirá también el saldo anotado. Los gastos existentes o conciliados se conservan. No cambia el importe recurrente ni mueve dinero en el banco.</p>
     <div class="actions"><button type="submit">Guardar cambios</button><button type="button" class="secondary" id="bill-history-cancel">Cancelar</button></div>
   </form>
   <p id="bill-history-edit-error" role="alert"></p>
@@ -910,7 +918,7 @@ body.cloud-locked #home-overview { display:none; }
 <h3 id="daily-title">Resumen diario y gastos</h3>
 <p class="muted">El neto es el ingreso menos los gastos del día. Las transferencias quedan en su propio historial.</p>
 <div class="financial-list-toolbar" id="daily-toolbar" hidden><label>Por página <select id="daily-size"><option value="10">10</option><option value="25">25</option></select></label><span id="daily-count" role="status" aria-live="polite"></span></div><div id="daily"></div><nav class="financial-list-pagination" id="daily-pagination" aria-label="Páginas de días" hidden><button type="button" class="secondary" id="daily-prev">Anterior</button><span id="daily-page" aria-live="polite"></span><button type="button" class="secondary" id="daily-next">Siguiente</button></nav>
-<h4>Detalle de gastos</h4>
+<h4>Detalle de gastos</h4><label>Ver <select id="expense-view"><option value="all">Todos los gastos</option><option value="responsibility">Pagos de responsabilidades vinculados</option><option value="business">Gastos del negocio</option><option value="personal">Otros gastos personales</option><option value="review">Otros / por revisar</option></select></label>
 <div class="financial-list-toolbar" id="expenses-toolbar" hidden><label>Por página <select id="expenses-size"><option value="10">10</option><option value="25">25</option></select></label><span id="expenses-count" role="status" aria-live="polite"></span></div><div id="expenses"></div><nav class="financial-list-pagination" id="expenses-pagination" aria-label="Páginas de gastos" hidden><button type="button" class="secondary" id="expenses-prev">Anterior</button><span id="expenses-page" aria-live="polite"></span><button type="button" class="secondary" id="expenses-next">Siguiente</button></nav>
 </section>
 <section id="financial-analysis" aria-labelledby="projection-title">
@@ -1560,6 +1568,35 @@ function payBill(b,day){
   if(due!==null&&!billDay(due))throw Error('El próximo vencimiento está fuera del calendario permitido.');
   return {...b,due,lastPaid:{due:b.due,day}};
 }
+// Payment receipts and ledger entries share this stable occurrence key.
+function billExpenseLink(expense,id,due){return expense?.billPayment?.id===id&&expense.billPayment.due===due;}
+function billExpenseCandidates(data,bill,day,amount){
+ return (data.expenses||[]).flatMap((e,index)=>!e.archived&&e.account===bill.account&&e.amount===amount&&Math.abs(Date.parse(e.day)-Date.parse(day))<=7*86400000?[{index,expense:e,eligible:!e.billPayment&&!e.shared&&!e.stock&&!e.ivuPayment}]:[]);
+}
+function confirmManualBillPayment(data,id,due,day,amount,selection,today){
+ const bill=data.bills.find(b=>b.id===id);
+ if(!bill||!bill.due||bill.due!==due)throw Error('El vencimiento cambió. Abre el pago nuevamente.');
+ checkBillSchedule(bill,data.billHistory);
+ if(!billDay(day)||day>today||!boundedInt(amount,1,maxIncome))throw Error('Verifica la fecha real y el importe.');
+ if(bill.account===null||data.removedAccounts?.includes(bill.account)||isManaged(data,bill.account)||isIvu(data,bill.account))throw Error('Asigna una cuenta propia activa que no sea de IVU antes de confirmar.');
+ if(bill.id.startsWith('payroll-'))throw Error('Registra este pago mediante el flujo especializado de nómina.');
+ if(data.billHistory.some(p=>p.id===id&&p.due===due))throw Error('Este vencimiento ya está pagado.');
+ const candidates=billExpenseCandidates(data,bill,day,amount);
+ let expenses,receiptDay=day;
+ if(selection==='new'||selection==='new-distinct'){
+  if(candidates.length&&selection!=='new-distinct')throw Error('Hay gastos similares ya registrados. Selecciona el correspondiente o confirma explícitamente que es otro pago.');
+  if(data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
+  const category=validExpenseCategory(bill.category)?bill.category:'';
+  expenses=[...data.expenses,{day,account:bill.account,amount,note:bill.name.slice(0,120),category,billPayment:{id,due,origin:'created'}}];
+ }else{
+  const candidate=candidates.find(c=>String(c.index)===selection&&c.eligible);
+  if(!candidate)throw Error('Selecciona un gasto existente válido.');
+  receiptDay=candidate.expense.day;
+  if(receiptDay>today)throw Error('El gasto tiene fecha futura.');
+  expenses=data.expenses.map((e,i)=>i===candidate.index?{...e,billPayment:{id,due,origin:'linked'}}:e);
+ }
+ return {...data,expenses,bills:data.bills.map(b=>b.id===id?payBill(b,receiptDay):b),billHistory:[...data.billHistory,billPaymentRecord({...bill,amount},receiptDay)]};
+}
 // Build one local financial change for an explicitly confirmed calendar payment.
 function bankCalendarProposal(data,draft,hints,matches,today){
  if(draft.direction!=='outflow'||!billDay(draft.day)||draft.day>today||!boundedInt(draft.amount,1,maxIncome))throw Error('Solo se admiten pagos bancarios propios ya realizados.');
@@ -1573,12 +1610,13 @@ function bankCalendarProposal(data,draft,hints,matches,today){
  let expense=null;
  if(matches.length===1&&matches[0].kind==='expense'){
   expense=data.expenses[matches[0].index];
-  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
+  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.billPayment||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
  }else if(matches.length||draft.possibleDuplicate)throw Error('Posible duplicado o transferencia. Revisa tus movimientos.');
  if(!expense&&data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
  const created=!expense;
  // Category is copied only if supported by the ordinary expense form.
- const expenses=created?[...data.expenses,{day:draft.day,amount:draft.amount,account,note:bill.name.slice(0,120),category:validExpenseCategory(bill.category)?bill.category:''}]:data.expenses;
+ const billPayment={id:bill.id,due:bill.due,origin:created?'created':'linked'};
+ const expenses=created?[...data.expenses,{day:draft.day,amount:draft.amount,account,note:bill.name.slice(0,120),category:validExpenseCategory(bill.category)?bill.category:'',billPayment}]:data.expenses.map(e=>e===expense?{...e,billPayment}:e);
  const next={...data,expenses,bills:data.bills.map(b=>b.id===bill.id?payBill(b,draft.day):b),billHistory:[...data.billHistory,billPaymentRecord(bill,draft.day)]};
  return {created,bill,next};
 }
@@ -1599,11 +1637,22 @@ function correctBillPayment(data,id,due,changes=null) {
   const remaining=history.filter(p=>!(p.id===id&&p.due===due));
   const latest=remaining.filter(p=>p.id===id).sort((a,b)=>b.due.localeCompare(a.due))[0];
   let nextBill=bill,restored=false;
+  const linked=(data.expenses||[]).find(e=>billExpenseLink(e,id,due));
+  const editable=linked&&linked.billPayment.origin==='created'&&!linked.bankMovementId&&!linked.archived;
+  let expenses=data.expenses;
+  if(linked){
+    if(changes!==null){
+      if(!editable)throw Error('Este pago está vinculado a un gasto existente, conciliado o histórico. Revisa ese movimiento antes de corregirlo.');
+      expenses=data.expenses.map(e=>e===linked?{...e,day:changes.day,amount:changes.amount}:e);
+    }else{
+      expenses=editable?data.expenses.filter(e=>e!==linked):data.expenses.map(e=>{if(e!==linked)return e;const {billPayment,...rest}=e;return rest;});
+    }
+  }
   if(changes!==null){
     if(!billDay(changes.day)||!boundedInt(changes.amount,1,maxIncome))throw Error('Verifica la fecha y la cantidad pagada.');
     const corrected={...original,day:changes.day,amount:changes.amount};
     if(bill?.lastPaid?.due===due) nextBill={...bill,lastPaid:{due,day:corrected.day}};
-    return {...data,bills:bills.map(b=>b.id===id?nextBill:b),billHistory:history.map(p=>p===original?corrected:p)};
+    return {...data,...(linked?{expenses}:{}),bills:bills.map(b=>b.id===id?nextBill:b),billHistory:history.map(p=>p===original?corrected:p)};
   }
   if(bill){
     const isLast=bill.lastPaid?.due===due&&(!latest||latest.due<due);
@@ -1621,7 +1670,7 @@ function correctBillPayment(data,id,due,changes=null) {
       checkBillSchedule(nextBill,remaining);
     }
   }
-  return {next:{...data,bills:bills.map(b=>b.id===id?nextBill:b),billHistory:remaining},restored};
+  return {next:{...data,...(linked?{expenses}:{}),bills:bills.map(b=>b.id===id?nextBill:b),billHistory:remaining},restored};
 }
 function checkBillSchedule(bill,history) {
   if (bill.due===null) return;
@@ -2557,6 +2606,7 @@ function validate(data) {
       if (!validExpenseCategory(expense.category)) throw Error('El respaldo contiene una categoría de gasto inválida.');
       result.category = expense.category;
     }
+    if(expense.billPayment!==undefined){const b=expense.billPayment;if(!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||!billDay(b.due)||!['created','linked'].includes(b.origin)||expense.shared||expense.stock||expense.ivuPayment)throw Error('Referencia de pago de responsabilidad inválida.');result.billPayment={id:b.id,due:b.due,origin:b.origin};}
     if(expense.ivuPayment!==undefined){if(expense.ivuPayment!==true||expense.shared)throw Error('Pago de IVU inválido.');result.ivuPayment=true;}
     if(expense.businessExpense!==undefined){if(expense.businessExpense!==true||expense.stock||expense.shared||expense.ivuPayment)throw Error('Gasto comercial inválido.');result.businessExpense=true;}
     if(expense.stock!==undefined){const s=expense.stock;if(!s||expense.shared||expense.ivuPayment||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||typeof s.item!=='string'||!boundedInt(s.quantity,1,1000000)||typeof s.supplier!=='string'||s.supplier.length>100)throw Error('Compra de inventario inválida.');result.stock={id:s.id,item:s.item,quantity:s.quantity,supplier:s.supplier};}
@@ -2592,6 +2642,8 @@ function validate(data) {
   const business=validateBusiness(data.business);businessInventory({business,expenses:checkedExpenses});businessReceivables({business,entries});
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
+  const receiptMap=new Map(billHistory.map(p=>[p.id+'|'+p.due,p])),linkedPayments=new Set();
+  for(const e of checkedExpenses){if(!e.billPayment)continue;const key=e.billPayment.id+'|'+e.billPayment.due,p=receiptMap.get(key);if(linkedPayments.has(key)||!p||p.account!==e.account||p.amount!==e.amount||p.day!==e.day)throw Error('Un pago de responsabilidad debe corresponder a un único gasto registrado.');linkedPayments.add(key);}
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
@@ -2724,7 +2776,7 @@ function cloudLock() {
   el('welcome-modal').close();el('welcome-form').reset();el('welcome-profiles').replaceChildren();el('welcome-preview').textContent='';el('welcome-message').textContent='';welcomeTicket=null;
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
-  clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
+  closeBillPay();el('bill-pay-form').reset();el('bill-pay-context').textContent='';el('bill-pay-preview').textContent='';el('bill-pay-error').textContent='';el('bill-pay-match').replaceChildren();el('expense-view').value='all';clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
   for (const id of ['bill-editor','bill-history-details','bill-funding-details']) el(id).open=false;
   for (const id of ['bill-search','bill-history-month']) el(id).value='';
   for (const id of ['bill-category-filter','bill-account-filter','bill-history-year']) {
@@ -3135,9 +3187,11 @@ function renderExpenses() {
     row([day,cash(totals.income),cash(totals.expense),cash(totals.income-totals.expense)]));
   if(!dailyRows.length)financialPage('daily',[]);
   el('daily').innerHTML = dailyRows.length ? table(['Fecha','Ingresos propios','Gastos propios','Neto'],financialPage('daily',dailyRows)) : '<p class="muted">Aún no hay ingresos ni gastos.</p>';
-  const expenseRows = state.expenses.map((expense,index) => ({expense,index})).reverse()
+  const view=el('expense-view').value;
+  const expenseKind=e=>e.billPayment?'responsibility':e.businessExpense||e.stock?'business':!e.ivuPayment&&!e.shared&&state.smartFinance?.rules.find(r=>r.account===e.account)?.role==='personal'?'personal':'review';
+  const expenseRows = state.expenses.map((expense,index) => ({expense,index})).filter(({expense})=>view==='all'||expenseKind(expense)===view).reverse()
     .sort((a,b) => b.expense.day.localeCompare(a.expense.day)).map(({expense,index}) =>
-      row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
+      expense.billPayment?row([safe(expense.day),safe(expense.note)+'<br><small>Responsabilidad pagada</small>',bucketLabel(expense.account),cash(expense.amount),safe(expense.category||'Sin categoría'),'<a href="#calendar-title" data-finance-link>Ver responsabilidad</a>']):row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
         '" aria-label="Fecha de '+safe(expense.note)+'" required> <button type="submit" class="secondary">Guardar fecha</button></form>',safe(expense.note),bucketLabel(expense.account),cash(expense.amount),
         '<select id="category-'+index+'" data-expense-index="'+index+'" aria-label="Categoría de '+safe(expense.note)+'">'+expenseOptions(expense.category)+'</select>',removeButton('expenses',index,'Eliminar gasto')]));
   if(!expenseRows.length)financialPage('expenses',[]);
@@ -3592,7 +3646,7 @@ function bucketCardsMarkup(posted, expected) {
     const goalText=goal?(goal.kind==='goal'?'Meta: '+money(goal.amount)+' en '+goal.months+' meses.':'Aporte previsto: '+money(goal.amount)+' · '+goalPeriodLabels[goal.cadence].toLowerCase()+'.'):'';
     return '<article class="bucket-card" data-color="'+(n%5)+'" data-bucket-index="'+i+'">'+
       '<div class="bucket-card-header"><div class="bucket-identity"><h5>'+safe(state.accounts[i])+'</h5></div><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'" title="Gestionar bucket"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></div>'+
-      '<div class="bucket-balance-primary"><span class="bucket-card-label">Anotado en la app</span><strong class="bucket-card-amount" data-registered="'+posted[i]+'">'+money(posted[i])+'</strong></div>'+
+      '<div class="bucket-balance-primary"><span class="bucket-card-label">Anotado en la app</span><strong class="bucket-card-amount" data-registered="'+posted[i]+'" data-expected="'+expected[i]+'">'+money(posted[i])+'</strong></div>'+
       '<div class="bucket-bank-mini" data-bucket-bank="'+i+'" hidden></div>'+
       '<details class="bucket-card-details" data-bucket-details="'+i+'"><summary>Ver detalles</summary><dl class="bucket-detail-list"><div><dt>Anotado en la app</dt><dd>'+money(posted[i])+'</dd></div><div><dt>Después de completar transferencias (estimado)</dt><dd>'+money(expected[i])+'</dd></div><div><dt>Parte de cada ingreso</dt><dd>'+pct(rate)+'</dd></div></dl>'+
       (state.purposes[i]?'<p class="bucket-purpose">'+safe(state.purposes[i])+'</p>':'')+(goalText?'<p class="bucket-purpose bucket-goal">'+safe(goalText)+'</p>':'')+'<div class="bucket-bank-detail" hidden></div></details></article>';
@@ -4672,9 +4726,10 @@ function renderBillRows() {
 function renderBillHistory() {
   if (!ready) return;
   const payments=billHistoryRows(state.billHistory??[],el('bill-history-month').value,el('bill-history-year').value);
+  const linkedReceipts=new Map(state.expenses.filter(e=>e.billPayment).map(e=>[e.billPayment.id+'|'+e.billPayment.due,e]));
   el('bill-history-total').textContent='Total pagado: '+money(sum(payments.map(payment=>payment.amount)));
   el('bill-history-rows').innerHTML=payments.length?payments.map(payment=>`<tr>
-    <th scope="row">${safe(payment.name)}</th>
+    <th scope="row">${safe(payment.name)}<small class="bill-last-paid">${linkedReceipts.has(payment.id+'|'+payment.due)?'Gasto vinculado':'Sin vínculo de gasto explícito'}</small></th>
     <td>${safe(payment.category||'Sin categoría')}</td>
     <td>${safe(billAccountName(payment.account))}</td>
     <td>${billDateMarkup(payment.due)}</td>
@@ -4723,10 +4778,11 @@ el('bill-history-rows').addEventListener('click',event=>{
     const detail=correction.restored
       ? 'El vencimiento '+due+' volverá a quedar pendiente.'+(!payment.schedule?' Si cambiaste la programación desde ese pago, comprueba la fecha antes de confirmar.':'')
       : 'Se eliminará el registro del historial y se conservará la programación actual. Si necesitas recuperar un vencimiento anterior, añade una responsabilidad de una sola vez.';
-    if(!confirm('¿Eliminar el pago de '+payment.name+' por '+money(payment.amount)+' con vencimiento '+due+'? '+detail+' No se modificarán gastos ni balances bancarios.'))return;
+    const linked=state.expenses.find(e=>billExpenseLink(e,id,due)),undo=linked&&linked.billPayment.origin==='created'&&!linked.bankMovementId&&!linked.archived;
+    if(!confirm('¿Eliminar el registro del pago de '+payment.name+' por '+money(payment.amount)+' con vencimiento '+due+'? '+detail+(undo?' Se eliminará el gasto creado por este pago del balance anotado.':' Los gastos existentes o conciliados se conservan.')+' No se moverá dinero en el banco.'))return;
     if(!save(correction.next)){el('bill-history-status').textContent=el('status').textContent;return;}
     if(billEditing===id)closeBillEditor();
-    renderBills();
+    render();
     el('bill-history-status').textContent=correction.restored?'Pago eliminado. El vencimiento '+due+' está pendiente nuevamente.':'Pago eliminado del historial. La programación no cambió.';
     focusBillHistoryAction(id,due);
   }catch(error){el('bill-history-status').textContent=error.message;}
@@ -4743,7 +4799,7 @@ el('bill-history-form').addEventListener('submit',event=>{
     const next=correctBillPayment(state,id,due,{day,amount:units(el('bill-history-edit-amount').value)});
     if(!save(next)){el('bill-history-edit-error').textContent=el('status').textContent;return;}
     closeBillHistoryEditor();
-    renderBills();
+    render();
     el('bill-history-status').textContent='Pago corregido en el historial.';
     focusBillHistoryAction(id,due);
   }catch(error){el('bill-history-edit-error').textContent=error.message;}
@@ -4835,6 +4891,41 @@ el('bill-form').addEventListener('submit',event=>{
     else el('bill-status').textContent=el('status').textContent;
   }catch(error){el('bill-status').textContent=error.message;}
 });
+let billPayDraft=null;
+function closeBillPay(){el('bill-pay-dialog').close();billPayDraft=null;}
+function updateBillPayOptions(){
+ if(!billPayDraft)return;
+ const {bill}=billPayDraft,day=el('bill-pay-day').value,amount=units(el('bill-pay-amount').value),select=el('bill-pay-match');
+ const prev=select.value,candidates=billExpenseCandidates(state,bill,day,amount);
+ select.replaceChildren();
+ const add=(v,t,disabled=false)=>{const o=document.createElement('option');o.value=v;o.textContent=t;o.disabled=disabled;select.append(o);};
+ add('','Selecciona…',true);
+ if(!candidates.length)add('new','Registrar pago y descontar '+money(amount||0));
+ else add('new-distinct','Es otro pago distinto — registrar una nueva salida');
+ for(const c of candidates)add(String(c.index),c.expense.day+' · '+c.expense.note+' · '+money(c.expense.amount)+(c.eligible?' (ya anotado)':' (no disponible para vincular)'),!c.eligible);
+ select.value=[...select.options].some(o=>o.value===prev&&!o.disabled)?prev:!candidates.length?'new':'';
+ el('bill-pay-preview').textContent=candidates.length?'Hay gastos similares. Vincula el correspondiente para no volver a descontarlo; si no coincide, revisa tus gastos antes de confirmar.':'Se registrará la salida en '+state.accounts[bill.account]+'. No se moverá dinero en el banco.';
+}
+function openBillPay(bill){
+ if(bill.account===null||state.removedAccounts?.includes(bill.account)||isManaged(state,bill.account)||isIvu(state,bill.account)){el('bill-status').textContent='Asigna una cuenta propia activa a esta responsabilidad antes de pagar.';return;}
+ billPayDraft={bill,original:state};el('bill-pay-context').textContent=bill.name+' · '+state.accounts[bill.account]+' · vence '+bill.due;
+ el('bill-pay-day').value=localDay();el('bill-pay-day').max=localDay();el('bill-pay-amount').value=(bill.amount/100).toFixed(2);
+ el('bill-pay-match').replaceChildren();el('bill-pay-error').textContent='';updateBillPayOptions();el('bill-pay-dialog').showModal();
+}
+el('bill-pay-cancel').onclick=closeBillPay;
+el('bill-pay-dialog').addEventListener('close',()=>{billPayDraft=null;});
+for(const id of ['bill-pay-day','bill-pay-amount'])el(id).addEventListener('input',updateBillPayOptions);
+el('bill-pay-form').addEventListener('submit',event=>{
+ event.preventDefault();if(!ready||!billPayDraft)return;
+ try{
+  if(state!==billPayDraft.original)throw Error('Los datos cambiaron. Cierra el pago y vuelve a abrirlo.');
+  const {bill}=billPayDraft,selection=el('bill-pay-match').value;
+  if(selection==='new-distinct'&&!confirm('¿Confirmas que ninguno de los gastos mostrados corresponde a este pago? Se descontará un nuevo importe del saldo anotado.'))return;
+  const next=confirmManualBillPayment(state,bill.id,bill.due,el('bill-pay-day').value,units(el('bill-pay-amount').value),selection,localDay());
+  if(!save(next))throw Error('No se pudo guardar. Revisa la sincronización.');
+  closeBillPay();render();el('bill-status').textContent=selection.startsWith('new')?'Pago registrado. El balance anotado se actualizó.':'Pago vinculado al gasto existente; no se descontó nuevamente.';
+ }catch(e){el('bill-pay-error').textContent=e.message;}
+});
 el('bill-rows').addEventListener('click',event=>{
   const control=event.target.closest('[data-bill-pay], [data-bill-edit], [data-bill-remove]');
   if (!control || !ready) return;
@@ -4864,11 +4955,7 @@ el('bill-rows').addEventListener('click',event=>{
       // A recurring payment redraws the row with its next date. Ignore extra clicks in the same gesture.
       if (event.detail>1 || !bill.due || bill.due!==control.dataset.billDue) return;
       checkBillSchedule(bill,history);
-      if (!confirm('¿Registrar el pago de '+bill.name+' por '+money(bill.amount)+' con vencimiento el '+bill.due+'?')) return;
-      const day=localDay();
-      const paid=payBill(bill,day);
-      next=bills.map(item=>item.id===id?paid:item);
-      history=[...history,billPaymentRecord(bill,day)];
+      openBillPay(bill);return;
     } else {
       if (!confirm('¿Eliminar '+bill.name+' del calendario? Se conservará su historial de pagos.')) return;
       next=bills.filter(item=>item.id!==id);
@@ -5232,12 +5319,13 @@ el('source').required = true;
 el('expense-day').value = el('day').value;
 
 el('expense-category').innerHTML = expenseOptions();
+el('expense-view').addEventListener('change',()=>{financialPages.expenses.page=1;renderExpenses();});
 el('expenses').addEventListener('change',event => {
   const field = event.target;
   if (!field.matches('select[data-expense-index]')) return;
   const index = Number(field.dataset.expenseIndex);
   const category = field.value;
-  if (!boundedInt(index,0,state.expenses.length-1) || !validExpenseCategory(category)) return;
+  if (!boundedInt(index,0,state.expenses.length-1) || state.expenses[index].billPayment || !validExpenseCategory(category)) return;
   const expenses = state.expenses.map((expense,i) => i === index ? {...expense,category} : expense);
   if (save({...state,expenses})) {
     render();
@@ -5253,7 +5341,7 @@ el('expenses').addEventListener('submit',event => {
   event.preventDefault();
   const index = Number(form.dataset.expenseIndex);
   const day = form.elements.namedItem('day').value;
-  if (!boundedInt(index,0,state.expenses.length-1) || !validDay(day)) {
+  if (!boundedInt(index,0,state.expenses.length-1) || state.expenses[index].billPayment || !validDay(day)) {
     say('Verifica la fecha del gasto.',true);
     return;
   }
@@ -5282,6 +5370,8 @@ el('expense').addEventListener('submit',event => {
     say('Se alcanzó el límite de gastos de esta copia.',true);
     return;
   }
+  const similar=state.expenses.some(e=>!e.archived&&e.billPayment&&e.account===account&&e.amount===amount&&Math.abs(Date.parse(e.day)-Date.parse(day))<=7*86400000);
+  if(similar&&!confirm('Ya existe un pago de responsabilidad de ese importe en esta cuenta. ¿Confirmas que este es un gasto distinto, no el mismo pago?'))return;
   let expense={day,amount,account,note,category};
   try{if(el('ivu-payment').checked){if(day>localDay())throw Error('Registra el pago después de realizarlo.');expense=ivuPaymentRecord(state,expense);}else if(isIvu(state,account))throw Error('Usa esta cuenta solo para remitir IVU o conciliar transferencias.');}catch(e){say(e.message,true);return;}
   if(el('business-expense').checked){if(expense.ivuPayment||isManaged(state,account)||isIvu(state,account)||day>localDay()){say('Clasifica únicamente gastos operacionales propios ya pagados.',true);return;}expense.businessExpense=true;}
@@ -5507,6 +5597,7 @@ for (const section of ['transfers','history','expenses','manual-history']) {
     const record = state[collection][index];
     const part = button.hasAttribute('data-part') ? Number(button.dataset.part) : undefined;
     if (!record || recordTouchesRemoved(collection,index,part)) return;
+    if(collection==='expenses'&&record.billPayment){say('Corrige este pago desde el historial de responsabilidades.',true);return;}
     if(collection==='expenses'&&record.stock){say('Las compras de inventario requieren un ajuste vinculado. No se eliminan desde gastos.',true);return;}
     if(collection==='entries'&&record.ivu&&(part===undefined||part===record.ivu.account)){say('Este registro de IVU requiere conciliación antes de corregirse.',true);return;}
     let records;
@@ -5910,7 +6001,7 @@ function renderBucketBankEvidence(){
   }
   const outgoing=plan?.moves.filter(m=>m.source===i)||[],incoming=plan?.moves.filter(m=>m.destination===i)||[];
   const transfer=outgoing[0]||incoming[0];
-  const advice=transfer?{title:outgoing.length?'Puedes mover dinero':'Puedes completar esta reserva',message:(outgoing.length?'Mueve '+money(transfer.amount)+' a '+state.accounts[transfer.destination]+'. Conservas '+money(transfer.sourceAfter)+'.':'Recibe '+money(transfer.amount)+' de '+state.accounts[transfer.source]+'. Después tendrías '+money(transfer.destinationAfter)+'.')+((outgoing.length+incoming.length)>1?' Hay más sugerencias.':''),href:'#home-redistribution',link:'Ver transferencia sugerida'}:verified&&fresh?{title:required&&covered<required?'Aún falta guardar dinero':required?'Meta cubierta según banco':'Saldo actualizado',message:plan&&plan.status!=='none'&&plan.status!=='proposal'&&required>0?bankPlanMessage(plan.status):required&&covered<required?(plan?.proposed?'Primero atendemos otros buckets por prioridad.':'Todavía falta dinero para tu meta.'):required?'Conserva esta reserva para su propósito.':'Configura una meta si quieres que la app evalúe excedentes.',href:bankPlanAction(plan?.status)?.[0]||(plan&&plan.status!=='none'?'#home-redistribution':'#smart-setup-section'),link:bankPlanAction(plan?.status)?.[1]||(plan&&plan.status!=='none'?'Ver sugerencias':'Ver mis metas')}:bucketPlainAdvice(e,g,difference,role);
+  const advice=(!e&&Number(amount.dataset.registered)<0)?{title:'Saldo anotado negativo',message:'Tus registros muestran un faltante de '+money(-Number(amount.dataset.registered))+'. '+(Number(amount.dataset.expected)!==Number(amount.dataset.registered)?'La distribución pendiente neta es '+money(Number(amount.dataset.expected)-Number(amount.dataset.registered))+'. Después de completarla, el saldo anotado estimado sería '+money(Number(amount.dataset.expected))+'. ':'')+'Este saldo no confirma un sobregiro de tu banco.',href:'#moves',link:'Ver transferencias'}:transfer?{title:outgoing.length?'Puedes mover dinero':'Puedes completar esta reserva',message:(outgoing.length?'Mueve '+money(transfer.amount)+' a '+state.accounts[transfer.destination]+'. Conservas '+money(transfer.sourceAfter)+'.':'Recibe '+money(transfer.amount)+' de '+state.accounts[transfer.source]+'. Después tendrías '+money(transfer.destinationAfter)+'.')+((outgoing.length+incoming.length)>1?' Hay más sugerencias.':''),href:'#home-redistribution',link:'Ver transferencia sugerida'}:verified&&fresh?{title:required&&covered<required?'Aún falta guardar dinero':required?'Meta cubierta según banco':'Saldo actualizado',message:plan&&plan.status!=='none'&&plan.status!=='proposal'&&required>0?bankPlanMessage(plan.status):required&&covered<required?(plan?.proposed?'Primero atendemos otros buckets por prioridad.':'Todavía falta dinero para tu meta.'):required?'Conserva esta reserva para su propósito.':'Configura una meta si quieres que la app evalúe excedentes.',href:bankPlanAction(plan?.status)?.[0]||(plan&&plan.status!=='none'?'#home-redistribution':'#smart-setup-section'),link:bankPlanAction(plan?.status)?.[1]||(plan&&plan.status!=='none'?'Ver sugerencias':'Ver mis metas')}:bucketPlainAdvice(e,g,difference,role);
   const instruction=document.createElement('div');instruction.className='bucket-next-step';
   const title=document.createElement('strong');title.className='bucket-status';title.dataset.tone=transfer||advice.title==='Meta cubierta según banco'||advice.title==='Saldo actualizado'||advice.title==='Reserva cubierta según tus datos'?'neutral':'warning';title.textContent=transfer?'Sugerencia: '+money(transfer.amount):advice.title;
   const button=document.createElement('button');button.type='button';button.className='secondary';button.setAttribute('aria-haspopup','dialog');button.textContent=transfer?'Ver sugerencia':'Ver consejo';button.addEventListener('click',()=>showBucketAdvice(state.accounts[i],advice,i));
