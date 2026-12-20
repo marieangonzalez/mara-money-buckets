@@ -240,11 +240,24 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#mara-assistant-open').click();
     await page.locator('[data-mara-question="¿Me alcanza para mis pagos?"]').click();
     assert.match(await page.locator('#mara-assistant-answer').innerText(),/pagos propios/);
+    await page.locator('[data-mara-question="¿Qué hago hoy?"]').click();
+    assert.match(await page.locator('#mara-assistant-answer h3').innerText(),/Anota tus próximas responsabilidades|prioridad|Revisa|Tus pagos/i);
+    await page.locator('#mara-assistant-dialog .mara-more-questions > summary').click();
+    await page.locator('[data-mara-question="¿Qué pagos tengo en 30 días?"]').click();
+    assert.match(await page.locator('#mara-assistant-answer h3').innerText(),/Tus pagos a 30 días/);
+    await page.locator('[data-mara-question="¿Cómo voy este mes?"]').click();
+    assert.match(await page.locator('#mara-assistant-answer').innerText(),/Resumen del mes/);
+    assert.equal(await page.locator('#mara-assistant-answer a').getAttribute('href'),'#financial-analysis');
+    await page.locator('[data-mara-question="¿Cuánto debo reservar de cada cobro?"]').click();
+    assert.equal(await page.locator('#mara-assistant-answer a').getAttribute('href'),'#daily-reserve-panel');
+    await page.locator('[data-mara-question="¿Cómo va mi ritmo de cobro?"]').click();
+    assert.equal(await page.locator('#mara-assistant-answer a').getAttribute('href'),'#home-income-pace');
     await page.locator('#mara-assistant-question').fill('¿Cómo aprendo de finanzas?');
     await page.locator('#mara-assistant-form button').click();
     assert.equal(await page.locator('#mara-assistant-answer a').getAttribute('href'),'#finance-101-title');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#mara-assistant-dialog').isHidden(),true);
+    await page.waitForFunction(()=>!document.getElementById('mara-assistant-answer').textContent);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),maraBefore,'Assistant cannot change the financial state');
     const guidance=await page.evaluate(()=>{
       const d=smartDashboard(state,localDay()),original=JSON.stringify(state);
