@@ -295,7 +295,7 @@ test('bank calendar reconciliation rejects duplicate hints and inventory expense
   'responsibilityExpenseCategory','payBill','billPaymentRecord',
   html.slice(begin,end)+';return bankCalendarProposal;'
  )(
-  v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v),
+  v=>/^\d{4}-\d{2}-\d{2}$/.test(v),
   (v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max,1000000,
   b=>b.amount-(b.paidTowardDue||0),()=>{},20000,
   ()=> 'Otros',b=>b,b=>b
