@@ -485,7 +485,7 @@ body.cloud-locked #home-overview { display:none; }
 <p id="header-tagline">Organiza tu dinero y alcanza tus metas financieras.</p><button id="learning-help" type="button" class="secondary" aria-controls="learning-tip" aria-expanded="false" hidden>Ayuda</button>
 </header>
 <div class="nav-bar">
-<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#planning-tools-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a><button id="desktop-more" type="button" class="secondary" aria-haspopup="dialog">Más herramientas</button></nav>
+<nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#planning-tools-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a><button id="desktop-record" type="button" aria-haspopup="dialog">+ Registrar</button><button id="desktop-more" type="button" class="secondary" aria-haspopup="dialog">Más herramientas</button></nav>
 <div id="cloud-status-bar" hidden>
   <p id="cloud-sync-state" role="status" aria-live="polite"></p>
   <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
@@ -500,7 +500,7 @@ body.cloud-locked #home-overview { display:none; }
 </nav>
 <dialog id="mobile-menu-sheet" class="mobile-sheet" aria-labelledby="mobile-sheet-title">
 <div class="mobile-sheet-head"><h2 id="mobile-sheet-title">Registrar</h2><button type="button" id="mobile-sheet-close" class="secondary" aria-label="Cerrar menú">×</button></div>
-<div id="mobile-record-links" class="mobile-sheet-links"><a href="#income">Registrar ingreso</a><a href="#calendar-title">Pagar responsabilidad</a><a href="#spending">Registrar otro gasto</a><a href="#moves">Transferencias</a></div>
+<div id="mobile-record-links" class="mobile-sheet-links"><a href="#home-daily-income">Ingresos del día <small>Confirmar cobros reconocidos</small></a><a href="#income">Registrar ingreso manual</a><a href="#calendar-title">Pagar responsabilidad</a><a href="#spending">Registrar otro gasto</a><a href="#transfers">Transferencias pendientes <small id="record-pending-count"></small></a><a href="#manual-transfer">Registrar transferencia realizada</a><a href="#bank-review">Revisar movimientos del banco</a></div>
 <div id="mobile-more-links" class="mobile-sheet-links" hidden><a class="finance101-menu" href="#finance-101-title">Finanzas 101</a><details class="menu-category"><summary>Finanzas personales</summary><div class="category-links"><a href="#account-balances">Mis buckets</a><a href="#home-daily-income">Ingresos del día</a><a href="#goal-plan-section">Metas y presupuesto</a><a href="#smart-subbuckets">Apartados virtuales</a></div></details>
 <details class="menu-category"><summary>Planificación</summary><div class="category-links"><a href="#planning-tools-title">Planificar mi dinero</a><a href="#calendar-title">Calendario de pagos</a><a href="#smart-recovery">Recuperación financiera</a><a href="#smart-setup-section">Perfil y reservas</a></div></details>
 <details class="menu-category"><summary>Crédito y deudas</summary><div class="category-links"><a href="#credit-title">Tarjetas de crédito</a><a href="#smart-debt">Préstamos y deudas</a></div></details>
@@ -671,9 +671,10 @@ body.cloud-locked #home-overview { display:none; }
 <p id="plan" class="note"></p>
 <p class="income-settings-link"><a id="income-plan-settings" href="#settings">Editar reparto</a></p>
 <form id="entry">
-<label>Fecha <input id="day" type="date" required></label>
 <label>Ingreso ($) <input id="amount" inputmode="decimal" type="text" placeholder="250.00" required></label>
 <label>Cuenta que recibió el ingreso <select id="source"></select></label>
+<button id="quick-income-account" class="secondary quick-choice" type="button" hidden></button>
+<div class="quick-date"><label>Fecha <input id="day" type="date" required></label><button type="button" class="secondary" data-record-today="day">Hoy</button></div>
 <label>Cómo registrar este dinero<select id="income-allocation"><option value="split">Ingreso propio: repartir según mis porcentajes</option><option value="adaptive">Ingreso propio: distribución inteligente</option><option value="ivu-sale">Venta cobrada con IVU: separar impuesto y repartir venta</option><option value="direct">Aporte para una cuenta: dejarlo completo allí</option></select></label>
 <details id="income-business-options" class="form-options" hidden><summary>Venta de negocio</summary><label class="backup-check"><input type="checkbox" id="business-sale"> Venta o servicio de mi negocio (no incluye préstamos ni transferencias)</label><label id="business-invoice-label" hidden>Cuenta por cobrar asociada (opcional)<select id="business-invoice-link"></select></label></details><div id="ivu-sale-options" hidden><p class="muted">Introduce arriba el depósito completo, incluyendo IVU efectivamente cobrado. No calcules el impuesto dos veces. Configura primero una cuenta dedicada al IVU con 0% de reparto en Smart Setup.</p><label>IVU recaudado ($)<input id="ivu-sale-tax" inputmode="decimal" value="0.00"></label><label>Cuenta dedicada al IVU<select id="ivu-sale-account"></select></label><label class="backup-check"><input type="checkbox" id="ivu-sale-approve"> Revisé el importe y el reparto</label></div><div id="adaptive-options" hidden><label>Destino del excedente<select id="adaptive-overflow"></select></label><p class="muted">La propuesta conserva tus porcentajes habituales. El dinero no asignado permanece en origen. Las transferencias quedan pendientes hasta que las realices en el banco.</p><label class="backup-check"><input id="adaptive-recovery" type="checkbox"> Usar excedente sin asignar para mis próximos pagos</label><label class="backup-check"><input id="adaptive-approve" type="checkbox"> Revisé y acepto esta distribución exacta</label></div><button id="save-entry">Registrar y repartir</button>
 </form>
@@ -683,11 +684,12 @@ body.cloud-locked #home-overview { display:none; }
 <h3 id="expense-title">Otros gastos</h3><p class="note"><strong>¿Pagaste una responsabilidad programada?</strong> Confírmala en <a href="#calendar-title" data-finance-link>Responsabilidades</a>. Aquí registra compras personales, gastos del negocio y pagos no programados.</p>
 <details id="spending-protection" class="smart-panel" hidden><summary>¿Puedo permitirme este gasto?</summary><p class="smart-muted">Simula una compra de hoy sin registrarla. Se revisan tus pagos, reservas y metas del horizonte configurado.</p><label>Cuenta para la compra<select id="spending-protection-account"></select></label><label>Importe de la compra ($)<input id="spending-protection-amount" inputmode="decimal" placeholder="0.00"></label><div id="spending-protection-result" role="status" aria-live="polite"></div></details>
 <form id="expense">
-<label>Fecha <input id="expense-day" type="date" required></label>
 <label>Importe ($) <input id="expense-amount" type="text" inputmode="decimal" placeholder="23.00" required></label>
+<details id="quick-expense-reuse" class="form-options" hidden><summary>Reutilizar un gasto reciente</summary><div id="quick-expense-list"></div><p class="muted">Solo copia cuenta, concepto y categoría. Introduce el importe de la nueva compra.</p></details>
 <label>Cuenta de donde salió <select id="expense-account" required></select></label>
 <label>Concepto <input id="expense-note" type="text" maxlength="120" placeholder="Almuerzo" required></label>
-<label>Categoría del gasto <select id="expense-category"></select></label>
+<div class="quick-date"><label>Fecha <input id="expense-day" type="date" required></label><button type="button" class="secondary" data-record-today="expense-day">Hoy</button></div>
+<label>Categoría del gasto (opcional) <select id="expense-category"></select></label>
 <label id="expense-budget-field" hidden>Presupuesto (opcional) <select id="expense-budget"><option value="">Sin presupuesto</option></select></label>
 <details id="expense-business-options" class="form-options"><summary>Gastos del negocio y pagos especiales</summary><label class="backup-check"><input type="checkbox" id="business-expense"> Gasto operacional del negocio (no inventario ni retiro personal)</label><label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label></details><button id="save-expense">Registrar gasto</button>
 </form>
@@ -697,12 +699,12 @@ body.cloud-locked #home-overview { display:none; }
 <h3 id="transfers-title" tabindex="-1">Registrar transferencias</h3>
 <p class="muted">Marca completada una transferencia pendiente solo después de mover el dinero en tu banco.</p>
 <h4>Transferencia manual</h4>
-<p class="muted">Solo movimientos ya realizados que no estén pendientes.</p>
+<p class="muted">Solo movimientos ya realizados que no estén pendientes. <a href="#transfers">Ver pendientes del reparto</a></p>
 <form id="manual-transfer">
-<label>Fecha <input id="manual-day" type="date" required></label>
+<label>Importe ($) <input id="manual-amount" type="text" inputmode="decimal" placeholder="100.00" required></label>
 <label>Desde <select id="manual-source" required></select></label>
 <label>Hacia <select id="manual-destination" required></select></label>
-<label>Importe ($) <input id="manual-amount" type="text" inputmode="decimal" placeholder="100.00" required></label>
+<div class="quick-date"><label>Fecha <input id="manual-day" type="date" required></label><button type="button" class="secondary" data-record-today="manual-day">Hoy</button></div>
 <label>Concepto (opcional) <input id="manual-note" type="text" maxlength="120"></label>
 <button id="save-manual-transfer" type="submit">Registrar transferencia</button>
 </form>
@@ -2899,7 +2901,7 @@ function cloudMessage(message,error=false,detail='') {
 function cloudLock() {
   resetLearningGuide();
   closeSimpleDialogs();clearMaraAssistant();el('simple-info-title').textContent='';el('simple-info-content').replaceChildren();el('home-advice-label').textContent='Tu próximo paso';clearFinance101();el('daily-reserve-panel').open=false;
-  el('mobile-menu-sheet').close();el('home-alert-count').textContent='';el('home-alerts').open=false;
+  el('mobile-menu-sheet').close();el('quick-expense-list').replaceChildren();el('quick-expense-reuse').open=false;el('quick-expense-reuse').hidden=true;el('quick-income-account').hidden=true;el('quick-income-account').textContent='';el('record-pending-count').textContent='';el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankUnavailableBuckets=[];preventiveLastKey='';bankData={items:[]};bankPage=1;updateBankAccess();clearBankComparison();
   el('bank-review-scope').hidden=true;el('bank-review-scope-title').textContent='';el('bank-review-scope-description').textContent='';el('bank-filter-account').disabled=false;el('bank-filter-institution').disabled=false;el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
   bankDraftTicket=null;refreshBankDraft();el('bank-items').replaceChildren();el('bank-review').replaceChildren();el('bank-message').textContent='';bankData={items:[]};el('bank-filter-account').replaceChildren(new Option('Todas',''));for(const id of ['bank-filter-from','bank-filter-to','bank-filter-status'])el(id).value='';bankLink?.destroy();bankLink=null;
@@ -3714,9 +3716,68 @@ function renderAccountOptions() {
     select.innerHTML = placeholder+(id === 'report-account' ? options(state.accounts.map((_,i) => i)) : accountOptions);
     select.value = [...select.options].some(option => option.value === selected) ? selected : '';
   }
-  renderExpenseBudgetOptions();
+  renderExpenseBudgetOptions();renderQuickRecords();
 }
 
+// Shortcuts use the same validated forms; they never create a ledger record.
+function quickRecordOwn(data,i){return boundedInt(i,0,data.accounts.length-1)&&!data.removedAccounts?.includes(i)&&!isManaged(data,i)&&!isIvu(data,i);}
+function quickIncomeAccount(data){
+ const own=data.accounts.map((_,i)=>i).filter(i=>quickRecordOwn(data,i));
+ const configured=own.filter(i=>data.smartFinance?.rules.some(r=>r.account===i&&r.role==='income'));
+ if(configured.length===1)return configured[0];
+ if(configured.length>1)return null;
+ if(own.length===1)return own[0];
+ return null;
+}
+function recentExpenseTemplates(data,today){
+ const seen=new Set(),out=[];
+ for(let i=data.expenses.length-1;i>=0;i--){
+  const e=data.expenses[i];
+  if(e.archived||e.day>today||!quickRecordOwn(data,e.account)||e.billPayment||e.ivuPayment||e.shared||e.stock||e.businessExpense||e.budgetId)continue;
+  const key=JSON.stringify([e.account,e.note.toLocaleLowerCase('es'),e.category]);
+  if(seen.has(key))continue;seen.add(key);
+  out.push({index:i,account:e.account,note:e.note,category:e.category});if(out.length===3)break;
+ }
+ return out;
+}
+function quickDuplicate(data,kind,draft){
+ const common=e=>!e.archived&&e.day===draft.day&&e.amount===draft.amount;
+ if(kind==='income')return {recorded:data.entries.some(e=>common(e)&&e.source===draft.source),pending:false};
+ if(kind==='expense')return {recorded:data.expenses.some(e=>common(e)&&e.account===draft.account),pending:false};
+ if(kind==='transfer')return {recorded:data.manualTransfers.some(e=>common(e)&&e.source===draft.source&&e.destination===draft.destination)||data.entries.some(e=>!e.archived&&e.day===draft.day&&e.source===draft.source&&e.parts[draft.destination]===draft.amount&&e.done[draft.destination]&&!e.cancelled?.includes(draft.destination)),pending:data.entries.some(e=>!e.archived&&e.source===draft.source&&e.parts[draft.destination]===draft.amount&&!e.done[draft.destination]&&!e.cancelled?.includes(draft.destination))};
+ return {recorded:false,pending:false};
+}
+function confirmQuickDuplicate(kind,draft){
+ const d=quickDuplicate(state,kind,draft);
+ if(d.pending&&!confirm('Hay una transferencia pendiente del reparto con esas cuentas y ese importe. Si es la misma, cancela y márcala completada en Transferencias. ¿Es un movimiento diferente?'))return false;
+ if(d.recorded&&!confirm('Ya existe un movimiento registrado con esa fecha, cuenta e importe. ¿Confirmas que este es otro movimiento distinto?'))return false;
+ return true;
+}
+function renderQuickRecords(){
+ const choice=el('quick-income-account'),i=ready?quickIncomeAccount(state):null;
+ choice.hidden=i===null;choice.textContent=i===null?'':'Usar '+state.accounts[i];
+ const list=el('quick-expense-list'),templates=ready?recentExpenseTemplates(state,localDay()):[];
+ list.replaceChildren(...templates.map(t=>{const b=document.createElement('button');b.type='button';b.className='secondary quick-choice';b.dataset.reuseExpense=String(t.index);b.textContent=t.note+' · '+state.accounts[t.account];return b;}));
+ el('quick-expense-reuse').hidden=!templates.length;
+ if(!ready){el('quick-expense-reuse').open=false;el('record-pending-count').textContent='';}
+ else{const count=state.entries.reduce((n,e)=>n+e.parts.filter((_,i)=>pendingTransfer(e,i)).length,0);el('record-pending-count').textContent=count?count+' por completar':'Sin pendientes';}
+}
+el('quick-income-account').onclick=()=>{
+ if(!ready)return;if(bankDraftTicket){say('Cierra primero la revisión del borrador bancario.',true);return;}
+ const i=quickIncomeAccount(state);if(i!==null){el('source').value=String(i);renderPreview();}
+};
+el('quick-expense-list').onclick=event=>{
+ const b=event.target.closest('[data-reuse-expense]');if(!b||!ready)return;if(bankDraftTicket){say('Cierra primero la revisión del borrador bancario.',true);return;}
+ const t=recentExpenseTemplates(state,localDay()).find(t=>String(t.index)===b.dataset.reuseExpense);if(!t)return;
+ if((el('expense-note').value.trim()||el('expense-budget').value||el('business-expense').checked||el('ivu-payment').checked)&&!confirm('¿Reemplazar el concepto, cuenta y clasificación del borrador? No se copiará ningún importe.'))return;
+ el('expense-account').value=String(t.account);el('expense-note').value=t.note;el('expense-category').value=t.category;el('business-expense').checked=false;el('ivu-payment').checked=false;renderExpenseBudgetOptions();el('expense-budget').value='';
+ el('quick-expense-reuse').open=false;el('expense-amount').focus();
+};
+for(const b of document.querySelectorAll('[data-record-today]'))b.onclick=()=>{
+ if(!ready)return;const field=el(b.dataset.recordToday);
+ if(bankDraftTicket&&!confirm('Cambiar la fecha puede impedir conciliar este borrador con el banco. ¿Continuar?'))return;
+ field.value=localDay();field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
+};
 /* Read-only budget estimates from recurring bills; preserve personal goals,
    tax and non-bill allocations. The residual stays with the income account. */
 function dailyReserveRates(data,daily,days){
@@ -5756,6 +5817,7 @@ el('expense').addEventListener('submit',event => {
   if(el('business-expense').checked){if(expense.ivuPayment||isManaged(state,account)||isIvu(state,account)||day>localDay()){say('Clasifica únicamente gastos operacionales propios ya pagados.',true);return;}expense.businessExpense=true;}
   const budgetId=el('expense-budget').value;
   if(budgetId){const b=(state.budgets||[]).find(b=>b.id===budgetId);if(!b||b.account!==account||day<b.start||day>localDay()||expense.ivuPayment){say('El gasto no corresponde al presupuesto. Revisa cuenta, fecha y selección.',true);return;}expense.budgetId=budgetId;}
+  if(!similar&&!confirmQuickDuplicate('expense',expense))return;
   if (save({...state,expenses:[...state.expenses,expense]})) {
     el('business-expense').checked=false;el('ivu-payment').checked=false;el('expense-business-options').open=false;
     el('expense-amount').value = '';
@@ -5886,6 +5948,7 @@ el('entry').addEventListener('submit',event => {
   const invoiceId=el('business-invoice-link').value;
   if(invoiceId){if(!entry.businessSale){say('Marca la venta del negocio antes de vincular el cobro.',true);return;}entry={...entry,invoiceId};}
   const entryIndex = state.entries.length;
+  if(!confirmQuickDuplicate('income',entry))return;
   if (save({...state,entries:[...state.entries,entry]})) {
     el('business-sale').checked=false;el('business-invoice-link').value='';el('income-business-options').open=false;el('amount').value = '';el('ivu-sale-tax').value='0.00';el('ivu-sale-approve').checked=false;el('income-allocation').value=state.smartFinance?.allocationMode||'split';el('adaptive-overflow').value='default';el('adaptive-recovery').checked=false;el('save-entry').textContent='Registrar y repartir';
     render(entryIndex);
@@ -6049,6 +6112,7 @@ el('manual-transfer').addEventListener('submit',event => {
   if(isIvu(state,source)){say('No utilices el IVU reservado para transferencias ordinarias. Concilia primero los fondos y la obligación.',true);return;}
   if(isIvu(state,destination)&&isManaged(state,source)){say('No utilices fondos de terceros para fondear IVU propio.',true);return;}
   const move = {day,source,destination,amount,note};
+  if(!confirmQuickDuplicate('transfer',move))return;
   if (save({...state,manualTransfers:[...state.manualTransfers,move]})) {
     el('manual-amount').value = '';
     el('manual-note').value = '';
@@ -7296,6 +7360,7 @@ function openMobileMenu(kind){
 el('mobile-record').onclick=()=>openMobileMenu('record');
 el('mobile-more').onclick=()=>openMobileMenu('more');
 el('desktop-more').onclick=()=>openMobileMenu('more');
+el('desktop-record').onclick=()=>openMobileMenu('record');
 for(const d of el('mobile-more-links').querySelectorAll('details'))d.addEventListener('toggle',()=>{if(d.open)for(const other of el('mobile-more-links').querySelectorAll('details[open]'))if(other!==d)other.open=false;});
 el('mobile-sheet-close').onclick=()=>el('mobile-menu-sheet').close();
 el('mobile-menu-sheet').addEventListener('click',event=>{
