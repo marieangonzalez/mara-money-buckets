@@ -138,7 +138,7 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),paymentBefore);
    await page.locator('[data-bill-pay="mobile-rent"]').click();
    await page.locator('#bill-pay-form button[type="submit"]').click();
-   await payDialog.waitFor({state:'hidden'});
+   await payDialog.waitFor({state:'hidden'}).catch(async e=>{throw Error(e.message+' · '+await page.locator('#bill-pay-error').textContent());});
    assert.match(await page.locator('#bill-status').innerText(),/balance anotado se actualizó/);
    const paid=await page.evaluate(()=>({expense:state.expenses.at(-1),paid:state.billHistory.at(-1),balance:balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[0]}));
    assert.equal(paid.balance,40000);assert.equal(paid.expense.billPayment.id,'mobile-rent');assert.equal(paid.paid.amount,10000);
@@ -147,12 +147,12 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    await page.locator('#bill-pay-amount').fill('40.00');
    assert.match(await page.locator('#bill-pay-preview').innerText(),/60[.,]00.*pendientes/);
    await page.locator('#bill-pay-form button[type="submit"]').click();
-   await payDialog.waitFor({state:'hidden'});
+   await payDialog.waitFor({state:'hidden'}).catch(async e=>{throw Error(e.message+' · '+await page.locator('#bill-pay-error').textContent());});
    const part=await page.evaluate(()=>({bill:state.bills.find(b=>b.id==='mobile-rent'),history:state.billHistory.at(-1),balance:balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[0]}));
    assert.equal(part.bill.paidTowardDue,4000);assert.equal(part.bill.amount,10000);assert.ok(part.history.installment);assert.equal(part.balance,36000);
    await page.locator('[data-bill-pay="mobile-rent"]').click();await payDialog.waitFor({state:'visible'});
    assert.equal(await page.locator('#bill-pay-amount').inputValue(),'60.00');
-   await page.locator('#bill-pay-form button[type="submit"]').click();await payDialog.waitFor({state:'hidden'});
+   await page.locator('#bill-pay-form button[type="submit"]').click();await payDialog.waitFor({state:'hidden'}).catch(async e=>{throw Error(e.message+' · '+await page.locator('#bill-pay-error').textContent());});
    const final=await page.evaluate(()=>({bill:state.bills.find(b=>b.id==='mobile-rent'),balance:balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[0]}));
    assert.equal(final.bill.paidTowardDue,undefined);assert.notEqual(final.bill.due,part.bill.due);assert.equal(final.balance,30000);
    assert.deepEqual(errors,[]);

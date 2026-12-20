@@ -1630,7 +1630,7 @@ function validate(data) {
   }
   for(const b of bills){
     const paid=sum(billHistory.filter(p=>p.installment&&p.id===b.id&&p.due===b.due).map(p=>p.amount));
-    if(paid!==billPaidPart(b)||(paid&&data.paymentLedger!==2))throw Error('Los abonos no coinciden con la cantidad pendiente.');
+    if(paid!==billPaidPart(b)||(paid&&(data.paymentLedger!==2||receiptMap.has(billKey({id:b.id,due:b.due}))||b.account===null||removedAccounts.includes(b.account))))throw Error('Los abonos no coinciden con la cantidad pendiente.');
   }
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
