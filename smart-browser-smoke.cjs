@@ -1538,6 +1538,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.equal(await page.locator('#bank-review .bank-transaction').count(),10);
     assert.match(await page.locator('#bank-result-count').innerText(),/1–10 de 415/);
+    assert.equal(await page.locator('#bank-daily-income-link').isVisible(),true);
+    assert.equal(await page.locator('#bank-daily-income-link').getAttribute('href'),'#home-daily-income');
+    assert.match(await page.locator('#bank-daily-income-link').innerText(),/cobros del día/);
     await page.locator('#bank-review-recent').click();
     assert.equal(await page.locator('#bank-active-filters').isVisible(),true);
     assert.match(await page.locator('#bank-active-filters').innerText(),/Filtros: Del/);
