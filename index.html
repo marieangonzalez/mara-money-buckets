@@ -1798,33 +1798,6 @@ function billStatus(bill,today) {
   if (bill.due<today) return 'overdue';
   return bill.due<=shiftBillDay(today,billSoonDays)?'soon':'later';
 }
-// Suggestions are not classifications: no existing schedule changes without confirmation.
-function planningSuggestion(bill){
- const name=billSearchKey(bill.name||'');
- if(/^(presupuesto|estimado|estimacion|limite)\b/.test(name))return 'budget';
- if(/^(reserva|ahorro|fondo|apartado)\b/.test(name))return 'reserve';
- if(/\b(gasolina|peaje|materiales|compra de materiales)\b/.test(name)&&!/\b(factura|deuda|prestamo|cuota)\b/.test(name))return 'review';
- return null;
-}
-function planningBillEligible(data,b){
- const id=b?.id;
- if(!b||!b.due||!planningSuggestion(b)||b.id.startsWith('payroll-'))throw Error('Selecciona un gasto previsto para revisar.');
- if(!boundedInt(b.account,0,data.accounts.length-1)||data.removedAccounts?.includes(b.account)||isManaged(data,b.account)||isIvu(data,b.account))throw Error('Asigna primero una cuenta propia activa.');
- if(billPaidPart(b)||data.billHistory.some(p=>p.id===id&&p.installment))throw Error('No conviertas una responsabilidad con abonos registrados. Revisa su historial primero.');
- if((data.subBuckets||[]).some(x=>x.bill===id))throw Error('Ya existe un apartado vinculado. Revísalo antes de convertir.');
- const name=b.name.slice(0,65);
- if(data.subBuckets.some(x=>x.account===b.account&&billSearchKey(x.name)===billSearchKey(name)))throw Error('Ya existe un apartado con ese nombre en la cuenta.');
- return b;
-}
-function planBillToReserve(data,id,subId,today){
- const b=planningBillEligible(data,data.bills.find(x=>x.id===id));
- if(!billDay(today)||data.subBuckets.some(x=>x.id===subId))throw Error('Revisa la fecha o identificador del apartado.');
- const name=b.name.slice(0,65);
- const before=subBucketPosition(data,b.account,today);
- const next=validate({...data,bills:data.bills.filter(x=>x.id!==id),subBuckets:[...data.subBuckets,{id:subId,account:b.account,name,target:b.amount,reserved:0,priority:50,bill:null}]});
- const after=subBucketPosition(next,b.account,today);
- return {next,b,before,after,horizon:data.smartFinance?.horizon||30};
-}
 const billSearchKey = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es').trim();
 function billRows(bills,today,filters={},sort={}) {
   const {query='',status='all',category='',account=''}=filters;
@@ -4920,6 +4893,33 @@ function updateBillOptions(id,choices) {
   const selected=select.value;
   select.replaceChildren(select.options[0],...choices);
   select.value=choices.some(option=>option.value===selected)?selected:'';
+}
+// Suggestions are not classifications: no existing schedule changes without confirmation.
+function planningSuggestion(bill){
+ const name=billSearchKey(bill.name||'');
+ if(/^(presupuesto|estimado|estimacion|limite)\b/.test(name))return 'budget';
+ if(/^(reserva|ahorro|fondo|apartado)\b/.test(name))return 'reserve';
+ if(/\b(gasolina|peaje|materiales|compra de materiales)\b/.test(name)&&!/\b(factura|deuda|prestamo|cuota)\b/.test(name))return 'review';
+ return null;
+}
+function planningBillEligible(data,b){
+ const id=b?.id;
+ if(!b||!b.due||!planningSuggestion(b)||b.id.startsWith('payroll-'))throw Error('Selecciona un gasto previsto para revisar.');
+ if(!boundedInt(b.account,0,data.accounts.length-1)||data.removedAccounts?.includes(b.account)||isManaged(data,b.account)||isIvu(data,b.account))throw Error('Asigna primero una cuenta propia activa.');
+ if(billPaidPart(b)||data.billHistory.some(p=>p.id===id&&p.installment))throw Error('No conviertas una responsabilidad con abonos registrados. Revisa su historial primero.');
+ if((data.subBuckets||[]).some(x=>x.bill===id))throw Error('Ya existe un apartado vinculado. Revísalo antes de convertir.');
+ const name=b.name.slice(0,65);
+ if(data.subBuckets.some(x=>x.account===b.account&&billSearchKey(x.name)===billSearchKey(name)))throw Error('Ya existe un apartado con ese nombre en la cuenta.');
+ return b;
+}
+function planBillToReserve(data,id,subId,today){
+ const b=planningBillEligible(data,data.bills.find(x=>x.id===id));
+ if(!billDay(today)||data.subBuckets.some(x=>x.id===subId))throw Error('Revisa la fecha o identificador del apartado.');
+ const name=b.name.slice(0,65);
+ const before=subBucketPosition(data,b.account,today);
+ const next=validate({...data,bills:data.bills.filter(x=>x.id!==id),subBuckets:[...data.subBuckets,{id:subId,account:b.account,name,target:b.amount,reserved:0,priority:50,bill:null}]});
+ const after=subBucketPosition(next,b.account,today);
+ return {next,b,before,after,horizon:data.smartFinance?.horizon||30};
 }
 let billPlanningDraft=null;
 function closeBillPlanning(){
