@@ -2579,10 +2579,21 @@ function validateSubBuckets(value,count){
 }
 function subBucketCoupleReserve(data,account){return (data.subBuckets||[]).some(s=>s.account===account)?(coupleLedger(data.coupleFinances).locations.get(account)?.balance||0):0;}
 function subBucketExtra(data,account,forecastRows,goals=false){
- return sum((data.subBuckets||[]).filter(s=>s.account===account).map(s=>{
-  const linked=forecastRows.find(r=>r.bill.id===s.bill&&r.bill.account===account)?.required||0;
-  return Math.max(0,Math.max(s.reserved,goals?s.target:0)-linked);
- }));
+ // Aggregate reserves by responsibility before subtracting its forecast once.
+ // Otherwise two reserves linked to the same bill each subtract the full bill,
+ // understating protected cash and overstating transferable surplus.
+ const linked=new Map(),unlinked=[];
+ for(const s of (data.subBuckets||[]).filter(s=>s.account===account)){
+  const amount=Math.max(s.reserved,goals?s.target:0);
+  if(s.bill)linked.set(s.bill,(linked.get(s.bill)||0)+amount);
+  else unlinked.push(amount);
+ }
+ let extra=sum(unlinked);
+ for(const [id,amount] of linked){
+  const required=forecastRows.find(r=>r.bill.id===id&&r.bill.account===account)?.required||0;
+  extra+=Math.max(0,amount-required);
+ }
+ return extra;
 }
 function subBucketPosition(data,account,day,days=data.smartFinance?.horizon||30){
  if(!billDay(day)||!boundedInt(days,1,90)||!billDay(shiftBillDay(day,days)))throw Error('Horizonte inválido.');
