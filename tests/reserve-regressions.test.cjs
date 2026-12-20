@@ -252,3 +252,6 @@ test('bank coverage rejects the same provider account mapped to distinct buckets
   assert.deepEqual(model.redistributionBankLimit(data,i,duplicate,now),{kind:'review',limit:0});
  }
 });
+
+// Include responsibility reconciliation regressions in the existing financial CI job.
+require('./responsibility-payment-reconciliation-regression.cjs');
