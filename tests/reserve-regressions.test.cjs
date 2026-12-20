@@ -255,3 +255,15 @@ test('bank coverage rejects the same provider account mapped to distinct buckets
 
 // Include responsibility reconciliation regressions in the existing financial CI job.
 require('./responsibility-payment-reconciliation-regression.cjs');
+
+test('unreconciled redistribution cannot appear as an actionable home transfer', () => {
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=source.indexOf('function renderBankDirectedPlan(');
+ const end=source.indexOf('\nfunction clearRedistribution(',begin);
+ assert.ok(begin>=0&&end>begin,'Expected home redistribution renderer');
+ const renderer=source.slice(begin,end);
+ assert.match(renderer,/const eligibleMoves=\[\];/,'Unsafe recommendations must remain fail-closed');
+ assert.match(source,/const nextMove=null;/,'Home must not advertise an unverified transfer');
+ assert.match(source,/const showRedistribution=false;/,'Home CTA must not advertise an unverified transfer');
+ assert.match(source,/const transfer=null;/,'Bucket cards must not advertise an unverified transfer');
+});
