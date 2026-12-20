@@ -330,3 +330,27 @@ test('multiple reserves linked to one bill subtract its forecast only once', () 
  assert.equal(extra(data,0,[],false),17000,'All reserves remain protected without forecast');
  assert.equal(extra(data,1,forecast,false),0,'Reserves do not leak into another account');
 });
+
+test('business free cash excludes upcoming bills, pending outgoing allocations and material reserves', () => {
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const start=html.indexOf('function subBucketExtra(');
+ const end=html.indexOf('\nfunction changeSubBucket(',start);
+ assert.ok(start>=0&&end>start,'Expected reserve position helpers');
+ const position=new Function('billDay','boundedInt','shiftBillDay','isManaged','isIvu','balancesFor','billForecast','sum','coupleLedger',html.slice(start,end)+';return subBucketPosition;')(
+  v=>/^\d{4}-\d{2}-\d{2}$/.test(v),
+  (v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max,
+  (v)=>v,()=>false,()=>false,
+  ()=>({posted:[100000]}),
+  ()=>({rows:[{bill:{id:'rent',account:0},required:10000}]}),
+  values=>values.reduce((a,b)=>a+b,0),
+  ()=>({locations:new Map()})
+ );
+ const data={accounts:['NEGOCIO'],entries:[{source:0,parts:[0,12000],done:[true,false]}],expenses:[],opening:[],manualTransfers:[],
+  bills:[],subBuckets:[{account:0,bill:'rent',reserved:10000,target:10000},{account:0,bill:null,reserved:25000,target:70000}],
+  smartFinance:{horizon:30,rules:[{account:0,protected:5000}]}};
+ const result=position(data,0,'2026-12-20');
+ assert.equal(result.outgoing,12000,'Pending outgoing allocation remains unavailable');
+ assert.equal(result.required,40000,'Rent, material reserve and protected cash are all accounted for');
+ assert.equal(result.free,48000,'Only cash remaining after obligations is free');
+ assert.equal(result.gap,0);
+});
