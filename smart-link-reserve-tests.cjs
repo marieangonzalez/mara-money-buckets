@@ -2,7 +2,7 @@
 // Isolated production-source tests: no browser, network, Supabase, Plaid, credentials or personal data.
 const assert=require('node:assert/strict'), vm=require('node:vm'),fs=require('node:fs');
 const html=fs.readFileSync('index.html','utf8');
-const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];
+const script=html.match(/<script>\r?\n([\s\S]*?)<\/script>/)[1];
 new vm.Script(script,{filename:'index-inline.js'});
 const section=(start,end)=>{
  const a=script.indexOf(start),b=script.indexOf(end,a+start.length);
