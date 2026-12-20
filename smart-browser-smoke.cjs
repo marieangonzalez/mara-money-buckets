@@ -75,6 +75,18 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bill-planning-confirm').isChecked(),false);
     await page.locator('#bill-planning-cancel').click();
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),planningBefore);
+    await page.locator('[data-planning-budget="gas-planning-fixture"]').click();
+    assert.match(await page.locator('#budget-title').innerText(),/Convertir en presupuesto/);
+    assert.equal(await page.locator('#budget-confirm').isChecked(),false);
+    await page.locator('#budget-cancel').click();
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),planningBefore);
+    await page.evaluate(()=>{const b=state.bills[0],day=localDay();state=planBillToBudget(state,b.id,{id:'fuel-fixture',name:'Gasolina',account:b.account,amount:b.amount,frequency:b.frequency,start:budgetPeriod(day,b.frequency).start},day);render();});
+    assert.match(await page.locator('#budget-list').innerText(),/Gasolina/);
+    assert.match(await page.locator('#budget-list').innerText(),/Restante/);
+    await page.locator('[data-budget-link="fuel-fixture"]').click();
+    assert.match(await page.locator('#budget-link-context').innerText(),/No hay gastos elegibles/);
+    await page.locator('#budget-link-cancel').click();
+
     await page.evaluate(()=>{state=window.planningFixture;delete window.planningFixture;el('bill-planning').open=false;render();history.replaceState(null,'','#inicio');showView();});
     assert.equal(await page.locator('#home-tools').count(),0);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);

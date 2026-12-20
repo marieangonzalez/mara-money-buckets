@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const code=fs.readFileSync(__dirname+'/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const m=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\n'+code.slice(code.indexOf('// Suggestions are not classifications:'),code.indexOf('let billPlanningDraft=null;'))+';return {initial,extendAccounts,validate,balancesFor,planningSuggestion,planBillToReserve,confirmManualBillPayment,billForecast};')();
+const m=new Function(code.slice(0,code.indexOf('const el = id =>'))+'\n'+code.slice(code.indexOf('// Suggestions are not classifications:'),code.indexOf('let budgetDraft=null'))+';return {initial,extendAccounts,validate,balancesFor,planningSuggestion,planBillToReserve,confirmManualBillPayment,billForecast};')();
 const today='2026-12-19';
 const budget={id:'gas',name:'Presupuesto gasolina',category:'Transporte',account:1,amount:5000,frequency:'weekly',due:today,anchor:19,lastPaid:null};
 const rent={...budget,id:'rent',name:'Renta',amount:10000};

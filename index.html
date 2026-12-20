@@ -688,6 +688,7 @@ body.cloud-locked #home-overview { display:none; }
 <label>Cuenta de donde salió <select id="expense-account" required></select></label>
 <label>Concepto <input id="expense-note" type="text" maxlength="120" placeholder="Almuerzo" required></label>
 <label>Categoría del gasto <select id="expense-category"></select></label>
+<label id="expense-budget-field" hidden>Presupuesto (opcional) <select id="expense-budget"><option value="">Sin presupuesto</option></select></label>
 <details id="expense-business-options" class="form-options"><summary>Gastos del negocio y pagos especiales</summary><label class="backup-check"><input type="checkbox" id="business-expense"> Gasto operacional del negocio (no inventario ni retiro personal)</label><label class="backup-check"><input type="checkbox" id="ivu-payment"> Pago de IVU ya remitido a Hacienda desde la cuenta dedicada</label></details><button id="save-expense">Registrar gasto</button>
 </form>
 </section>
@@ -799,7 +800,10 @@ body.cloud-locked #home-overview { display:none; }
   <summary>Revisar presupuestos y reservas</summary>
   <p class="muted">Una factura tiene vencimiento. Un presupuesto es un límite de gasto y una reserva es dinero que quieres apartar. Revisa las sugerencias antes de cambiar tu calendario.</p>
   <div id="bill-planning-review"></div>
-  <h4>Mis apartados virtuales</h4><div id="bill-planning-reserves"></div>
+  <h4>Mis presupuestos recurrentes</h4><p class="muted">El límite disponible es una referencia de gasto, no un balance bancario ni una reserva de efectivo.</p>
+<div id="budget-list"></div>
+<button id="budget-add" type="button" class="secondary">Añadir presupuesto</button>
+<h4>Mis apartados virtuales</h4><div id="bill-planning-reserves"></div>
   <button type="button" id="bill-planning-open" class="secondary">Gestionar apartados</button>
 </details>
 <dialog id="bill-planning-dialog" class="goal-plan-modal" aria-labelledby="bill-planning-title">
@@ -808,6 +812,22 @@ body.cloud-locked #home-overview { display:none; }
   <label><input id="bill-planning-confirm" type="checkbox" required> Confirmo que no es una factura exigible y que quiero dejar de programarla automáticamente.</label>
   <div class="actions"><button type="submit">Convertir sin mover dinero</button><button id="bill-planning-cancel" class="secondary" type="button">Cancelar</button></div>
   <p id="bill-planning-error" role="alert"></p></form>
+</dialog>
+<dialog id="budget-dialog" class="goal-plan-modal" aria-labelledby="budget-title">
+<form id="budget-form"><h3 id="budget-title">Nuevo presupuesto</h3>
+<p id="budget-context" class="muted"></p>
+<label>Nombre <input id="budget-name" maxlength="65" required></label>
+<label>Cuenta <select id="budget-account" required></select></label>
+<label>Límite por período ($) <input id="budget-amount" inputmode="decimal" required></label>
+<label>Período <select id="budget-frequency"><option value="weekly">Semanal (lunes a domingo)</option><option value="monthly">Mensual (mes calendario)</option></select></label>
+<label id="budget-convert-confirm" hidden><input type="checkbox" id="budget-confirm"> Confirmo que no es una factura y quiero sustituir su calendario por un presupuesto.</label>
+<p class="muted">El límite se renueva automáticamente, sin acumular sobrantes o faltantes. No aparta efectivo ni modifica tu reparto.</p>
+<div class="actions"><button type="submit">Guardar presupuesto</button><button type="button" class="secondary" id="budget-cancel">Cancelar</button></div><p id="budget-error" role="alert"></p></form>
+</dialog>
+<dialog id="budget-link-dialog" class="goal-plan-modal" aria-labelledby="budget-link-title">
+<form id="budget-link-form"><h3 id="budget-link-title">Clasificar gasto ya registrado</h3>
+<p id="budget-link-context"></p><label>Gasto registrado<select id="budget-link-expense" required></select></label><p class="muted">Solo cambia la clasificación. No se vuelve a descontar del saldo.</p>
+<div class="actions"><button type="submit">Guardar clasificación</button><button type="button" class="secondary" id="budget-link-cancel">Cancelar</button></div><p id="budget-link-error" role="alert"></p></form>
 </dialog>
 <h4 id="bill-table-title">Responsabilidades programadas</h4>
 <div class="bill-toolbar">
@@ -1593,7 +1613,7 @@ function payBill(b,day){
 // Payment receipts and ledger entries share this stable occurrence key.
 function billExpenseLink(expense,id,due,installment){return expense?.billPayment?.id===id&&expense.billPayment.due===due&&expense.billPayment.installment===installment;}
 function billExpenseCandidates(data,bill,day,amount){
- return (data.expenses||[]).flatMap((e,index)=>!e.archived&&e.account===bill.account&&e.amount===amount&&Math.abs(Date.parse(e.day)-Date.parse(day))<=7*86400000?[{index,expense:e,eligible:!e.billPayment&&!e.shared&&!e.stock&&!e.ivuPayment}]:[]);
+ return (data.expenses||[]).flatMap((e,index)=>!e.archived&&e.account===bill.account&&e.amount===amount&&Math.abs(Date.parse(e.day)-Date.parse(day))<=7*86400000?[{index,expense:e,eligible:!e.billPayment&&!e.budgetId&&!e.shared&&!e.stock&&!e.ivuPayment}]:[]);
 }
 function responsibilityExpenseCategory(value){
  if(value&&validExpenseCategory(value))return value;
@@ -1666,7 +1686,7 @@ function bankCalendarProposal(data,draft,hints,matches,today){
  let expense=null;
  if(matches.length===1&&matches[0].kind==='expense'){
   expense=data.expenses[matches[0].index];
-  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.billPayment||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
+  if(!expense||expense.archived||expense.day!==draft.day||expense.account!==account||expense.amount!==draft.amount||expense.bankMovementId||expense.billPayment||expense.budgetId||expense.shared||expense.ivuPayment)throw Error('El gasto existente requiere revisión manual.');
  }else if(matches.length||draft.possibleDuplicate)throw Error('Posible duplicado o transferencia. Revisa tus movimientos.');
  if(!expense&&data.expenses.length>=maxEntries)throw Error('Se alcanzó el límite de gastos.');
  const created=!expense;
@@ -2611,9 +2631,40 @@ function smartReportCsv(rows,start,end){
  return '\uFEFF'+[['Desde','Hasta','Alcance','Indicador','Importe USD'],...rows.map(([scope,label,amount])=>[start,end,scope,label,(amount/100).toFixed(2)])].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 
+function budgetPeriod(day,frequency){
+ if(!billDay(day)||!['weekly','monthly'].includes(frequency))throw Error('Revisa el período del presupuesto.');
+ const start=frequency==='monthly'?day.slice(0,7)+'-01':shiftBillDay(day,-((new Date(day+'T00:00:00Z').getUTCDay()+6)%7));
+ const end=frequency==='monthly'?shiftBillMonth(start,0,31):shiftBillDay(start,6);
+ return {start,end};
+}
+function validateBudgets(raw,accounts,removed,smart){
+ if(!Array.isArray(raw)||raw.length>250)throw Error('Lista de presupuestos inválida.');
+ const ids=new Set(),names=new Set();
+ return raw.map(b=>{
+  if(!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||ids.has(b.id)||typeof b.name!=='string'||!b.name.trim()||b.name.length>65||!boundedInt(b.account,0,accounts.length-1)||removed.includes(b.account)||smart?.rules.some(r=>r.account===b.account&&['managed','ivu'].includes(r.role))||!boundedInt(b.amount,1,maxIncome)||!['weekly','monthly'].includes(b.frequency)||!billDay(b.start)||b.start!==budgetPeriod(b.start,b.frequency).start)throw Error('Revisa los datos del presupuesto recurrente.');
+  const key=b.account+':'+billSearchKey(b.name);if(names.has(key))throw Error('Ya existe un presupuesto con ese nombre en la cuenta.');
+  ids.add(b.id);names.add(key);return {id:b.id,name:b.name.trim(),account:b.account,amount:b.amount,frequency:b.frequency,start:b.start};
+ });
+}
+function budgetSnapshot(data,b,today){
+ const period=budgetPeriod(today,b.frequency);
+ const start=period.start>b.start?period.start:b.start;
+ const used=sum(data.expenses.filter(e=>e.budgetId===b.id&&e.day>=start&&e.day<=today&&e.day<=period.end).map(e=>e.amount));
+ return {...period,used,remaining:Math.max(0,b.amount-used),over:Math.max(0,used-b.amount),active:today>=b.start};
+}
+function classifyBudgetExpense(data,index,id,today){
+ if(!boundedInt(index,0,data.expenses.length-1))throw Error('Selecciona un gasto existente.');
+ const e=data.expenses[index],b=(data.budgets||[]).find(b=>b.id===id);
+ if(id===''&&!e.budgetId)throw Error('El gasto no tiene presupuesto vinculado.');
+ if(id!==''&&(!b||e.budgetId&&e.budgetId!==id||e.account!==b.account||e.day<b.start||e.day>today||e.billPayment||e.ivuPayment||e.shared||e.stock))throw Error('Este gasto no corresponde al presupuesto elegido.');
+ const expenses=data.expenses.map((x,i)=>{if(i!==index)return x;const {budgetId,...rest}=x;return id?{...rest,budgetId:id}:rest;});
+ return validate({...data,budgetSchema:1,expenses});
+}
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&![1,2,3].includes(data.smartSchema))throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
+  if(Object.hasOwn(data,'budgetSchema')&&data.budgetSchema!==1)throw Error('Este respaldo requiere una versión compatible con presupuestos.');
+  if((Object.hasOwn(data,'budgets')||data.expenses?.some?.(e=>e?.budgetId!==undefined))&&data.budgetSchema!==1)throw Error('Falta el formato de presupuestos.');
   if(Object.hasOwn(data,'paymentLedger')&&![1,2].includes(data.paymentLedger))throw Error('Este respaldo requiere una versión compatible con pagos vinculados.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
     throw Error('El respaldo debe incluir las responsabilidades y el historial del calendario.');
@@ -2675,6 +2726,7 @@ function validate(data) {
       if (!validExpenseCategory(expense.category)) throw Error('El respaldo contiene una categoría de gasto inválida.');
       result.category = expense.category;
     }
+    if(expense.budgetId!==undefined){if(data.budgetSchema!==1||typeof expense.budgetId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(expense.budgetId)||expense.billPayment||expense.shared||expense.ivuPayment||expense.stock)throw Error('Referencia de presupuesto inválida.');result.budgetId=expense.budgetId;}
     if(expense.billPayment!==undefined){const b=expense.billPayment;if(!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||!billDay(b.due)||!['created','linked'].includes(b.origin)||(b.installment!==undefined&&(data.paymentLedger!==2||!installmentValid(b.installment)))||expense.shared||expense.stock||expense.ivuPayment)throw Error('Referencia de pago de responsabilidad inválida.');result.billPayment={id:b.id,due:b.due,origin:b.origin,...(b.installment?{installment:b.installment}:{})};}
     if(expense.ivuPayment!==undefined){if(expense.ivuPayment!==true||expense.shared)throw Error('Pago de IVU inválido.');result.ivuPayment=true;}
     if(expense.businessExpense!==undefined){if(expense.businessExpense!==true||expense.stock||expense.shared||expense.ivuPayment)throw Error('Gasto comercial inválido.');result.businessExpense=true;}
@@ -2725,8 +2777,11 @@ function validate(data) {
   }
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
+  const budgets=data.budgetSchema===1?validateBudgets(data.budgets,accounts,removedAccounts,smartFinance):[];
+  const budgetMap=new Map(budgets.map(b=>[b.id,b]));
+  for(const e of checkedExpenses){if(e.budgetId!==undefined){const b=budgetMap.get(e.budgetId);if(!b||e.account!==b.account||e.day<b.start)throw Error('El gasto debe corresponder a su presupuesto y cuenta.');}}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
-  return {version,smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger===2?{paymentLedger:2}:data.paymentLedger===1||linkedPayments.size?{paymentLedger:1}:{}),accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
+  return {version,...(data.budgetSchema===1?{budgetSchema:1,budgets}:{}),smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger===2?{paymentLedger:2}:data.paymentLedger===1||linkedPayments.size?{paymentLedger:1}:{}),accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
@@ -2855,6 +2910,7 @@ function cloudLock() {
   el('welcome-modal').close();el('welcome-form').reset();el('welcome-profiles').replaceChildren();el('welcome-preview').textContent='';el('welcome-message').textContent='';welcomeTicket=null;
   el('smart-modal').close();el('smart-form').reset();el('smart-rules').replaceChildren();el('smart-overflow').replaceChildren();el('smart-result').replaceChildren();el('smart-message').textContent='';el('smart-tax-result').textContent='';el('smart-test-income').value='0.00';el('smart-profiles').replaceChildren();el('smart-starter-preview').textContent='';el('smart-starter').hidden=true;
   clearBillEditor();
+  closeBudgetEditor();closeBudgetLink();el('budget-list').replaceChildren();el('expense-budget').replaceChildren(new Option('Sin presupuesto',''));el('expense-budget-field').hidden=true;
   closeBillPlanning();el('bill-planning').open=false;el('bill-planning-review').replaceChildren();el('bill-planning-reserves').replaceChildren();
   closeBillPay();el('bill-pay-form').reset();el('bill-pay-context').textContent='';el('bill-pay-preview').textContent='';el('bill-pay-error').textContent='';el('bill-pay-match').replaceChildren();el('expense-view').value='all';clearBillHistoryEditor();el('bill-history-modal').close();el('bill-history-status').textContent='';
   for (const id of ['bill-editor','bill-history-details','bill-funding-details']) el(id).open=false;
@@ -3092,6 +3148,7 @@ function addBucket(data,name) {
 function removeBucket(data,index,target,day,options={}) {
   const active=i => boundedInt(i,0,data.accounts.length-1) && !data.removedAccounts?.includes(i);
   if(data.bills.some(b=>b.account===index&&billPaidPart(b)))throw Error('Liquida o corrige los abonos de esta cuenta antes de eliminarla.');
+  if(data.budgets?.some(b=>b.account===index))throw Error('Elimina primero los presupuestos asociados a esta cuenta.');
   if(data.subBuckets?.some(s=>s.account===index))throw Error('Libera y elimina los sub-buckets de esta cuenta antes de eliminarla.');
   if(ivuLedger(data).some(r=>r.account===index&&r.outstanding)||data.entries.some(e=>!e.archived&&e.ivu&&e.source===index&&!e.done[e.ivu.account]))throw Error('Concilia el IVU pendiente antes de eliminar esta cuenta.');
   if(sharedLedger(data).some(r=>!r.expense.archived&&r.pending&&(r.expense.account===index||r.expense.shared.account===index)))throw Error('Resuelve primero los reembolsos pendientes asociados a esta cuenta.');
@@ -3126,7 +3183,7 @@ function removeBucket(data,index,target,day,options={}) {
 }
 function resetState(data,mode) {
   if(ivuLedger(data).some(r=>r.outstanding))throw Error('Concilia el IVU pendiente antes de restablecer balances o borrar movimientos.');
-  if(mode==='all') return {...initial(),version:data.version,smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger?{paymentLedger:data.paymentLedger}:{})};
+  if(mode==='all') return {...initial(),...(data.budgetSchema===1?{budgetSchema:1,budgets:[]}:{}),version:data.version,smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger?{paymentLedger:data.paymentLedger}:{})};
   data={...data,subBuckets:(data.subBuckets||[]).map(s=>({...s,reserved:0}))};
   if(mode==='movements'&&data.billHistory.some(p=>p.installment))throw Error('El historial contiene abonos vinculados. Usa el restablecimiento de balances para conservarlos.');
   if(mode==='movements') return validate({...data,business:{items:data.business.items.map(({opening,...i})=>i),usage:[],invoices:[]},entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
@@ -3275,7 +3332,7 @@ function renderExpenses() {
   const expenseRows = state.expenses.map((expense,index) => ({expense,index})).filter(({expense})=>view==='all'||expenseKind(expense)===view).reverse()
     .sort((a,b) => b.expense.day.localeCompare(a.expense.day)).map(({expense,index}) =>
       expense.billPayment?row([safe(expense.day),safe(expense.note)+'<br><small>'+(expense.billPayment.installment?'Abono a responsabilidad':'Responsabilidad pagada')+'</small>',bucketLabel(expense.account),cash(expense.amount),safe(expense.category||'Sin categoría'),'<a href="#calendar-title" data-finance-link>Ver responsabilidad</a>']):row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
-        '" aria-label="Fecha de '+safe(expense.note)+'" required> <button type="submit" class="secondary">Guardar fecha</button></form>',safe(expense.note),bucketLabel(expense.account),cash(expense.amount),
+        '" aria-label="Fecha de '+safe(expense.note)+'" required> <button type="submit" class="secondary">Guardar fecha</button></form>',safe(expense.note)+(expense.budgetId?'<br><small>Presupuesto: '+safe((state.budgets||[]).find(b=>b.id===expense.budgetId)?.name||'')+'</small>':''),bucketLabel(expense.account),cash(expense.amount),
         '<select id="category-'+index+'" data-expense-index="'+index+'" aria-label="Categoría de '+safe(expense.note)+'">'+expenseOptions(expense.category)+'</select>',removeButton('expenses',index,'Eliminar gasto')]));
   if(!expenseRows.length)financialPage('expenses',[]);
   el('expenses').innerHTML = expenseRows.length ? table(['Fecha','Concepto','Cuenta','Importe','Categoría','Acción'],financialPage('expenses',expenseRows)) : '<p class="muted">Aún no hay gastos registrados.</p>';
@@ -3632,6 +3689,13 @@ el('couple-history').addEventListener('click',event => {
   recordCouple({...original,day:el('couple-day').value,note:note.trim(),reverses:index});
 });
 
+function renderExpenseBudgetOptions(){
+ const select=el('expense-budget'),selected=select.value,account=el('expense-account').value,day=el('expense-day').value;
+ const budgets=ready&&account!==''?(state.budgets||[]).filter(b=>b.account===Number(account)&&day>=b.start):[];
+ select.replaceChildren(new Option('Sin presupuesto',''),...budgets.map(b=>new Option(b.name,b.id)));
+ select.value=budgets.some(b=>b.id===selected)?selected:'';
+ el('expense-budget-field').hidden=!budgets.length;
+}
 function renderAccountOptions() {
   const accountOptions = options();
   for (const id of ['source','expense-account','manual-source','manual-destination']) {
@@ -3642,6 +3706,7 @@ function renderAccountOptions() {
     select.innerHTML = placeholder+(id === 'report-account' ? options(state.accounts.map((_,i) => i)) : accountOptions);
     select.value = [...select.options].some(option => option.value === selected) ? selected : '';
   }
+  renderExpenseBudgetOptions();
 }
 
 /* Read-only budget estimates from recurring bills; preserve personal goals,
@@ -3659,6 +3724,7 @@ function dailyReserveRates(data,daily,days){
   if(b.account===null||!active.includes(b.account)||['managed','ivu'].includes(role(b.account)))throw Error('Asigna primero los pagos recurrentes a cuentas propias.');
   needs[b.account]+=b.amount*(billPeriods[b.frequency]||0);
  }
+ for(const b of data.budgets||[])needs[b.account]+=b.amount*(b.frequency==='weekly'?52:12);
  for(const i of active){
   if(['managed','ivu'].includes(role(i)))continue;
   const minimum=Math.ceil(needs[i]*100/annual)*100;
@@ -4921,6 +4987,95 @@ function planBillToReserve(data,id,subId,today){
  const after=subBucketPosition(next,b.account,today);
  return {next,b,before,after,horizon:data.smartFinance?.horizon||30};
 }
+function planBillToBudget(data,id,budget,today){
+ const b=planningBillEligible(data,data.bills.find(x=>x.id===id));
+ if(!['weekly','monthly'].includes(b.frequency)||budget.account!==b.account||budget.frequency!==b.frequency||budget.amount!==b.amount||budget.start!==budgetPeriod(today,b.frequency).start)throw Error('Conserva cuenta, importe y período al convertir. Edita el límite después si hace falta.');
+ if((data.budgets||[]).some(x=>x.id===budget.id))throw Error('El presupuesto ya existe.');
+ return validate({...data,budgetSchema:1,budgets:[...(data.budgets||[]),budget],bills:data.bills.filter(x=>x.id!==id)});
+}
+let budgetDraft=null,budgetLinkDraft=null;
+function closeBudgetEditor(){
+ budgetDraft=null;if(el('budget-dialog').open)el('budget-dialog').close();el('budget-form').reset();el('budget-error').textContent='';el('budget-context').textContent='';
+ for(const id of ['budget-account','budget-frequency','budget-amount'])el(id).disabled=false;
+}
+function closeBudgetLink(){
+ budgetLinkDraft=null;if(el('budget-link-dialog').open)el('budget-link-dialog').close();el('budget-link-form').reset();el('budget-link-expense').replaceChildren();el('budget-link-error').textContent='';el('budget-link-context').textContent='';
+}
+function budgetAccountOptions(){
+ return '<option value="">Selecciona una cuenta</option>'+options(subEligible());
+}
+function openBudgetEditor(editId='',billId=''){
+ if(!ready)return;
+ closeBudgetEditor();
+ const old=(state.budgets||[]).find(b=>b.id===editId),bill=billId?planningBillEligible(state,state.bills.find(b=>b.id===billId)):null;
+ const b=old||bill,day=localDay();
+ budgetDraft={original:state,day,old,bill};
+ el('budget-title').textContent=bill?'Convertir en presupuesto recurrente':old?'Editar presupuesto':'Nuevo presupuesto';
+ el('budget-context').textContent=bill?'Conserva el historial de pagos. Los vencimientos del concepto dejarán de aparecer como facturas. No se mueve dinero.':old?'El cambio del límite se aplica al período actual y los siguientes.':'Crea un límite para gastos variables, no para facturas ya programadas.';
+ el('budget-account').innerHTML=budgetAccountOptions();el('budget-account').value=b?String(b.account):'';
+ el('budget-name').value=b?.name.slice(0,65)||'';el('budget-amount').value=b?(b.amount/100).toFixed(2):'';
+ el('budget-frequency').value=b?.frequency||'weekly';
+ el('budget-account').disabled=!!b;el('budget-frequency').disabled=!!b;el('budget-amount').disabled=!!bill;
+ el('budget-convert-confirm').hidden=!bill;el('budget-confirm').required=!!bill;el('budget-confirm').checked=false;
+ el('budget-dialog').showModal();
+}
+function renderBudgets(){
+ const day=localDay(),rows=state.budgets||[];
+ el('budget-add').disabled=!ready||!subEligible().length;
+ el('budget-list').innerHTML=rows.length?rows.map(b=>{
+  const p=budgetSnapshot(state,b,day),percent=Math.min(100,Math.round(p.used*100/b.amount));
+  return '<div class="note"><strong>'+safe(b.name)+'</strong> · '+safe(billAccountName(b.account))+'<p class="muted">'+safe(p.start)+' – '+safe(p.end)+' · '+(b.frequency==='weekly'?'Semanal':'Mensual')+'</p><progress max="100" value="'+percent+'" aria-label="Uso del presupuesto de '+safe(b.name)+'"></progress><p>Límite: <strong>'+money(b.amount)+'</strong> · Utilizado: <strong>'+money(p.used)+'</strong> · '+(p.over?'Excedido: <strong>'+money(p.over)+'</strong>':'Restante: <strong>'+money(p.remaining)+'</strong>')+'</p><div class="actions"><button class="secondary" type="button" data-budget-link="'+safe(b.id)+'">Clasificar gasto existente</button><button class="secondary" type="button" data-budget-edit="'+safe(b.id)+'">Editar</button>'+(!state.expenses.some(e=>e.budgetId===b.id)?'<button class="secondary" type="button" data-budget-remove="'+safe(b.id)+'">Eliminar</button>':'')+'</div></div>';
+ }).join(''):'<p class="muted">Todavía no tienes presupuestos recurrentes. Crea uno o convierte un gasto previsto.</p>';
+}
+el('budget-add').onclick=()=>openBudgetEditor();
+el('budget-cancel').onclick=closeBudgetEditor;
+el('budget-dialog').addEventListener('close',()=>{if(!el('budget-dialog').open)budgetDraft=null;});
+el('budget-link-cancel').onclick=closeBudgetLink;
+el('budget-link-dialog').addEventListener('close',()=>{if(!el('budget-link-dialog').open)budgetLinkDraft=null;});
+el('budget-form').onsubmit=event=>{
+ event.preventDefault();const t=budgetDraft;if(!ready||!t)return;
+ try{
+  if(state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Abre el formulario otra vez.');
+  const frequency=el('budget-frequency').value,account=el('budget-account').value===''?null:Number(el('budget-account').value);
+  const b={id:t.old?.id||syncId(),name:el('budget-name').value.trim(),account,amount:units(el('budget-amount').value),frequency,start:t.old?.start||budgetPeriod(t.day,frequency).start};
+  if(t.bill&&!el('budget-confirm').checked)throw Error('Confirma el cambio de planificación.');
+  const next=t.bill?planBillToBudget(state,t.bill.id,b,t.day):validate({...state,budgetSchema:1,budgets:t.old?state.budgets.map(x=>x.id===b.id?b:x):[...(state.budgets||[]),b]});
+  if(!save(next))throw Error('No se pudo guardar. Revisa la sincronización.');
+  closeBudgetEditor();render();el('bill-status').textContent='Presupuesto guardado. El saldo y los pagos reales no cambiaron.';
+ }catch(e){el('budget-error').textContent=e.message;}
+};
+el('budget-list').onclick=event=>{
+ const button=event.target.closest('[data-budget-link],[data-budget-edit],[data-budget-remove]');if(!ready||!button)return;
+ const id=button.dataset.budgetLink||button.dataset.budgetEdit||button.dataset.budgetRemove,b=(state.budgets||[]).find(b=>b.id===id);if(!b)return;
+ try{
+  if(button.dataset.budgetEdit){openBudgetEditor(id);return;}
+  if(button.dataset.budgetRemove){
+   if(state.expenses.some(e=>e.budgetId===id))throw Error('Desvincula los gastos antes de eliminar el presupuesto.');
+   if(confirm('¿Eliminar este límite de presupuesto? No se eliminará ningún gasto.')&&save({...state,budgets:state.budgets.filter(x=>x.id!==id)}))render();return;
+  }
+  closeBudgetLink();const day=localDay(),p=budgetSnapshot(state,b,day);
+  budgetLinkDraft={original:state,id,day};
+  const select=el('budget-link-expense');select.replaceChildren(new Option('Selecciona un gasto',''));
+  for(const [index,e] of state.expenses.entries()){
+   if(e.account!==b.account||e.day<b.start||e.day>day||e.billPayment||e.ivuPayment||e.shared||e.stock||e.budgetId&&e.budgetId!==id)continue;
+   if(e.day<p.start&&!e.budgetId)continue;
+   select.append(new Option((e.budgetId?'Desvincular: ':'Vincular: ')+e.day+' · '+e.note+' · '+money(e.amount),String(index)));
+  }
+  el('budget-link-context').textContent=b.name+(select.options.length===1?' · No hay gastos elegibles de este período.':' · Selecciona un gasto para vincularlo o quitar su clasificación.');
+  el('budget-link-dialog').showModal();
+ }catch(e){el('bill-status').textContent=e.message;}
+};
+el('budget-link-form').onsubmit=event=>{
+ event.preventDefault();const t=budgetLinkDraft;if(!ready||!t)return;
+ try{
+  if(state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Abre la selección nuevamente.');
+  const raw=el('budget-link-expense').value;if(raw==='')throw Error('Selecciona un gasto.');
+  const index=Number(raw),e=state.expenses[index];if(!e||e.budgetId&&e.budgetId!==t.id)throw Error('El gasto cambió.');
+  const next=classifyBudgetExpense(state,index,e.budgetId===t.id?'':t.id,t.day);
+  if(!save(next))throw Error('No se pudo guardar. Revisa la sincronización.');
+  closeBudgetLink();render();el('bill-status').textContent='Clasificación actualizada. No se descontó dinero nuevamente.';
+ }catch(e){el('budget-link-error').textContent=e.message;}
+};
 let billPlanningDraft=null;
 function closeBillPlanning(){
  billPlanningDraft=null;if(el('bill-planning-dialog').open)el('bill-planning-dialog').close();el('bill-planning-form').reset();el('bill-planning-preview').replaceChildren();el('bill-planning-error').textContent='';
@@ -4930,16 +5085,17 @@ function renderBillPlanning(){
  const names={budget:'Presupuesto variable',reserve:'Reserva futura',review:'Gasto variable por revisar'};
  el('bill-planning-review').innerHTML=candidates.length?candidates.map(b=>{
   let reason='';try{planningBillEligible(state,b);}catch(e){reason=e.message;}
-  return '<div class="note"><strong>'+safe(b.name)+'</strong> · '+money(billRemaining(b))+'<p class="muted">'+names[planningSuggestion(b)]+' (sugerencia) · '+safe(billLabels[b.frequency])+' · Sigue en el calendario hasta que lo confirmes.</p>'+ (reason?'<p class="muted">'+safe(reason)+'</p>':'<button type="button" class="secondary" data-planning-convert="'+safe(b.id)+'">Revisar conversión</button>')+'</div>';
+  return '<div class="note"><strong>'+safe(b.name)+'</strong> · '+money(billRemaining(b))+'<p class="muted">'+names[planningSuggestion(b)]+' (sugerencia) · '+safe(billLabels[b.frequency])+' · Sigue en el calendario hasta que lo confirmes.</p>'+ (reason?'<p class="muted">'+safe(reason)+'</p>':'<button type="button" class="secondary" data-planning-convert="'+safe(b.id)+'">Revisar conversión</button>'+(['weekly','monthly'].includes(b.frequency)?' <button type="button" class="secondary" data-planning-budget="'+safe(b.id)+'">Convertir en presupuesto recurrente</button>':''))+'</div>';
  }).join(''):'<p class="muted">No se detectaron gastos previstos para revisar por nombre.</p>';
  const rows=state.subBuckets||[];
  el('bill-planning-reserves').innerHTML=rows.length?rows.map(x=>'<div class="note"><strong>'+safe(x.name)+'</strong> · '+safe(billAccountName(x.account))+'<p>Meta: '+money(x.target)+' · Apartado: '+money(x.reserved)+' · Por completar: '+money(Math.max(0,x.target-x.reserved))+'</p></div>').join(''):'<p class="muted">Todavía no tienes apartados virtuales.</p>';
- el('bill-planning-open').disabled=!subEligible().length;
+ el('bill-planning-open').disabled=!subEligible().length;renderBudgets();
 }
 el('bill-planning-open').onclick=()=>el('sub-open').click();
 el('bill-planning-review').onclick=event=>{
- const control=event.target.closest('[data-planning-convert]');if(!ready||!control)return;
+ const control=event.target.closest('[data-planning-convert],[data-planning-budget]');if(!ready||!control)return;
  try{
+  if(control.dataset.planningBudget){openBudgetEditor('',control.dataset.planningBudget);return;}
   closeBillPlanning();const id=control.dataset.planningConvert,day=localDay(),subId=syncId(),p=planBillToReserve(state,id,subId,day);
   billPlanningDraft={id,day,subId,original:state};
   el('bill-planning-preview').innerHTML='<p><strong>'+safe(p.b.name)+'</strong> · '+safe(billAccountName(p.b.account))+'</p><p>Meta del nuevo apartado: <strong>'+money(p.b.amount)+'</strong>. Se crea con $0 apartados. No es una transferencia ni un pago.</p><p>Compromisos y reservas nominales del horizonte de '+p.horizon+' días: <strong>'+money(p.before.required)+'</strong> → <strong>'+money(p.after.required)+'</strong>.</p><p>Saldo anotado: '+money(p.before.posted)+' (sin cambios). Se quitarán los vencimientos actuales y futuros de este concepto; se conservarán los pagos anteriores. La meta no se repone por fecha automáticamente; puedes apartar o liberar dinero y registrar los gastos reales por separado.</p>';
@@ -5476,6 +5632,7 @@ el('source').required = true;
 el('expense-day').value = el('day').value;
 
 el('expense-category').innerHTML = expenseOptions();
+for(const id of ['expense-account','expense-day'])el(id).addEventListener('change',renderExpenseBudgetOptions);
 el('expense-view').addEventListener('change',()=>{financialPages.expenses.page=1;renderExpenses();});
 el('expenses').addEventListener('change',event => {
   const field = event.target;
@@ -5503,6 +5660,7 @@ el('expenses').addEventListener('submit',event => {
     return;
   }
   if (day === state.expenses[index].day) return;
+  if(state.expenses[index].budgetId&&day>localDay()){say('Un gasto de presupuesto debe tener una fecha real, no futura.',true);return;}
   const expenses = state.expenses.map((expense,i) => i === index ? {...expense,day} : expense);
   if (save({...state,expenses})) {
     render();
@@ -5532,11 +5690,13 @@ el('expense').addEventListener('submit',event => {
   let expense={day,amount,account,note,category};
   try{if(el('ivu-payment').checked){if(day>localDay())throw Error('Registra el pago después de realizarlo.');expense=ivuPaymentRecord(state,expense);}else if(isIvu(state,account))throw Error('Usa esta cuenta solo para remitir IVU o conciliar transferencias.');}catch(e){say(e.message,true);return;}
   if(el('business-expense').checked){if(expense.ivuPayment||isManaged(state,account)||isIvu(state,account)||day>localDay()){say('Clasifica únicamente gastos operacionales propios ya pagados.',true);return;}expense.businessExpense=true;}
+  const budgetId=el('expense-budget').value;
+  if(budgetId){const b=(state.budgets||[]).find(b=>b.id===budgetId);if(!b||b.account!==account||day<b.start||day>localDay()||expense.ivuPayment){say('El gasto no corresponde al presupuesto. Revisa cuenta, fecha y selección.',true);return;}expense.budgetId=budgetId;}
   if (save({...state,expenses:[...state.expenses,expense]})) {
     el('business-expense').checked=false;el('ivu-payment').checked=false;el('expense-business-options').open=false;
     el('expense-amount').value = '';
     el('expense-note').value = '';
-    el('expense-category').value = '';
+    el('expense-category').value = '';el('expense-budget').value='';
     render();
     say('Gasto registrado en '+state.accounts[account]+'.');
   }
@@ -5887,6 +6047,7 @@ function restoreBackup(raw,current) {
   }
   if(!Object.hasOwn(raw,'business')&&(current.business?.items.length||current.business?.invoices?.length||current.entries.some(e=>e.businessSale)||current.expenses.some(e=>e.businessExpense||e.stock)))throw Error('El respaldo no incluye tus registros comerciales. Usa un respaldo compatible.');
   if(current.business?.invoices?.length&&!Array.isArray(raw.business?.invoices))throw Error('El respaldo omite las cuentas por cobrar. Usa un respaldo compatible.');
+  if(current.budgetSchema===1&&raw.budgetSchema!==1)throw Error('El respaldo no conserva tus presupuestos. Usa una copia compatible.');
   if(!Object.hasOwn(raw,'subBuckets')&&current.subBuckets?.length)throw Error('El respaldo omite tus sub-buckets. Usa un respaldo compatible.');
   if(!Object.hasOwn(raw,'debts')&&current.debts?.length)throw Error('El respaldo no contiene tus préstamos. Usa un respaldo compatible.');
   if(current.smartSchema===3&&raw.smartSchema!==3)throw Error('Este respaldo no conserva el formato de conciliación bancaria. Usa una copia compatible.');
@@ -6985,7 +7146,7 @@ el('bank-review').addEventListener('submit',event=>{
     renderPreview();
    }else{
     el('expense-note').value=String(item.transactions.find(t=>t.transaction_id===draft.transactionId)?.name||'Movimiento bancario').slice(0,120);
-    el('expense-category').value='';
+    el('expense-category').value='';renderExpenseBudgetOptions();el('expense-budget').value='';
     el('business-expense').checked=kind==='draft-business';el('ivu-payment').checked=kind==='draft-ivu';if(el('business-expense').checked||el('ivu-payment').checked)el('expense-business-options').open=true;
    }
    retainTicket();location.hash=incoming?'income':'spending';
