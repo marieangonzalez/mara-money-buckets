@@ -267,3 +267,20 @@ test('unreconciled redistribution cannot appear as an actionable home transfer',
  assert.match(source,/const showRedistribution=false;/,'Home CTA must not advertise an unverified transfer');
  assert.match(source,/const transfer=null;/,'Bucket cards must not advertise an unverified transfer');
 });
+
+test('salon rent and material reserves cannot be counted as transferable surplus', () => {
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=source.indexOf('function subBucketExtra(');
+ const end=source.indexOf('\nfunction subBucketPosition(',begin);
+ assert.ok(begin>=0&&end>begin,'Expected sub-bucket reserve helper');
+ const extra=new Function('sum',source.slice(begin,end)+';return subBucketExtra;')(values=>values.reduce((a,b)=>a+b,0));
+ const data={subBuckets:[
+  {account:0,bill:'salon-rent',reserved:10000,target:10000},
+  {account:0,bill:null,reserved:25000,target:70000}
+ ]};
+ const forecast=[{bill:{id:'salon-rent',account:0},required:10000}];
+ assert.equal(extra(data,0,forecast,false),25000,'Materials reserve remains protected without double-counting scheduled rent');
+ assert.equal(extra(data,0,forecast,true),70000,'Target planning retains full materials goal');
+ assert.equal(extra(data,0,[],false),35000,'Rent reserve remains protected if no scheduled rent appears in the forecast');
+ assert.equal(extra(data,1,forecast,false),0,'Unrelated accounts cannot inherit business reserves');
+});
