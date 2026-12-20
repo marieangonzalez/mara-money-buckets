@@ -211,6 +211,7 @@ assert.equal((await getFirst()).transactions.find(t=>t.transaction_id==='t').rec
 assert.equal((await call({...quickRequest,money_revision:afterQuick.updated_at})).status,400);
 assert.deepEqual(await readMoney(),afterQuick,'Retry cannot duplicate imported transaction');
 assert.equal((await call({action:'list'})).data.pilot_calendar_atomic,true);
+assert.equal((await call({action:'list'})).data.pilot_payment_ledger,true);
 const calendarRequest={action:'review',kind:'calendar_payment',item_id:map.item_id,transaction_id:'bill-t',money_revision:afterQuick.updated_at,expected:{billId:'service',billName:'Servicio ficticio',due:'2026-12-11',day:'2026-12-10',amount:800,account:0,created:true,nextDue:'2027-01-11',category:'Vivienda y servicios'}};
 const calendarProviderCalls=calls.length;
 assert.equal((await call(calendarRequest,b.access_token)).status,403);
@@ -222,6 +223,8 @@ assert.equal(calendarDone.data.money_changed,true);
 const afterCalendar=await readMoney();
 assert.equal(afterCalendar.data.expenses.length,2);
 assert.equal(afterCalendar.data.billHistory.length,1);
+assert.equal(afterCalendar.data.paymentLedger,1);
+assert.deepEqual(afterCalendar.data.expenses[1].billPayment,{id:'service',due:'2026-12-11',origin:'created'});
 assert.equal(afterCalendar.data.bills[0].due,'2027-01-11');
 assert.equal((await getFirst()).transactions.find(t=>t.transaction_id==='bill-t').reconciliation.movementId,afterCalendar.data.expenses[1].bankMovementId);
 assert.equal((await call({...calendarRequest,money_revision:afterCalendar.updated_at})).status,400);

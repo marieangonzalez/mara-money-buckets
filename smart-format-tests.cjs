@@ -29,4 +29,8 @@ throws(()=>m.restoreBackup(v,linked));
 eq(m.restoreBackup(linked,linked),linked);
 for(const mode of ['all','balances','movements'])eq(m.resetState(linked,mode).smartSchema,3);
 eq(m.resetState(linked,'balances').entries[0].bankMovementId,mid);
+const ledger=m.validate({...v,paymentLedger:1});
+eq(ledger.paymentLedger,1);throws(()=>m.validate({...v,paymentLedger:'1'}));
+throws(()=>m.restoreBackup(v,ledger));eq(m.restoreBackup(ledger,ledger),ledger);
+for(const mode of ['all','balances','movements'])eq(m.resetState(ledger,mode).paymentLedger,1);
 console.log(n+' comprobaciones de compatibilidad de formato superadas');

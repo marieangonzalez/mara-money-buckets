@@ -64,6 +64,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "create role anon; create role authenticated; create table public.mara_money_data (data jsonb not null);"
           psql -v ON_ERROR_STOP=1 -1 -f local-tests/smart-format-guard.candidate.sql
           psql -v ON_ERROR_STOP=1 -f local-tests/smart-format-guard.test.sql
+          psql -v ON_ERROR_STOP=1 -1 -f local-tests/payment-ledger-guard.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f local-tests/payment-ledger-guard.test.sql
           psql -v ON_ERROR_STOP=1 -f local-tests/smart-rls-fixtures.sql
 
   supabase-local:
@@ -89,6 +91,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -1 -f local-tests/smart-format-guard.candidate.sql
           psql -v ON_ERROR_STOP=1 -f local-tests/smart-format-guard.test.sql
+          psql -v ON_ERROR_STOP=1 -1 -f local-tests/payment-ledger-guard.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f local-tests/payment-ledger-guard.test.sql
       - name: Fetch exact pinned browser SDK for local fixture
         run: |
           curl --fail --silent --show-error --location --max-time 60 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js --output "$RUNNER_TEMP/supabase-sdk.js"

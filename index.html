@@ -1595,7 +1595,7 @@ function confirmManualBillPayment(data,id,due,day,amount,selection,today){
   if(receiptDay>today)throw Error('El gasto tiene fecha futura.');
   expenses=data.expenses.map((e,i)=>i===candidate.index?{...e,billPayment:{id,due,origin:'linked'}}:e);
  }
- return {...data,expenses,bills:data.bills.map(b=>b.id===id?payBill(b,receiptDay):b),billHistory:[...data.billHistory,billPaymentRecord({...bill,amount},receiptDay)]};
+ return {...data,paymentLedger:1,expenses,bills:data.bills.map(b=>b.id===id?payBill(b,receiptDay):b),billHistory:[...data.billHistory,billPaymentRecord({...bill,amount},receiptDay)]};
 }
 // Build one local financial change for an explicitly confirmed calendar payment.
 function bankCalendarProposal(data,draft,hints,matches,today){
@@ -1617,7 +1617,7 @@ function bankCalendarProposal(data,draft,hints,matches,today){
  // Category is copied only if supported by the ordinary expense form.
  const billPayment={id:bill.id,due:bill.due,origin:created?'created':'linked'};
  const expenses=created?[...data.expenses,{day:draft.day,amount:draft.amount,account,note:bill.name.slice(0,120),category:validExpenseCategory(bill.category)?bill.category:'',billPayment}]:data.expenses.map(e=>e===expense?{...e,billPayment}:e);
- const next={...data,expenses,bills:data.bills.map(b=>b.id===bill.id?payBill(b,draft.day):b),billHistory:[...data.billHistory,billPaymentRecord(bill,draft.day)]};
+ const next={...data,paymentLedger:1,expenses,bills:data.bills.map(b=>b.id===bill.id?payBill(b,draft.day):b),billHistory:[...data.billHistory,billPaymentRecord(bill,draft.day)]};
  return {created,bill,next};
 }
 function preserveBillScheduleCutoff(next,previous) {
@@ -2546,6 +2546,7 @@ function smartReportCsv(rows,start,end){
 function validate(data) {
   if (!data || ![1,2].includes(data.version)) throw Error('El formato del respaldo no es válido.');
   if(Object.hasOwn(data,'smartSchema')&&![1,2,3].includes(data.smartSchema))throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
+  if(Object.hasOwn(data,'paymentLedger')&&data.paymentLedger!==1)throw Error('Este respaldo requiere una versión compatible con pagos vinculados.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
     throw Error('El respaldo debe incluir las responsabilidades y el historial del calendario.');
   }
@@ -2647,7 +2648,7 @@ function validate(data) {
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
-  return {version,smartSchema:data.smartSchema===3?3:2,accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
+  return {version,smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger===1||linkedPayments.size?{paymentLedger:1}:{}),accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
     creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
@@ -2981,7 +2982,7 @@ function save(next) {
     return false;
   }
   try {
-    const checked = validate(state.smartSchema===3?{...next,smartSchema:3}:next);
+    const checked = validate({...next,...(state.smartSchema===3?{smartSchema:3}:{}),...(state.paymentLedger===1?{paymentLedger:1}:{})});
     if(checked.smartFinance?.rules.some(r=>r.role==='ivu'&&(checked.rates[r.account]||checked.nextRates?.[r.account])))throw Error('Las cuentas dedicadas al IVU deben tener 0% en ambos repartos habituales.');
     for(const r of ivuLedger(checked))if(r.outstanding&&(!isIvu(checked,r.account)||checked.removedAccounts?.includes(r.account)))throw Error('Conserva la cuenta de IVU mientras tenga obligaciones pendientes.');
     if(checked.bills.some(b=>b.account!==null&&isIvu(checked,b.account)))throw Error('No asignes cuotas del calendario a una cuenta dedicada al IVU. Registra el pago de IVU una sola vez en su formulario y conserva el vencimiento sin asignar si necesitas recordarlo.');
@@ -3044,7 +3045,7 @@ function removeBucket(data,index,target,day,options={}) {
 }
 function resetState(data,mode) {
   if(ivuLedger(data).some(r=>r.outstanding))throw Error('Concilia el IVU pendiente antes de restablecer balances o borrar movimientos.');
-  if(mode==='all') return {...initial(),version:data.version,smartSchema:data.smartSchema===3?3:2};
+  if(mode==='all') return {...initial(),version:data.version,smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger===1?{paymentLedger:1}:{})};
   data={...data,subBuckets:(data.subBuckets||[]).map(s=>({...s,reserved:0}))};
   if(mode==='movements') return validate({...data,business:{items:data.business.items.map(({opening,...i})=>i),usage:[],invoices:[]},entries:[],expenses:[],manualTransfers:[],coupleFinances:[],opening:data.accounts.map(()=>0),creditCards:data.creditCards.map(c=>({...c,opening:0,movements:[]}))});
   if(mode!=='balances') throw Error('Opción inválida.');
@@ -5711,6 +5712,7 @@ el('export').addEventListener('click',() => {
   downloadFile(JSON.stringify(state,null,2),'application/json','Mara-Money-respaldo-'+el('day').value+'.json');
 });
 function restoreBackup(raw,current) {
+  if(current.paymentLedger===1&&raw?.paymentLedger!==1)throw Error('Este respaldo es anterior a los pagos vinculados. Usa una copia compatible para no perder la relación entre gastos y responsabilidades.');
   let restored = validate(raw);
   if (!Object.hasOwn(raw,'accounts')) {
     restored = extendAccounts(restored,current.accounts.slice(baseAccounts.length));
@@ -5820,7 +5822,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,reconnect:data.pilot_reconnect===true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true,transferAtomic:data.pilot_transfer_atomic===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,reconnect:data.pilot_reconnect===true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true&&data.pilot_payment_ledger===true,transferAtomic:data.pilot_transfer_atomic===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect()||bankCanReconnect())resumeBankReturn();

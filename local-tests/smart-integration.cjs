@@ -92,6 +92,20 @@ const financial=({syncWriteId,...d})=>d;
   await second.waitForFunction(()=>cloudConflict);eq(await read(a),updated);
   await second.reload();await second.waitForFunction(()=>cloudConflict);eq(await second.evaluate(()=>state.subBuckets[0].reserved),12000,'Conflict draft retained');
   eq(await read(a),updated);eq(await read(b),beforeB);
+  // The new client saves the payment atomically. Simulate a stale client that
+  // has even reloaded the latest revision, but drops fields it cannot recognize.
+  eq(await p.evaluate(()=>{const day=localDay();return save({...state,bills:[...state.bills,{id:'ledger-fixture',name:'Pago ficticio',category:'Vivienda y servicios',account:1,amount:2500,frequency:'monthly',due:day,anchor:Number(day.slice(-2)),lastPaid:null}]});}),true);
+  await synced(p);
+  eq(await p.evaluate(()=>{const bill=state.bills.find(b=>b.id==='ledger-fixture');return save(confirmManualBillPayment(state,bill.id,bill.due,localDay(),bill.amount,'new',localDay()));}),true);
+  await synced(p);
+  const ledgerSaved=await read(a);eq(ledgerSaved.data.paymentLedger,1);eq(ledgerSaved.data.expenses.at(-1).billPayment.id,'ledger-fixture');
+  const staleFormat={...ledgerSaved.data,expenses:ledgerSaved.data.expenses.map(({billPayment,...e})=>e)};delete staleFormat.paymentLedger;
+  const staleWrite=await request(own(a)+'&updated_at=eq.'+encodeURIComponent(ledgerSaved.updated_at),{method:'PATCH',token:a.token,body:{data:staleFormat},prefer:'return=representation'});
+  eq(staleWrite.status,400);eq(staleWrite.data.code,'23514');eq(await read(a),ledgerSaved);
+  const corrupt={...ledgerSaved.data,expenses:[...ledgerSaved.data.expenses,ledgerSaved.data.expenses.at(-1)]};
+  const duplicate=await request(own(a),{method:'PATCH',token:a.token,body:{data:corrupt}});eq(duplicate.status,400);eq(duplicate.data.code,'23514');eq(await read(a),ledgerSaved);
+  await p.reload();await p.waitForFunction(()=>ready);eq(await p.evaluate(()=>state.paymentLedger),1);eq(await p.evaluate(()=>state.expenses.at(-1).billPayment.id),'ledger-fixture');
+  eq(await read(b),beforeB);
   // Sign out with no outstanding changes and prove that client UI no longer contains financial data.
   await p.evaluate(async()=>{const r=await cloudClient.auth.signOut({scope:'local'});if(r.error)throw r.error;});
   await p.waitForFunction(()=>!ready);eq(await p.evaluate(()=>state.accounts),[]);eq(await p.locator('#home-summary').innerText(),'');eq(await p.locator('#sub-summary').innerText(),'');

@@ -36,9 +36,11 @@ test "$restored" = "$before"
 # Rehearse only additive production migrations, in the restored disposable database.
 sql restored_fixture < release/migrations/20261211033950_plaid_production.sql
 { printf 'begin;\n'; cat release/migrations/20261212063923_protect_money_smart_format.sql; printf '\ncommit;\n'; } | sql restored_fixture
+{ printf 'begin;\n'; cat local-tests/payment-ledger-guard.candidate.sql; printf '\ncommit;\n'; } | sql restored_fixture
 after="$(docker exec "$FIXTURE_CONTAINER" psql -XAt -U postgres -d restored_fixture -c "select md5(string_agg(row_to_json(m)::text,',' order by user_id)) from public.mara_money_data m")"
 test "$after" = "$before"
 sql restored_fixture < local-tests/smart-format-guard.test.sql
+sql restored_fixture < local-tests/payment-ledger-guard.test.sql
 sql restored_fixture <<'SQL'
 begin;
 set local role authenticated;
@@ -62,6 +64,7 @@ sql restored_fixture <<'SQL'
 do $$
 begin
   if not (select relrowsecurity from pg_class where oid='public.bank_production_state'::regclass) then raise exception 'Bank RLS disabled'; end if;
+  if has_function_privilege('authenticated','public.protect_responsibility_payment_ledger()','EXECUTE') or has_function_privilege('anon','public.protect_responsibility_payment_ledger()','EXECUTE') then raise exception 'Ledger trigger function exposed'; end if;
   if has_table_privilege('authenticated','public.bank_production_state','SELECT') or has_table_privilege('anon','public.bank_production_state','SELECT') then raise exception 'Bank state exposed'; end if;
   if has_function_privilege('authenticated','public.commit_bank_production(uuid,bigint,jsonb,jsonb,timestamptz)','EXECUTE') or has_function_privilege('anon','public.commit_bank_production(uuid,bigint,jsonb,jsonb,timestamptz)','EXECUTE') then raise exception 'Bank RPC exposed'; end if;
 end $$;

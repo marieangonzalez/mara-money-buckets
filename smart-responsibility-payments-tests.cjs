@@ -9,11 +9,13 @@ const base=m.validate({...m.extendAccounts(m.initial(),['Negocio','Responsabilid
 const bal=d=>m.balancesFor(d.entries,d.expenses,d.opening,d.manualTransfers).posted[1];
 const save=(d=base,selection='new',day=today,amount=10000)=>m.validate(m.confirmManualBillPayment(d,'rent',due,day,amount,selection,today));
 assert.equal(bal(base),10000);
-const paid=save(); assert.equal(bal(paid),0);assert.equal(paid.expenses.length,1);assert.equal(paid.billHistory.length,1);assert.equal(paid.bills[0].due,'2026-12-26');assert.equal(paid.expenses[0].billPayment.origin,'created');assert.equal(base.expenses.length,0);
+assert.equal(base.paymentLedger,undefined);
+const draft=m.confirmManualBillPayment(base,'rent',due,today,10000,'new',today);assert.equal(draft.paymentLedger,1);
+const paid=save();assert.equal(paid.paymentLedger,1); assert.equal(bal(paid),0);assert.equal(paid.expenses.length,1);assert.equal(paid.billHistory.length,1);assert.equal(paid.bills[0].due,'2026-12-26');assert.equal(paid.expenses[0].billPayment.origin,'created');assert.equal(base.expenses.length,0);
 assert.throws(()=>save(paid),/vencimiento/);
 assert.throws(()=>save(base,'new','2026-12-20'),/fecha/);
 const corrected=m.validate(m.correctBillPayment(paid,'rent',due,{day:'2026-12-18',amount:9000}));assert.equal(bal(corrected),1000);assert.equal(corrected.expenses[0].day,'2026-12-18');assert.equal(corrected.billHistory[0].amount,9000);
-const undone=m.validate(m.correctBillPayment(corrected,'rent',due).next);assert.equal(bal(undone),10000);assert.equal(undone.bills[0].due,due);assert.equal(undone.expenses.length,0);
+const undone=m.validate(m.correctBillPayment(corrected,'rent',due).next);assert.equal(bal(undone),10000);assert.equal(undone.bills[0].due,due);assert.equal(undone.expenses.length,0);assert.equal(undone.paymentLedger,1);
 const existing=m.validate({...base,expenses:[{day:today,account:1,amount:10000,note:'Renta ya registrada',category:'Vivienda y servicios'}]});
 assert.throws(()=>save(existing),/similares/);
 assert.equal(m.billExpenseCandidates(existing,bill,today,10000).length,1);
@@ -31,4 +33,7 @@ const legacy=m.validate({...paid,expenses:paid.expenses.map(({billPayment,...x})
 assert.equal(m.validate(m.correctBillPayment(legacy,'rent',due).next).expenses.length,1);
 const archived=m.validate({...paid,expenses:paid.expenses.map(e=>({...e,archived:true}))});
 assert.equal(m.validate(m.correctBillPayment(archived,'rent',due).next).expenses.length,1);
+assert.throws(()=>m.validate({...paid,paymentLedger:2}),/compatible/);
+assert.equal(m.validate({...paid,paymentLedger:1}).paymentLedger,1);
+const {paymentLedger,...preMarker}=paid;assert.equal(m.validate(preMarker).paymentLedger,1);
 console.log('PASS manual responsibility payments: single debit, explicit matching, recurring schedule, corrections, legacy and bank preservation, duplicate protection.');
