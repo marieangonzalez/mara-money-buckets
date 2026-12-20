@@ -6838,7 +6838,8 @@ function renderBankTransactions(){
  filterSummary.hidden=!filterParts.length;filterSummary.textContent=filterParts.length?'Filtros: '+filterParts.join(' · '):'';
  bankFilterSnapshot=Object.fromEntries(bankFilterIds.map(id=>[id,el(id).value]));
 
- for(const b of document.querySelectorAll('[data-bank-status]')){b.setAttribute('aria-pressed',String(status===b.dataset.bankStatus));if(b.dataset.bankStatus==='review')b.textContent='Por revisar'+(reviewCount?' ('+reviewCount+')':'');}
+ const reviewInPeriod=allReview.filter(t=>(!from||t.date>=from)&&(!to||t.date<=to)).length;
+ for(const b of document.querySelectorAll('[data-bank-status]')){b.setAttribute('aria-pressed',String(status===b.dataset.bankStatus));if(b.dataset.bankStatus==='review')b.textContent='Por revisar ('+reviewInPeriod+')';}
  el('bank-result-count').textContent=rows.length?'Mostrando '+(offset+1)+'–'+Math.min(offset+size,rows.length)+' de '+rows.length+' movimientos':scope&&!scope.valid?'Revisa el vínculo para ver los movimientos.':status==='review'?'No aparecen movimientos por revisar en esta lista. Pulsa Todos para ver los demás.':'No encontramos movimientos con estos filtros.';
  el('bank-page-label').textContent='Página '+bankPage+' de '+pages;el('bank-prev').disabled=bankPage<=1;el('bank-next').disabled=bankPage>=pages;
  el('bank-review-mode').textContent=bankCanQuick()?'Abre un movimiento. Si ya lo anotaste, no lo registres otra vez. Si falta, revisa qué tipo de movimiento es antes de confirmar.':bankPilotReadOnly()?'Puedes mirar tus movimientos, pero todavía no puedes anotarlos desde aquí.':'Compara estos movimientos con los que ya anotaste. Ninguno se registra automáticamente.';
