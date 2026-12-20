@@ -1243,6 +1243,27 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{bankAccess.review=true;renderBank(bankData);});
     assert.equal(await page.evaluate(()=>bankCanReview()),true);
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
+    // A unique exact match exposes one direct review action; cancelling keeps both ledgers unchanged.
+    await page.evaluate(()=>{
+      window.__existingFixture={state,bankData};
+      const day=localDay(),item=bankData.items[0],a=item.accounts[0];
+      state=validate({...state,entries:[],expenses:[{day,account:0,amount:1000,note:'Gasto de prueba',category:'Otros'}],manualTransfers:[],billHistory:[],bills:[]});
+      renderBank({items:[{...item,accounts:[a],transactions:[{...item.transactions[0],transaction_id:'existing-fixture',amount:10,date:day,pending:false}]}]});
+      history.replaceState(null,'','#banking-title');showView();setBankView('transactions');
+    });
+    const exactButton=page.locator('[data-bank-existing="existing-fixture"]');
+    await exactButton.waitFor({state:'attached'});
+    assert.match(await page.locator('.bank-row-intent').innerText(),/Posible registro existente/);
+    await page.locator('#bank-review .bank-transaction > summary').click();
+    assert.equal(await exactButton.isVisible(),true);
+    assert.equal(await page.locator('.bank-extra-actions').getAttribute('open'),null);
+    const exactBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
+    page.once('dialog',d=>{assert.match(d.message(),/sin cambiar saldos/);return d.dismiss();});
+    await exactButton.click();
+    await page.waitForFunction(()=>!bankBusy);
+    assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),exactBefore);
+    await page.evaluate(()=>{state=window.__existingFixture.state;renderBank(window.__existingFixture.bankData);delete window.__existingFixture;});
+
     await page.evaluate(()=>{
       window.__calendarFixture={state,bankData};
       const day=localDay(),item=bankData.items[0],a=item.accounts[0];
@@ -1293,6 +1314,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.bank-quick-kind').nth(0).selectOption('sale');
     await page.locator('.bank-quick-kind').nth(1).selectOption('sale');
     assert.match(await page.locator('#bank-quick-count').innerText(),/2 movimientos seleccionados/);
+    const priorSearch=await page.locator('#bank-search').inputValue();
+    page.once('dialog',d=>{assert.match(d.message(),/descartará la selección/);return d.dismiss();});
+    await page.locator('#bank-search').fill('filter que cambiaría la lista');
+    assert.equal(await page.locator('#bank-search').inputValue(),priorSearch,'Cancelled search restores the original filter');
+    assert.match(await page.locator('#bank-quick-count').innerText(),/2 movimientos seleccionados/,'Cancelled search preserves prepared selections');
+
     assert.equal(await page.locator('#bank-quick-confirm').isDisabled(),false);
     const quickBefore=await page.evaluate(()=>JSON.stringify(state));
     page.once('dialog',d=>d.dismiss());
@@ -1310,7 +1337,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     await page.waitForFunction(()=>document.querySelectorAll('.bank-quick-row[data-business-source]').length===2);
     assert.equal(await page.locator('.bank-quick-row[data-business-source]').count(),2);
-    assert.equal(await page.locator('.bank-transaction > summary').filter({hasText:'Ingreso del negocio sugerido'}).count(),3);
+    assert.equal(await page.locator('.bank-transaction > summary').filter({hasText:'Posible ingreso del negocio'}).count(),2);
+    assert.equal(await page.locator('.bank-transaction > summary').filter({hasText:'Posible transferencia'}).count(),1);
     assert.equal(await page.locator('.bank-quick-row[data-tx="transfer-ath"]').count(),0,'Provider-coded transfers require individual review');
     assert.match(await page.locator('#bank-quick-business').innerText(),/Preparar 2 ingresos del negocio/);
     assert.match(await page.locator('#bank-quick-business').innerText(),/114\.85/);
@@ -1510,6 +1538,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.equal(await page.locator('#bank-review .bank-transaction').count(),10);
     assert.match(await page.locator('#bank-result-count').innerText(),/1–10 de 415/);
+    await page.locator('#bank-review-recent').click();
+    assert.equal(await page.locator('#bank-active-filters').isVisible(),true);
+    assert.match(await page.locator('#bank-active-filters').innerText(),/Filtros: Del/);
+    await page.locator('#bank-review-history').click();
+    assert.equal(await page.locator('#bank-active-filters').isHidden(),true);
+    await page.evaluate(()=>{el('bank-page-size').value='10';renderBankTransactions();});
+
     await page.locator('[data-bank-status="linked"]').click();
     assert.equal(await page.locator('#bank-filter-status').inputValue(),'linked');
     assert.equal(await page.locator('[data-bank-status="linked"]').getAttribute('aria-pressed'),'true');
