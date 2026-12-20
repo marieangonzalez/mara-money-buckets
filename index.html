@@ -8231,12 +8231,17 @@ for(const d of document.querySelectorAll('.simple-dialog')){
   d.close();if(link.hash===location.hash){event.preventDefault();showView({});}
  });
 }
+function bankStatusPresentation(message,needsReview,pending){
+ const attention=needsReview||pending||/error|incomplet|bloque|fall|rechaz|no se pudo|no pudimos|no se completó|pausa|demasiados intentos/i.test(message);
+ const label=/^(Consultando|Preparando)/.test(message)?'Actualizando…':pending?'Reconexión pendiente':attention?'Revisar banco':/^Conexión recuperada\./.test(message)?'Conexión recuperada':message?'Ver resultado':'Estado del banco';
+ return {label,tone:attention?'warning':'neutral'};
+}
 function updateBankStatusButton(){
  const btn=el('bank-status-open'),message=el('bank-message').textContent;
  const needsReview=bankData.items.some(i=>i.status!=='connected'||bankConnectionLabel(i)!=='Conectado')||(!bankCanRead()&&ready);
- const attention=needsReview||/error|incomplet|bloque|fall|rechaz|no se pudo|pausa|demasiados intentos/i.test(message);
- btn.textContent=/^(Consultando|Preparando)/.test(message)?'Actualizando…':attention?'Revisar banco':message?'Ver resultado':'Estado del banco';
- btn.dataset.tone=attention?'warning':'neutral';
+ const status=bankStatusPresentation(message,needsReview,!!bankPendingReconnect());
+ btn.textContent=status.label;
+ btn.dataset.tone=status.tone;
 }
 new MutationObserver(updateBankStatusButton).observe(el('bank-message'),{childList:true,characterData:true,subtree:true});
 function showView(event) {

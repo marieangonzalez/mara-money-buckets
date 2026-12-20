@@ -20,6 +20,20 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
     state=validate(d);cloudUser={id:'mobile-fixture',email:'fixture@example.invalid'};cloudUnlock();
    });
    const before=await page.evaluate(()=>JSON.stringify(state));
+   const bankResults=await page.evaluate(async()=>{
+    const saved={ready,bankData,message:el('bank-message').textContent},results=[];
+    try{
+     ready=false;bankData={items:[]};
+     for(const message of ['Conexión recuperada. Puedes actualizar tus balances.','No se completó la autenticación bancaria.']){
+      el('bank-message').textContent=message;
+      await Promise.resolve();
+      results.push({label:el('bank-status-open').textContent,tone:el('bank-status-open').dataset.tone});
+     }
+     return results;
+    }finally{ready=saved.ready;bankData=saved.bankData;el('bank-message').textContent=saved.message;updateBankStatusButton();}
+   });
+   assert.deepEqual(bankResults,[{label:'Conexión recuperada',tone:'neutral'},{label:'Revisar banco',tone:'warning'}]);
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Bank result messages never change financial records');
    assert.equal(await page.locator('#mobile-nav').isVisible(),true);
    assert.equal(await page.locator('#learning-tip').isVisible(),true);
    const layout=()=>page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));

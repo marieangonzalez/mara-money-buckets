@@ -1,4 +1,15 @@
 # Smart Money Buckets — preparación de publicación
+
+## Estado verificado — 20 de diciembre de 2026
+
+Las secciones posteriores conservan el historial de preparación; sus pendientes no describen necesariamente la versión actualmente publicada.
+
+- Publicado el candidato 08aab5f33122511abdc3ee54cb83933d2e30f13a en https://mara-money-test.pages.dev/, despliegue db4687a6-77c0-4031-840f-3fdd1d2a7eba. Sus 20 archivos públicos coincidieron mediante SHA256 con el paquete canónico. Las tres validaciones de GitHub terminaron correctamente: 50691244722, 50691244717 y 50691244793. Las publicaciones automáticas permanecen pausadas.
+- FirstBank: reconexión real completada por la titular. La interfaz mostró «Conexión recuperada», conservó las cuatro cuentas y sus vínculos, y el resumen visible coincidió con la referencia anterior. No se solicitó sincronización como parte de la prueba ni se registraron operaciones financieras. Esta comprobación no certifica datos bancarios en tiempo real.
+- Safari físico: la titular confirmó Inicio sin desbordamiento, registro manual sin guardar, apertura/cancelación de un pago, ambas instituciones sin duplicados, atajo desde movimientos a cobros del día, giro de pantalla y recarga con sesión, total y etiqueta conservados. Dispositivo comunicado: iPhone 17 Pro Max, iOS 27.3. Validación guiada por la titular; no es un informe de automatización sobre ese dispositivo.
+- Siguen sin acreditarse en este registro Android físico, reconexión real de Banco Popular, auditoría profesional de cálculos fiscales y un ensayo privado de restauración de un respaldo real. No forzar reconexiones saludables para repetir una prueba ni usar datos reales para probar escrituras.
+- El piloto bancario no equivale a disponibilidad general. Las pruebas que guardan o eliminan datos deben permanecer en entornos sintéticos aislados. No ejecutar transferencias reales ni modificar registros financieros de la titular durante la validación.
+
 ## Punto de partida
 PR #13 integrado en feature/smart-finance-redesign (4cfe14321a9508c0339d7c0387a29115188073b8). El commit 0fcf4112c80a8c3987128fb0c4fa0ea5b0823023 aprobó los cuatro jobs en la ejecución 48942302848. No se ha fusionado a main.
 

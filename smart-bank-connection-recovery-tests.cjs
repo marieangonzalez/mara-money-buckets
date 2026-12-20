@@ -3,6 +3,17 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8'),start=html.indexOf('const bankRecoveryCodes='),end=html.indexOf('// View-only comparison.',start);
 assert.ok(start>=0&&end>start);
 const {refreshConnectedBanks,bankSyncPaused,bankConnectionLabel}=new Function(html.slice(start,end)+';return {refreshConnectedBanks,bankSyncPaused,bankConnectionLabel}')();
+const statusStart=html.indexOf('function bankStatusPresentation('),statusEnd=html.indexOf('function updateBankStatusButton(',statusStart);
+assert.ok(statusStart>=0&&statusEnd>statusStart);
+const status=new Function(html.slice(statusStart,statusEnd)+';return bankStatusPresentation')();
+assert.deepEqual(status('',false,false),{label:'Estado del banco',tone:'neutral'});
+assert.deepEqual(status('No se completó la autenticación bancaria.',false,false),{label:'Revisar banco',tone:'warning'});
+assert.deepEqual(status('No pudimos verificar el banco.',false,false),{label:'Revisar banco',tone:'warning'});
+assert.deepEqual(status('Completa la verificación en la ventana del banco.',false,true),{label:'Reconexión pendiente',tone:'warning'});
+assert.deepEqual(status('Conexión recuperada. Puedes actualizar tus balances.',false,false),{label:'Conexión recuperada',tone:'neutral'});
+assert.equal(status('Conexión recuperada. Puedes actualizar tus balances.',true,false).label,'Revisar banco','Unresolved bank health takes priority over an old success message');
+assert.equal(status('Preparando la reconexión…',false,true).label,'Actualizando…');
+assert.equal(status('Reconexión pendiente cancelada. Tus cuentas siguen guardadas.',false,false).tone,'neutral');
 const now=Date.now(),bank=(id,health)=>({id,status:'connected',institution_name:id,balance_synced_at:new Date(now).toISOString(),transactions_synced_at:new Date(now).toISOString(),...(health?{connection_health:health}:{})});
 const paused=bank('blocked',{code:'RATE_LIMIT',needs_reconnect:true,retry_after:now+10000}),healthy=bank('healthy');
 async function run(){
