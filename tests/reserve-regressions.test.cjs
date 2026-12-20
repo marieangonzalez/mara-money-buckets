@@ -354,3 +354,8 @@ test('business free cash excludes upcoming bills, pending outgoing allocations a
  assert.equal(result.free,48000,'Only cash remaining after obligations is free');
  assert.equal(result.gap,0);
 });
+
+
+test('recurring reserve pace and linked contributions preserve the financial ledger', () => {
+ require('../smart-reserve-plan-tests.cjs');
+});
