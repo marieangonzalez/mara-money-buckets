@@ -44,4 +44,11 @@ alreadyAssigned.expenses.push({day:'2026-12-19',account:0,amount:100,note:'Otra 
 assert.throws(()=>confirmManualBillPayment(alreadyAssigned,'rent','2026-12-19','2026-12-19',100,'0','2026-12-20'));
 assert.throws(()=>confirmManualBillPayment(partial,'rent','2026-12-19','2026-12-20',20,'new','2026-12-20',{installmentId:'first'}));
 assert.throws(()=>confirmManualBillPayment(original(),'rent','2026-12-19','2026-12-19',120,'new','2026-12-20'));
-console.log('Responsibility payment reconciliation: 10 assertion groups passed.');
+const future=original();
+assert.throws(()=>confirmManualBillPayment(future,'rent','2026-12-19','2026-12-21',100,'new','2026-12-20'));
+const removed=original();
+removed.removedAccounts=[0];
+assert.throws(()=>confirmManualBillPayment(removed,'rent','2026-12-19','2026-12-19',100,'new','2026-12-20'));
+const mismatchedDue=original();
+assert.throws(()=>confirmManualBillPayment(mismatchedDue,'rent','2026-12-26','2026-12-19',100,'new','2026-12-20'));
+console.log('Responsibility payment reconciliation: 13 assertion groups passed.');
