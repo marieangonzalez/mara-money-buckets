@@ -7563,6 +7563,13 @@ el('learning-help').addEventListener('click',()=>{
  const {id,view,target}=learningRoute;renderLearningGuide(id,view,target,true);
 });
 el('learning-close').addEventListener('click',()=>{hideLearningTip();el('learning-help').focus({preventScroll:true});});
+// Keep contextual guidance available, but never cover active recording controls.
+for(const id of ['entry','expense','manual-transfer']){
+ const dismiss=()=>{if(!el('learning-tip').hidden)hideLearningTip();};
+ el(id).addEventListener('focusin',dismiss);
+ el(id).addEventListener('pointerdown',dismiss,{capture:true});
+}
+
 el('learning-tip').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();hideLearningTip();el('learning-help').focus({preventScroll:true});}});
 el('learning-toggle').addEventListener('click',()=>{
  if(!learningOwner||learningOwner!==cloudUser?.id)return;

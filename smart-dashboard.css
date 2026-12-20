@@ -762,3 +762,4 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 #quick-expense-list button{text-align:left;overflow-wrap:anywhere}
 .quick-choice[hidden],#quick-expense-reuse[hidden]{display:none!important}
 @media(max-width:700px){.quick-date{width:100%}.quick-date button{flex:0 0 auto}}
+@media(max-width:700px){:is(#entry,#expense,#manual-transfer) :is(button,input,select,summary){scroll-margin-block-end:calc(90px + env(safe-area-inset-bottom,0px))}}

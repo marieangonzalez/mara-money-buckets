@@ -103,7 +103,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{state=window.planningFixture;delete window.planningFixture;el('bill-planning').open=false;render();history.replaceState(null,'','#inicio');showView();});
     // Fast recording is a shortcut to the original validated form, not a second ledger.
     const fastRecordBefore=await page.evaluate(()=>{
-      window.fastRecordFixture=state;
+      window.fastRecordFixture=state;window.fastLearningFixture={prefs:structuredClone(learningPrefs),topic:learningTopic,stored:localStorage.getItem(learningKey(learningOwner))};
       const day=localDay();
       const rules=[{...state.smartFinance.rules[0],account:1},{role:'income',account:0,target:null,protected:0,priority:50}];
       state=validate({...state,smartFinance:{...state.smartFinance,rules},expenses:[{day,amount:1500,account:1,note:'Peaje de prueba',category:'Transporte'}]});
@@ -119,6 +119,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#expense-note').inputValue(),'Peaje de prueba');
     assert.equal(await page.locator('#expense-account').inputValue(),'1');
     assert.equal(await page.locator('#expense-amount').inputValue(),'');
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
     await page.locator('[data-record-today="expense-day"]').click();
     await page.locator('#expense-amount').fill('15.00');
     let fastDuplicateAlert='';
@@ -127,10 +128,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(fastDuplicateAlert,/Ya existe un movimiento/);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),fastRecordBefore);
     await page.locator('#accounts-subnav a[href="#income"]').click();
+    await page.locator('#amount').click();
     await page.locator('#quick-income-account').click();
     assert.equal(await page.locator('#source').inputValue(),'0');
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),fastRecordBefore);
-    await page.evaluate(()=>{state=window.fastRecordFixture;delete window.fastRecordFixture;el('expense').reset();el('expense-day').value=localDay();el('entry').reset();el('day').value=localDay();render();history.replaceState(null,'','#inicio');showView();});
+    await page.evaluate(()=>{state=window.fastRecordFixture;delete window.fastRecordFixture;const f=window.fastLearningFixture;delete window.fastLearningFixture;learningPrefs=f.prefs;learningTopic=f.topic;hideLearningTip();if(f.stored===null)localStorage.removeItem(learningKey(learningOwner));else localStorage.setItem(learningKey(learningOwner),f.stored);el('expense').reset();el('expense-day').value=localDay();el('entry').reset();el('day').value=localDay();render();history.replaceState(null,'','#inicio');showView();});
     assert.equal(await page.locator('#home-tools').count(),0);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);
     assert.equal(await page.locator('#practice-learning').isHidden(),true);
