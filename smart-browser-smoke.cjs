@@ -7,7 +7,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
   const browser=await engine.launch({headless:true});
   try{
    for(const width of [390,1280]){
-    const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
+    // Route navigation scrolls smoothly. Reduced motion keeps subsequent form
+    // clicks deterministic, as in the separate mobile interaction suite.
+    const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await configureAssets(page);
     await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
