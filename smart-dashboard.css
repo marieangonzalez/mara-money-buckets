@@ -763,3 +763,19 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .quick-choice[hidden],#quick-expense-reuse[hidden]{display:none!important}
 @media(max-width:700px){.quick-date{width:100%}.quick-date button{flex:0 0 auto}}
 @media(max-width:700px){:is(#entry,#expense,#manual-transfer) :is(button,input,select,summary){scroll-margin-block-end:calc(90px + env(safe-area-inset-bottom,0px))}}
+
+/* Monthly analysis: comparable amounts with lightweight accessible bars. */
+.report-month-controls{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0}
+.report-month-controls label{flex:1 1 140px;margin:0;min-width:0}
+.report-month-controls button{min-height:44px}
+.report-month-controls[hidden]{display:none!important}
+.report-summary-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));margin:8px 0}
+.report-summary-metrics small{display:block;font-size:.76rem;color:#665171;overflow-wrap:anywhere}
+.report-trend-month{border-bottom:1px solid #ebddec;padding:9px 0}
+.report-trend-month:last-child{border-bottom:0}
+.report-trend-row{display:grid;grid-template-columns:65px minmax(0,1fr) auto;gap:8px;align-items:center;margin:5px 0;font-size:.84rem}
+.report-trend-row strong{font-variant-numeric:tabular-nums}
+.report-trend-track{height:8px;border-radius:10px;overflow:hidden;background:#f2e9f4}
+.report-trend-fill{height:100%;background:#754187;border-radius:10px}
+.report-trend-fill.out{background:#bf6f88}
+@media(max-width:350px){.report-trend-row{gap:4px;grid-template-columns:55px minmax(0,1fr) auto;font-size:.76rem}}
