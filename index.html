@@ -4331,7 +4331,7 @@ function renderBankDirectedPlan(data,plan){
  const panel=el('home-redistribution'),content=el('home-redistribution-content');
  // Solo mostrar movimientos vinculados a obligaciones próximas; los excedentes de metas
  // no prueban que el dinero sea transferible ni que exista una obligación pendiente.
- const eligibleMoves=plan.moves.filter(m=>m.day);
+ // Una fecha no demuestra que la obligación siga pendiente ni que la cuenta origen tenga fondos libres.\n // No presentar propuestas automáticas hasta conciliar pagos realizados y reservas operativas.\n const eligibleMoves=[];
  if(!eligibleMoves.length){panel.hidden=true;panel.open=false;content.replaceChildren();el('home-redistribution-summary').textContent='';return;}
  panel.hidden=false;
  el('home-redistribution-summary').textContent=' · '+money(sum(eligibleMoves.map(m=>m.amount)))+' por revisar';
@@ -4804,7 +4804,7 @@ function renderSmartDashboard(){
    personalRole:()=>['Identifica tu dinero para gastos personales','Asigna ese propósito a un bucket para poder estimar el margen disponible.','#smart-setup-section'],
    review:()=>['Revisa antes de gastar',redistribution.bankExtra>0?'El banco informa menos dinero del necesario para tus pagos. Revisa la propuesta.':redistribution.destinationNotes.some(n=>n.uncertain)?'No podemos confirmar la cobertura bancaria de algunos pagos. Revisa sus saldos antes de gastar.':'No detectamos faltantes en las obligaciones registradas. Verifica otros gastos y prueba la proyección antes de comprometer dinero.','#calendar-title']
   };
-  // Mostrar en Inicio solo transferencias ligadas a pagos próximos, nunca excedentes de metas por sí solos.\n  const nextMove=redistribution.mode==='bank-first'?redistribution.moves.find(m=>m.day):null;
+  // Mostrar en Inicio solo transferencias ligadas a pagos próximos, nunca excedentes de metas por sí solos.\n  const nextMove=null; // No recomendar transferencias antes de verificar pagos y reservas.
   const [actionTitle,actionDetail,actionLink]=nextMove?['Transferencia sugerida',money(nextMove.amount)+' de '+state.accounts[nextMove.source]+' a '+state.accounts[nextMove.destination]+'. '+(nextMove.day?'Para preparar tus próximos pagos.':'Para completar su meta por prioridad.'),'#home-redistribution']:coverageAction|| (bankBlock&&redistribution.before?[bankBlock[1],bankPlanMessage(redistribution.status),bankBlock[0]]:null)|| (messages[action.kind]||extraActions[action.kind])(action);
   const actionPanel=el('home-next-action');
   actionPanel.dataset.tone=homeNeedsAttention(action,overview,day)?'warning':'info';
