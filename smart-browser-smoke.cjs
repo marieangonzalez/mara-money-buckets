@@ -71,6 +71,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       render();history.replaceState(null,'','#calendar-title');showView();
     });
     const planningBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#learning-close').click();
     await page.locator('#bill-planning > summary').click();
     await page.locator('[data-planning-convert="gas-planning-fixture"]').click();
     assert.match(await page.locator('#bill-planning-preview').innerText(),/sin cambios/);

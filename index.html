@@ -764,21 +764,10 @@ body.cloud-locked #home-overview { display:none; }
 <div class="workspace-grid">
 <section id="bill-calendar" aria-labelledby="bill-calendar-title">
 <div id="bill-titlebar">
-  <h3 id="bill-calendar-title">Mis responsabilidades económicas</h3>
+  <h3 id="bill-calendar-title">Mis pagos programados</h3>
 </div>
-<ul id="bill-metrics" class="bill-metrics" aria-label="Resumen financiero del calendario">
-  <li class="bill-metric"><span>Pendiente del mes · todas</span><strong id="bill-metric-pending">—</strong><small>Incluye vencidos anteriores</small></li>
-  <li class="bill-metric"><span>Pagado del mes · todas</span><strong id="bill-metric-paid">—</strong></li>
-  <li class="bill-metric"><span>Próximos 7 días · todas</span><strong id="bill-metric-upcoming">—</strong><small>Incluye hoy</small></li>
-  <li class="bill-metric bill-metric-reserve"><span>Falta reservar · propios</span><strong id="bill-metric-shortfall">—</strong><small>Pagos propios del mes, incluidos los vencidos</small></li>
-</ul>
-<details id="bill-funding-details" class="spaced">
-  <summary>Ver cobertura por cuenta</summary>
-  <label>Calcular cobertura hasta dentro de <select id="bill-horizon"><option value="7">7 días</option><option value="14">14 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
-  <p id="bill-summary" class="note" aria-live="polite"></p>
-  <div id="bill-funding"></div>
-  <p class="muted">Cobertura de pagos propios, con saldos bancarios recientes cuando están disponibles. Cuentas sin vínculo: estimaciones manuales.</p>
-</details>
+<div class="bill-nearby-summary"><span>Próximos 7 días · todas</span><strong id="bill-nearby-amount">—</strong></div>
+
 <details id="bill-editor" class="spaced">
 <summary id="bill-editor-title">+ Añadir responsabilidad económica</summary>
 <form id="bill-form">
@@ -792,24 +781,6 @@ body.cloud-locked #home-overview { display:none; }
 </form>
 </details>
 <p id="bill-status" role="status" aria-live="polite"></p>
-<details id="bill-planning" class="spaced">
-  <summary>Revisar presupuestos y reservas</summary>
-  <p class="muted">Una factura tiene vencimiento. Un presupuesto es un límite de gasto y una reserva es dinero que quieres apartar. Revisa las sugerencias antes de cambiar tu calendario.</p>
-  <div id="bill-planning-review"></div>
-  <h4>Mis presupuestos recurrentes</h4><p class="muted">El límite disponible es una referencia de gasto, no un balance bancario ni una reserva de efectivo.</p>
-<div id="budget-list"></div>
-<button id="budget-add" type="button" class="secondary">Añadir presupuesto</button>
-<h4>Mis apartados virtuales</h4><div id="bill-planning-reserves"></div>
-  <details id="reserve-plan" class="spaced">
-    <summary>Plan de aportaciones</summary>
-    <p class="muted">Estima cuánto separar para tus próximas reservas sin cambiar sus vencimientos. Las aportaciones sugeridas no mueven dinero.</p>
-    <div id="reserve-plan-schedule"></div>
-    <button type="button" id="reserve-plan-preview" class="secondary">Revisar aportaciones disponibles</button>
-    <div id="reserve-plan-result" aria-live="polite"></div>
-    <button type="button" id="reserve-plan-apply" hidden>Confirmar apartados virtuales</button>
-  </details>
-  <button type="button" id="bill-planning-open" class="secondary">Gestionar apartados</button>
-</details>
 <dialog id="bill-planning-dialog" class="goal-plan-modal" aria-labelledby="bill-planning-title">
   <form id="bill-planning-form"><h3 id="bill-planning-title">Convertir en apartado virtual</h3>
   <div id="bill-planning-preview"></div>
@@ -833,7 +804,7 @@ body.cloud-locked #home-overview { display:none; }
 <p id="budget-link-context"></p><label>Gasto registrado<select id="budget-link-expense" required></select></label><p class="muted">Solo cambia la clasificación. No se vuelve a descontar del saldo.</p>
 <div class="actions"><button type="submit">Guardar clasificación</button><button type="button" class="secondary" id="budget-link-cancel">Cancelar</button></div><p id="budget-link-error" role="alert"></p></form>
 </dialog>
-<div class="bill-list-heading"><h4 id="bill-table-title">Responsabilidades programadas</h4><a href="#bill-history-details" id="bill-history-shortcut" data-finance-link>Ver pagos realizados</a></div>
+<div class="bill-list-heading"><h4 id="bill-table-title">Pagos programados</h4><a href="#bill-history-details" id="bill-history-shortcut" data-finance-link>Ver historial</a></div>
 <div class="bill-toolbar">
   <label>Buscar <input id="bill-search" type="search" placeholder="Nombre o categoría" maxlength="100" autocomplete="off"></label>
   <label>Estado <select id="bill-filter"><option value="pending" selected>Pendientes</option><option value="all">Todas</option><option value="later">Pendientes a más de 7 días</option><option value="soon">Por vencer</option><option value="overdue">Vencidas</option><option value="paid">Completadas sin otro vencimiento</option></select></label>
@@ -853,7 +824,7 @@ body.cloud-locked #home-overview { display:none; }
         <th role="columnheader" scope="col" class="bill-secondary-cell">Cuenta bancaria</th>
         <th role="columnheader" scope="col" class="bill-secondary-cell">Frecuencia</th>
         <th role="columnheader" scope="col" class="bill-due-cell" aria-sort="ascending"><button class="bill-sort" type="button" data-bill-sort="due">Vencimiento</button></th>
-        <th role="columnheader" scope="col" class="bill-amount"><button class="bill-sort" type="button" data-bill-sort="amount">Cantidad</button></th>
+        <th role="columnheader" scope="col" class="bill-amount"><button class="bill-sort" type="button" data-bill-sort="amount">Importe</button></th>
         <th role="columnheader" scope="col" class="bill-status-cell">Estado</th>
         <th role="columnheader" scope="col" class="bill-action-cell">Acciones</th>
       </tr></thead>
@@ -871,6 +842,38 @@ body.cloud-locked #home-overview { display:none; }
 <p id="bill-pay-preview" role="status" aria-live="polite"></p>
 <div class="actions"><button type="submit">Confirmar pago</button><button type="button" id="bill-pay-cancel" class="secondary">Cancelar</button></div>
 <p id="bill-pay-error" role="alert"></p></form></dialog>
+<details id="bill-summary-details" class="spaced"><summary>Resumen mensual y reservas</summary>
+<ul id="bill-metrics" class="bill-metrics" aria-label="Resumen financiero del calendario">
+  <li class="bill-metric"><span>Pendiente del mes · todas</span><strong id="bill-metric-pending">—</strong><small>Incluye vencidos anteriores</small></li>
+  <li class="bill-metric"><span>Pagado del mes · todas</span><strong id="bill-metric-paid">—</strong></li>
+  <li class="bill-metric"><span>Próximos 7 días · todas</span><strong id="bill-metric-upcoming">—</strong><small>Incluye hoy</small></li>
+  <li class="bill-metric bill-metric-reserve"><span>Falta reservar · propios</span><strong id="bill-metric-shortfall">—</strong><small>Pagos propios del mes, incluidos los vencidos</small></li>
+</ul></details>
+<details id="bill-funding-details" class="spaced">
+  <summary>Ver cobertura por cuenta</summary>
+  <label>Calcular cobertura hasta dentro de <select id="bill-horizon"><option value="7">7 días</option><option value="14">14 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
+  <p id="bill-summary" class="note" aria-live="polite"></p>
+  <div id="bill-funding"></div>
+  <p class="muted">Cobertura de pagos propios, con saldos bancarios recientes cuando están disponibles. Cuentas sin vínculo: estimaciones manuales.</p>
+</details>
+<details id="bill-planning" class="spaced">
+  <summary>Revisar presupuestos y reservas</summary>
+  <p class="muted">Una factura tiene vencimiento. Un presupuesto es un límite de gasto y una reserva es dinero que quieres apartar. Revisa las sugerencias antes de cambiar tu calendario.</p>
+  <div id="bill-planning-review"></div>
+  <h4>Mis presupuestos recurrentes</h4><p class="muted">El límite disponible es una referencia de gasto, no un balance bancario ni una reserva de efectivo.</p>
+<div id="budget-list"></div>
+<button id="budget-add" type="button" class="secondary">Añadir presupuesto</button>
+<h4>Mis apartados virtuales</h4><div id="bill-planning-reserves"></div>
+  <details id="reserve-plan" class="spaced">
+    <summary>Plan de aportaciones</summary>
+    <p class="muted">Estima cuánto separar para tus próximas reservas sin cambiar sus vencimientos. Las aportaciones sugeridas no mueven dinero.</p>
+    <div id="reserve-plan-schedule"></div>
+    <button type="button" id="reserve-plan-preview" class="secondary">Revisar aportaciones disponibles</button>
+    <div id="reserve-plan-result" aria-live="polite"></div>
+    <button type="button" id="reserve-plan-apply" hidden>Confirmar apartados virtuales</button>
+  </details>
+  <button type="button" id="bill-planning-open" class="secondary">Gestionar apartados</button>
+</details>
 <details id="bill-history-details" class="spaced">
   <summary id="bill-history-title">Historial de pagos realizados</summary>
   <div class="bill-history-filters">
@@ -2933,6 +2936,7 @@ function cloudLock() {
   for (const id of ['bill-rows','bill-history-rows','bill-category-options','bill-funding','bill-account']) el(id).replaceChildren();
   for (const id of ['bill-history-total','bill-status','bill-summary']) el(id).textContent='';
   for (const value of el('bill-metrics').querySelectorAll('strong')) value.textContent='—';
+  el('bill-nearby-amount').textContent='—';el('bill-summary-details').open=false;
   for (const scroll of el('bill-calendar').querySelectorAll('.bill-scroll')) scroll.scrollLeft=0;
   el('bill-horizon').value='30';
   el('bill-filter').value='pending';el('bill-order').value='due:asc';el('bill-extra-filters').open=false;el('bill-result-count').textContent='';el('bill-clear-filters').hidden=true;
@@ -3969,7 +3973,7 @@ function bucketCardsMarkup() {
       '<div class="bucket-card-header"><div class="bucket-identity"><h5>'+safe(state.accounts[i])+'</h5></div><button type="button" class="secondary bucket-manage" data-manage-bucket="'+i+'" aria-label="Gestionar '+safe(state.accounts[i])+'" title="Gestionar bucket"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button></div>'+
       '<div class="bucket-balance-primary"><span class="bucket-card-label">Anotado en la app hasta hoy</span><strong class="bucket-card-amount" data-registered="'+recorded.balance+'" data-expected="'+recorded.expected+'">'+money(recorded.balance)+'</strong></div>'+
       '<div class="bucket-bank-mini" data-bucket-bank="'+i+'" hidden></div>'+
-      '<details class="bucket-card-details" data-bucket-details="'+i+'"><summary>Ver detalles</summary><dl class="bucket-detail-list"><div><dt>Anotado en la app hasta hoy</dt><dd>'+money(recorded.balance)+'</dd></div><div><dt>Después de completar transferencias (estimado)</dt><dd>'+money(recorded.expected)+'</dd></div><div><dt>Parte de cada ingreso</dt><dd>'+pct(rate)+'</dd></div></dl>'+
+      '<details class="bucket-card-details" data-bucket-details="'+i+'"><summary>Detalles y reservas</summary><dl class="bucket-detail-list"><div><dt>Anotado en la app hasta hoy</dt><dd>'+money(recorded.balance)+'</dd></div><div><dt>Después de completar transferencias (estimado)</dt><dd>'+money(recorded.expected)+'</dd></div><div><dt>Parte de cada ingreso</dt><dd>'+pct(rate)+'</dd></div></dl>'+
       (state.purposes[i]?'<p class="bucket-purpose">'+safe(state.purposes[i])+'</p>':'')+(goalText?'<p class="bucket-purpose bucket-goal">'+safe(goalText)+'</p>':'')+'<div class="bucket-bank-detail" hidden></div></details></article>';
   }).join('')+'</div>';
 }
@@ -5022,7 +5026,8 @@ function renderBillAccounts(selected=el('bill-account').value) {
 }
 const billStatusLabels={paid:'Pagado',overdue:'Vencido',soon:'Por vencer',later:'Pendiente'};
 const billDisplayAmount=b=>b.due?billRemaining(b):b.amount;
-const billDateMarkup=day=>'<time datetime="'+safe(day)+'">'+safe(day)+'</time>';
+const billDateLabel=new Intl.DateTimeFormat('es-PR',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const billDateMarkup=day=>'<time datetime="'+safe(day)+'">'+safe(billDateLabel.format(new Date(day+'T00:00:00Z')))+'</time>';
 function renderBillRows() {
   if (!ready) return;
   const bills=state.bills??[],today=localDay();
@@ -5381,6 +5386,7 @@ function renderBills(posted) {
   const removed=state.removedAccounts??[];
   const summary=billSummary(bills,history,balances,removed,today);
   for (const [key,amount] of Object.entries(summary)) el('bill-metric-'+key).textContent=money(amount);
+  el('bill-nearby-amount').textContent=money(summary.upcoming);
   const days=Number(el('bill-horizon').value)||30;
   const dash=smartDashboard(state,today),bank=redistributionBankContext();
   const coverage=paymentCoverage(state,today,days,bank,dash);
@@ -6570,7 +6576,7 @@ function renderBucketBankEvidence(){
    }else{
     box.append(para('Cobertura no confirmada.'));note('Aún no podemos decir cuánto tienes guardado. No tomamos el saldo como cero.');
    }
-   node.append(box);
+   details.append(box);
   }
   const outgoing=plan?.moves.filter(m=>m.source===i)||[],incoming=plan?.moves.filter(m=>m.destination===i)||[];
   const transfer=outgoing[0]||incoming[0];
