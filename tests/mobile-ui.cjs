@@ -42,6 +42,21 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.ok(tip.x>=0&&tip.x+tip.width<=width+1&&tip.y+tip.height<=nav.y,'advice must not cover navigation');
    await page.locator('#learning-toggle').click();
    assert.equal(await page.locator('#learning-tip').isVisible(),false);
+   const routeFocus=await page.evaluate(()=>{
+    const original=requestAnimationFrame,callbacks=[],oldAmount=el('pace-daily').value;
+    window.requestAnimationFrame=callback=>{callbacks.push(callback);return 0;};
+    try{
+     history.replaceState(null,'','#home-income-pace');showView({});
+     el('pace-daily').focus();el('pace-daily').value='250';
+     callbacks.splice(0).forEach(callback=>callback());
+     const editingPreserved=document.activeElement.id==='pace-daily'&&el('pace-daily').value==='250';
+     showView({});
+     history.replaceState(null,'','#income');showView({});el('amount').focus();
+     callbacks.splice(0).forEach(callback=>callback());
+     return {editingPreserved,newViewPreserved:document.activeElement.id==='amount'};
+    }finally{window.requestAnimationFrame=original;el('pace-daily').value=oldAmount;history.replaceState(null,'','#inicio');showView();}
+   });
+   assert.deepEqual(routeFocus,{editingPreserved:true,newViewPreserved:true},'Delayed route focus must preserve typing and ignore obsolete navigation');
    await page.locator('#mobile-more').click();
    await page.locator('#mobile-more-links summary').filter({hasText:'Planificación'}).click();
    await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();

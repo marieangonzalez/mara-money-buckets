@@ -141,9 +141,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.home-destinations a[href="#planning-tools-title"]').click();
     await page.locator('#planner-home a[href="#home-income-pace"]').click();
     await page.locator('#pace-daily').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.activeElement.id==='home-income-pace');
     assert.equal(await page.locator('#home-cash-flow').isHidden(),true);
     await page.locator('#pace-daily').fill('250');
+    assert.equal(await page.locator('#pace-daily').inputValue(),'250','Daily amount is entered after navigation focus settles');
     for(const day of [2,3,4,5,6])await page.locator('#pace-form input[value="'+day+'"]').check();
+    assert.equal(await page.locator('#pace-daily').inputValue(),'250','Choosing weekdays preserves the amount');
     await page.locator('#pace-form button[type=submit]').click();
     await page.waitForFunction(()=>/1,250/.test(document.getElementById('pace-summary').textContent)).catch(async error=>{
       const diagnostic=await page.evaluate(()=>({daily:el('pace-daily').value,valid:el('pace-form').checkValidity(),weekdays:[...el('pace-form').querySelectorAll('input:checked')].map(e=>e.value),status:el('pace-status').textContent,summary:el('pace-summary').textContent,ready,ownerMatches:paceOwner===cloudUser?.id}));

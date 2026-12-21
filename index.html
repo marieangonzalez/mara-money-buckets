@@ -8307,7 +8307,10 @@ function showView(event) {
     if (target.matches('details')) target.open = true;
     if (target.tabIndex < 0) target.tabIndex = -1;
     requestAnimationFrame(() => {
-      if (!ready || !target.getClientRects().length) return;
+      if (!ready || !target.getClientRects().length || (location.hash.slice(1)||'inicio')!==fragment) return;
+      // A delayed navigation callback must not interrupt someone who already
+      // started using a control inside this view (including the mobile keyboard).
+      if (document.activeElement!==target&&target.contains(document.activeElement)) return;
       target.focus({preventScroll:true});
       if(matchMedia('(max-width:700px)').matches&&target.closest('.workspace-group')&&(target.matches('.workspace-grid > section,.entry-grid > section,.workspace-grid > details,.workspace-group > h2')||['moves','account-balances','bank-connections','bank-accounts-panel'].includes(target.id)))window.scrollTo({top:0,behavior:'instant'});
       else target.scrollIntoView({block:'start'});
