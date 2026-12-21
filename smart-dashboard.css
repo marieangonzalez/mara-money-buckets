@@ -833,6 +833,7 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 
 /* Bank review: expose a short next step without opening every transaction. */
 .bank-search{grid-template-columns:minmax(0,1fr)}
+#bank-empty-clear{min-height:44px;max-width:100%;white-space:normal}
 .bank-transaction>summary>.bank-row-intent{grid-column:1/-1;justify-self:start;font-size:.72rem;line-height:1.2;font-weight:600;padding:3px 8px;border-radius:8px;background:#f1e7f8;color:#5d3779;overflow-wrap:anywhere}
 .bank-transaction>summary>.bank-row-intent[data-tone="warning"]{background:#fff4d9;color:#785013}
 .bank-transaction>summary>.bank-row-intent[hidden]{display:none}

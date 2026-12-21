@@ -143,7 +143,7 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    await page.evaluate(()=>{
      window.dailyReviewFixture={data:bankData,request:bankRequest};window.dailyReviewCalls=0;
      bankRequest=async()=>{window.dailyReviewCalls++;throw Error('Read-only shortcut must not call a backend');};
-     const item=bankData.items[0],day=localDay(),transaction=(id,date,extra={})=>({transaction_id:id,account_id:item.accounts[0].account_id,name:'Ingreso de prueba',amount:-10,date,iso_currency_code:'USD',...extra});
+     const item=bankData.items[0],day=localDay(),transaction=(id,date,extra={})=>({transaction_id:id,account_id:item.accounts[0].account_id,name:'Café de prueba',amount:-10,date,iso_currency_code:'USD',...extra});
      renderBank({items:[{...item,transactions:[transaction('recent',day),transaction('old',shiftBillDay(day,-7)),transaction('future',shiftBillDay(day,1)),transaction('recorded',day,{recorded:true})]}]});setBankView('summary');
    });
    assert.match(await page.locator('#bank-review-next-note').innerText(),/^1 movimiento/);
@@ -152,6 +152,24 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.equal(await page.locator('#bank-filter-status').inputValue(),'review');
    assert.equal(await page.locator('#bank-review .bank-transaction').count(),1);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'bank-result-count','Focus follows the review results instead of the hidden shortcut');
+   await page.locator('#bank-search').fill('cafe');
+   assert.equal(await page.locator('#bank-review .bank-transaction').count(),1,'Accent-free merchant search');
+   await page.locator('#bank-search').fill('$10.00');
+   assert.equal(await page.locator('#bank-review .bank-transaction').count(),1,'Formatted amount search');
+   await page.locator('#bank-search').fill('sin coincidencias');
+   assert.equal(await page.locator('#bank-review .bank-transaction').count(),0);
+   assert.equal(await page.locator('#bank-empty-clear').isVisible(),true);
+   assert.equal(await page.locator('#bank-filter-details').getAttribute('open'),null,'Recovery is available without opening advanced filters');
+   await page.evaluate(()=>{bankBusy=true;});
+   await page.locator('#bank-empty-clear').click();
+   assert.equal(await page.locator('#bank-search').inputValue(),'sin coincidencias','Busy operation keeps the current filters');
+   await page.evaluate(()=>{bankBusy=false;});
+   await page.locator('#bank-empty-clear').click();
+   assert.equal(await page.locator('#bank-search').inputValue(),'');
+   assert.equal(await page.locator('#bank-review .bank-transaction').count(),4);
+   assert.equal(await page.locator('#bank-empty-clear').isHidden(),true);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'bank-result-count');
+   await page.locator('#bank-review-recent').click();
    await page.locator('[data-bank-view="summary"]').click();
    await page.evaluate(()=>{bankBusy=true;el('bank-search').value='keep search';});
    await page.locator('#bank-review-next').click();
