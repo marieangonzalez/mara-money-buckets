@@ -57,6 +57,21 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
     }finally{window.requestAnimationFrame=original;el('pace-daily').value=oldAmount;history.replaceState(null,'','#inicio');showView();}
    });
    assert.deepEqual(routeFocus,{editingPreserved:true,newViewPreserved:true},'Delayed route focus must preserve typing and ignore obsolete navigation');
+   assert.equal(await page.title(),'Mara Money');
+   assert.equal(await page.locator('#planner-home .planner-task-group').count(),3);
+   assert.equal(await page.evaluate(()=>!!(el('preview').compareDocumentPosition(el('save-entry'))&Node.DOCUMENT_POSITION_FOLLOWING)),true,'Income preview precedes saving');
+   await page.evaluate(()=>{
+    window.expenseReadFixture=state;state=validate({...state,expenses:[{day:localDay(),amount:500,account:0,note:'Consulta ficticia',category:'Otros'}]});
+    history.replaceState(null,'','#daily-section');showView();renderExpenses();
+   });
+   const readBefore=await page.evaluate(()=>JSON.stringify(state));
+   assert.equal(await page.locator('#expenses form').count(),0);
+   await page.locator('#expense-edit-toggle').click();
+   assert.equal(await page.locator('#expenses form').count(),1);
+   assert.equal(await page.evaluate(()=>JSON.stringify(state)),readBefore);
+   await page.locator('#expense-edit-toggle').click();
+   assert.equal(await page.locator('#expenses form').count(),0);
+   await page.evaluate(()=>{state=window.expenseReadFixture;delete window.expenseReadFixture;history.replaceState(null,'','#inicio');showView();renderExpenses();});
    await page.locator('#mobile-more').click();
    await page.locator('#mobile-more-links summary').filter({hasText:'Planificación'}).click();
    await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();

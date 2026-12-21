@@ -45,3 +45,5 @@ jobs:
       - run: npx --prefix local-tests playwright install --with-deps chromium webkit
       - name: Test mobile interface on isolated fixtures
         run: node tests/mobile-ui.cjs
+      - name: Check current audit layouts on isolated fixtures
+        run: node tests/audit-visual.cjs

@@ -880,6 +880,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       state={...state,expenses:Array.from({length:63},(_,i)=>({day:localDay(),amount:100+i,account:0,note:'Gasto ficticio '+i,category:'Otros'}))};
       location.hash='daily-section';showView();renderExpenses();
     });
+    assert.equal(await page.locator('#expenses form[data-expense-index]').count(),0,'Expense reports open read-only');
+    const expenseReadBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator('#expense-edit-toggle').click();
+    assert.equal(await page.evaluate(()=>JSON.stringify(state)),expenseReadBefore,'Editing mode alone must not save financial changes');
     assert.equal(await page.locator('#expenses form[data-expense-index]').count(),10);
     assert.match(await page.locator('#expenses-count').innerText(),/1–10 de 63/);
     await page.locator('#expenses-next').click();
@@ -1125,6 +1129,30 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(directed.destination,/Sugerencia:.*700\.00/);
     assert.match(directed.suggestions,/700\.00/);
     assert.equal(directed.unchanged,true);
+    const smallSuggestions=await page.evaluate(()=>{
+      const savedState=state,savedBank=bankData,savedAccess=bankAccess,day=localDay();
+      try{
+        const data=extendAccounts(initial(),['Origen ficticio','Pagos ficticios']);
+        data.opening=[0,0];data.rates=[5000,5000];
+        data.smartFinance={...state.smartFinance,overflow:null,rules:[{account:0,role:'income',target:50000,protected:0,priority:10},{account:1,role:'responsibilities',target:30499,protected:0,priority:80}]};
+        data.bills=[{id:'tiny-test',name:'Pago ficticio',account:1,amount:30000,frequency:'once',due:day,anchor:1,lastPaid:null}];
+        state=validate(data);
+        bankAccess={epoch:cloudEpoch,user:cloudUser.id,connect:true,maxItems:2};
+        bankData={...savedBank,items:[{id:'tiny-fixture',status:'connected',balance_synced_at:new Date().toISOString(),accounts:[1200,300].map((available,i)=>({account_id:'tiny-'+i,bucket:i,bucketName:data.accounts[i],type:'depository',balances:{current:available,available,iso_currency_code:'USD'}})),transactions:[]}]};
+        return [30499,30500].map(target=>{
+          state.smartFinance.rules[1].target=target;
+          const before=JSON.stringify(state);render();
+          const plan=bankDirectedTransferPlan(state,day,smartDashboard(state,day),redistributionBankContext());
+          return {amount:plan.moves[0]?.amount,home:el('home-next-action-content').textContent,details:el('home-redistribution-content').textContent,unchanged:before===JSON.stringify(state)};
+        });
+      }finally{state=savedState;bankData=savedBank;bankAccess=savedAccess;render();}
+    });
+    assert.equal(smallSuggestions[0].amount,499);
+    assert.doesNotMatch(smallSuggestions[0].home,/Transferencia sugerida/);
+    assert.match(smallSuggestions[0].details,/4\.99/);
+    assert.equal(smallSuggestions[1].amount,500);
+    assert.match(smallSuggestions[1].home,/Transferencia sugerida/);
+    assert.ok(smallSuggestions.every(result=>result.unchanged));
     const negativeExplanation=await page.evaluate(()=>{
       const savedState=state,savedBank=bankData,savedAccess=bankAccess,day=localDay();
       try{

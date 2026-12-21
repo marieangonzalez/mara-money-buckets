@@ -834,6 +834,14 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 /* Bank review: expose a short next step without opening every transaction. */
 .bank-search{grid-template-columns:minmax(0,1fr)}
 #bank-empty-clear{min-height:44px;max-width:100%;white-space:normal}
+.bank-review-guidance{font-size:.82rem;margin:.3rem 0}
+.bank-review-guidance summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#643578}
+.record-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding-left:1.3rem;font-size:.8rem;color:#65596d}
+#planner-home .planner-task-group{min-width:0;padding:.7rem;border:1px solid #e2d7ea;border-radius:12px;background:#fff}
+#planner-home .planner-task-group h3{font-size:1rem;margin:0 0 .5rem}
+#planner-home .planner-task-group a{display:flex;min-height:44px;align-items:center;justify-content:space-between}
+.bill-record-payment{min-height:44px;white-space:normal;font-size:.76rem;line-height:1.2;padding:5px;margin:0;max-width:100%}
+@media(max-width:900px){#bill-list .bill-table tr{grid-template-columns:70px minmax(0,1fr) minmax(76px,30%)}#bill-list .bill-table .bill-action-cell{padding-inline-start:70px}.bill-record-payment{width:60px}}
 .bank-transaction>summary>.bank-row-intent{grid-column:1/-1;justify-self:start;font-size:.72rem;line-height:1.2;font-weight:600;padding:3px 8px;border-radius:8px;background:#f1e7f8;color:#5d3779;overflow-wrap:anywhere}
 .bank-transaction>summary>.bank-row-intent[data-tone="warning"]{background:#fff4d9;color:#785013}
 .bank-transaction>summary>.bank-row-intent[hidden]{display:none}
