@@ -6995,8 +6995,13 @@ for(const b of document.querySelectorAll('[data-bank-status]'))b.addEventListene
 function clearBankReviewFilters(){return bankChangeReviewView(()=>{for(const id of bankFilterIds.filter(id=>id!=='bank-page-size'))el(id).value='';});}
 el('bank-clear-filters').onclick=clearBankReviewFilters;
 el('bank-empty-clear').onclick=()=>{if(clearBankReviewFilters()){const result=el('bank-result-count');result.tabIndex=-1;result.focus({preventScroll:true});}};
-el('bank-prev').onclick=()=>bankChangeReviewView(()=>{},bankPage-1);
-el('bank-next').onclick=()=>bankChangeReviewView(()=>{},bankPage+1);
+function changeBankReviewPage(page){
+ if(!bankChangeReviewView(()=>{},page))return;
+ const result=el('bank-result-count');result.tabIndex=-1;
+ result.focus({preventScroll:true});result.scrollIntoView({block:'start',behavior:'instant'});
+}
+el('bank-prev').onclick=()=>changeBankReviewPage(bankPage-1);
+el('bank-next').onclick=()=>changeBankReviewPage(bankPage+1);
 // Only allowlisted provider codes reach the server; raw Link messages and metadata stay private.
 function bankLinkDiagnostic(error){
  if(!error)return 'Ventana bancaria cerrada sin completar la conexión.';

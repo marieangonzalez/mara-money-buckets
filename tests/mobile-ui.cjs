@@ -169,6 +169,20 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.equal(await page.locator('#bank-review .bank-transaction').count(),4);
    assert.equal(await page.locator('#bank-empty-clear').isHidden(),true);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'bank-result-count');
+   await page.evaluate(()=>{
+    window.paginationFixture=bankData;
+    const item=bankData.items[0],transaction=item.transactions[0];el('bank-page-size').value='10';
+    renderBank({items:[{...item,transactions:Array.from({length:26},(_,i)=>({...transaction,transaction_id:'page-fixture-'+i}))}]});
+   });
+   await page.locator('#bank-next').click();
+   assert.match(await page.locator('#bank-page-label').innerText(),/2 de 3/);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'bank-result-count');
+   assert.ok(await page.locator('#bank-result-count').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Next page returns the result summary to the viewport');
+   await page.locator('#bank-prev').click();
+   assert.match(await page.locator('#bank-page-label').innerText(),/1 de 3/);
+   await page.evaluate(()=>{bankBusy=true;});await page.locator('#bank-next').click();
+   assert.match(await page.locator('#bank-page-label').innerText(),/1 de 3/,'Busy operation prevents paging');
+   await page.evaluate(()=>{bankBusy=false;renderBank(window.paginationFixture);delete window.paginationFixture;});
    await page.locator('#bank-review-recent').click();
    await page.locator('[data-bank-view="summary"]').click();
    await page.evaluate(()=>{bankBusy=true;el('bank-search').value='keep search';});
