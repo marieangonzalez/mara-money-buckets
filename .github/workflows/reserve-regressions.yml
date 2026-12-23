@@ -51,3 +51,5 @@ jobs:
         run: node tests/expense-reports-ui.cjs
       - name: Check balance explanations without financial writes or bank requests
         run: node tests/balance-clarity-ui.cjs
+      - name: Check session, backup cancellation and quiet help on isolated fixtures
+        run: node tests/session-help-ui.cjs

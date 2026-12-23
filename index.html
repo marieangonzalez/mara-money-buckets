@@ -488,7 +488,7 @@ body.cloud-locked #home-overview { display:none; }
 <nav class="primary-nav assessment-nav" aria-label="Navegación principal"><a href="#inicio">Inicio</a><a href="#operations-title">Cuentas</a><a href="#planning-tools-title">Planificar</a><a href="#banking-title">Banca</a><a href="#tracking-title">Reportes</a><a href="#preferences-title">Configurar</a><button id="desktop-record" type="button" aria-haspopup="dialog">+ Registrar</button><button id="desktop-more" type="button" class="secondary" aria-haspopup="dialog">Más herramientas</button></nav>
 <div id="cloud-status-bar" hidden>
   <p id="cloud-sync-state" role="status" aria-live="polite"></p>
-  <a href="#backup-section" id="cloud-sync-link" hidden>Ver sincronización</a>
+  <a href="#session-section" id="cloud-sync-link" hidden>Ver sincronización</a>
 </div>
 </div>
 <nav id="mobile-nav" class="mobile-nav" aria-label="Navegación móvil">
@@ -507,10 +507,10 @@ body.cloud-locked #home-overview { display:none; }
 <details class="menu-category"><summary>Mi negocio</summary><div class="category-links"><a href="#smart-business">Inventario y proveedores</a><a href="#smart-payroll">Nómina</a><a href="#smart-ivu-section">IVU</a></div></details>
 <details class="menu-category"><summary>Finanzas compartidas</summary><div class="category-links"><a href="#smart-shared">Fondos administrados</a><a href="#couple-finances">Finanzas de pareja</a></div></details>
 <details class="menu-category"><summary>Reportes</summary><div class="category-links"><a href="#history-section">Historial</a><a href="#financial-analysis">Análisis y proyecciones</a><a href="#report-section">Reportes contables</a></div></details>
-<details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#bank-connections">Conexiones bancarias</a><a href="#backup-section">Sesión y respaldo</a><a href="#install-app">Instalar aplicación</a></div></details></div>
+<details class="menu-category"><summary>Mi perfil</summary><div class="category-links"><a href="#preferences-title">Configuración</a><a href="#bank-connections">Conexiones bancarias</a><a href="#session-section">Mi sesión</a><a href="#backup-section">Copias de seguridad</a><a href="#install-app">Instalar aplicación</a></div></details></div>
 </dialog>
 <dialog id="mara-assistant-dialog" class="simple-dialog" aria-labelledby="mara-assistant-title"><div class="simple-dialog-head"><h2 id="mara-assistant-title">Mara · asistente privado</h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar asistente">×</button></div><p class="smart-muted">Consulta tus números y próximos pasos. Las respuestas se calculan aquí, sin IA generativa externa ni envío de preguntas.</p><div class="mara-questions"><button type="button" class="secondary" data-mara-question="¿Qué hago hoy?">Mi prioridad de hoy</button><button type="button" class="secondary" data-mara-question="¿Me alcanza para mis pagos?">Mis próximos pagos</button><button type="button" class="secondary" data-mara-question="¿Puedo mover dinero?">Mover dinero</button><button type="button" class="secondary" data-mara-question="¿Cuánto puedo gastar?">Mi dinero para gastar</button></div><details class="mara-more-questions"><summary>Más consultas</summary><div class="mara-questions"><button type="button" class="secondary" data-mara-question="¿Qué pagos tengo en 30 días?">Pagos a 30 días</button><button type="button" class="secondary" data-mara-question="¿Cómo voy este mes?">Mi resumen mensual</button><button type="button" class="secondary" data-mara-question="¿Cómo va mi ritmo de cobro?">Proyección de ingresos</button><button type="button" class="secondary" data-mara-question="¿Cuánto debo reservar de cada cobro?">Reservar de mis cobros</button><button type="button" class="secondary" data-mara-question="¿Cómo aprendo de finanzas?">Aprender</button></div></details><form id="mara-assistant-form"><label>Tu pregunta<input id="mara-assistant-question" maxlength="200" autocomplete="off" placeholder="Ej. ¿Qué pagos tengo en 60 días?"></label><button type="submit">Preguntar</button></form><div id="mara-assistant-answer" role="status" aria-live="polite"></div></dialog>
-<dialog id="finance101-dialog" class="simple-dialog" aria-labelledby="finance101-lesson-title"><div class="simple-dialog-head"><h2 id="finance101-lesson-title"></h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar lección">×</button></div><div id="finance101-lesson-body"></div><div id="finance101-lesson-context" class="finance101-lesson-context" hidden></div><div class="finance101-lesson-actions"><button type="button" class="secondary" id="finance101-lesson-practice" hidden>Practicar con un ejemplo</button><button type="button" id="finance101-lesson-done">Marcar como aprendido</button><a id="finance101-lesson-link" data-finance-link></a></div></dialog><dialog id="simple-info-dialog" class="simple-dialog" aria-labelledby="simple-info-title"><div class="simple-dialog-head"><h2 id="simple-info-title"></h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar información">×</button></div><div id="simple-info-content"></div></dialog><dialog id="bank-status-dialog" class="simple-dialog" aria-labelledby="bank-status-title"><div class="simple-dialog-head"><h2 id="bank-status-title">Estado de Banca</h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar estado bancario">×</button></div><p id="bank-access-note" class="muted" role="status">Comprobando acceso bancario…</p><p id="bank-message" role="status" aria-live="polite"></p></dialog><dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">No mostrar más consejos</button></div></dialog>
+<dialog id="finance101-dialog" class="simple-dialog" aria-labelledby="finance101-lesson-title"><div class="simple-dialog-head"><h2 id="finance101-lesson-title"></h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar lección">×</button></div><div id="finance101-lesson-body"></div><div id="finance101-lesson-context" class="finance101-lesson-context" hidden></div><div class="finance101-lesson-actions"><button type="button" class="secondary" id="finance101-lesson-practice" hidden>Practicar con un ejemplo</button><button type="button" id="finance101-lesson-done">Marcar como aprendido</button><a id="finance101-lesson-link" data-finance-link></a></div></dialog><dialog id="simple-info-dialog" class="simple-dialog" aria-labelledby="simple-info-title"><div class="simple-dialog-head"><h2 id="simple-info-title"></h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar información">×</button></div><div id="simple-info-content"></div></dialog><dialog id="bank-status-dialog" class="simple-dialog" aria-labelledby="bank-status-title"><div class="simple-dialog-head"><h2 id="bank-status-title">Estado de Banca</h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar estado bancario">×</button></div><p id="bank-access-note" class="muted" role="status">Comprobando acceso bancario…</p><p id="bank-message" role="status" aria-live="polite"></p></dialog><dialog id="learning-tip" class="learning-tip" aria-labelledby="learning-title" aria-describedby="learning-text" aria-modal="false" hidden><div class="learning-heading"><span class="learning-kicker">Aprende paso a paso</span><button id="learning-close" type="button" class="secondary" aria-label="Cerrar consejo">×</button></div><h3 id="learning-title"></h3><p id="learning-text"></p><p id="learning-step"></p><div class="learning-actions"><a id="learning-action" href="#inicio"></a><button type="button" id="learning-practice-open" class="secondary" hidden>Practicar con un ejemplo</button><button id="learning-toggle" type="button" class="secondary">Silenciar avisos de consejos</button></div></dialog>
 <dialog id="practice-modal" aria-labelledby="practice-title" aria-describedby="practice-description"><div class="practice-heading"><h2 id="practice-title">Practica el reparto</h2><button type="button" id="practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="practice-description">Este es un ejemplo ficticio. No guarda movimientos, cambia saldos ni mueve dinero.</p><div class="practice-fields"><label>Dinero del ejemplo ($)<input id="practice-amount" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="250"></label><label>Para pagos y responsabilidades: <output id="practice-bills-percent">60%</output><input id="practice-bills" type="range" min="0" max="85" step="1" value="60"></label><label>Para ahorros: <output id="practice-savings-percent">15%</output><input id="practice-savings" type="range" min="0" max="40" step="1" value="15"></label></div><div id="practice-result" aria-live="polite"><p id="practice-error" role="status" hidden>Escribe una cantidad válida entre $0 y $1,000,000, con hasta dos decimales.</p><div id="practice-values"><div class="practice-bar" aria-hidden="true"><span id="practice-bar-bills"></span><span id="practice-bar-savings"></span><span id="practice-bar-personal"></span></div><dl class="practice-breakdown"><div><dt>Pagos y responsabilidades</dt><dd id="practice-bills-money"></dd></div><div><dt>Ahorros</dt><dd id="practice-savings-money"></dd></div><div><dt>Gastos personales (<span id="practice-personal-percent"></span>)</dt><dd id="practice-personal-money"></dd></div><div><dt>Total del ejemplo</dt><dd id="practice-total"></dd></div></dl><p class="muted">Los porcentajes del ejemplo suman 100%. No son una recomendación universal: primero considera tus pagos reales y lo que necesitas.</p></div></div><div class="practice-actions"><button type="button" id="practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="practice-done">Terminar práctica</button></div></dialog>
 <dialog id="budget-practice-modal" aria-labelledby="budget-practice-title" aria-describedby="budget-practice-description"><div class="practice-heading"><h2 id="budget-practice-title">Practica un presupuesto mensual</h2><button type="button" id="budget-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="budget-practice-description">Imagina un mes de ingresos y gastos. Este ejemplo no guarda movimientos ni cambia tus cuentas.</p><div class="practice-fields budget-practice-fields"><label>Dinero que recibes al mes ($)<input id="budget-practice-income" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="2000"></label><label>Gastos necesarios (renta, comida, transporte) ($)<input id="budget-practice-needs" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="1300"></label><label>Otros gastos personales ($)<input id="budget-practice-wants" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="350"></label><label>Dinero que quieres ahorrar ($)<input id="budget-practice-savings" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label></div><p id="budget-practice-error" role="status" hidden>Escribe cantidades entre $0 y $1,000,000, con hasta dos decimales.</p><div id="budget-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Total de gastos</dt><dd id="budget-practice-spent"></dd></div><div><dt>Gastos y ahorro planeado</dt><dd id="budget-practice-planned"></dd></div><div><dt id="budget-practice-balance-label">Dinero restante</dt><dd id="budget-practice-balance"></dd></div></dl><p id="budget-practice-feedback"></p></div><div class="practice-actions"><button type="button" id="budget-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="budget-practice-done">Terminar práctica</button></div></dialog>
 <dialog id="savings-practice-modal" aria-labelledby="savings-practice-title" aria-describedby="savings-practice-description"><div class="practice-heading"><h2 id="savings-practice-title">Alcanza una meta de ahorro</h2><button type="button" id="savings-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="savings-practice-description">Imagina una meta. Descubre cuánto separar en cada aportación. Este ejemplo no cambia tus cuentas ni guarda movimientos.</p><div class="practice-fields"><label>¿Cuánto quieres reunir? ($)<input id="savings-practice-goal" type="number" inputmode="decimal" min=".01" max="1000000" step=".01" value="1200"></label><label>¿Cuánto tienes ahorrado? ($)<input id="savings-practice-saved" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="200"></label><label>¿Cada cuánto vas a ahorrar?<select id="savings-practice-frequency"><option value="weekly">Cada semana</option><option value="fortnight">Cada 14 días</option><option value="monthly" selected>Cada mes</option></select></label><label><span id="savings-practice-period-label">¿Durante cuántos meses?</span><input id="savings-practice-periods" type="number" inputmode="numeric" min="1" max="520" step="1" value="6"></label></div><p id="savings-practice-error" role="status" hidden>Escribe una meta mayor que $0, cantidades válidas hasta $1,000,000 y entre 1 y 520 aportaciones completas.</p><div id="savings-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Ya tienes ahorrado</dt><dd id="savings-practice-current"></dd></div><div><dt>Te falta reunir</dt><dd id="savings-practice-remaining"></dd></div><div><dt id="savings-practice-payment-label">Ahorra cada mes</dt><dd id="savings-practice-payment"></dd></div></dl><progress id="savings-practice-progress" max="100" value="0" aria-label="Progreso de ahorro del ejemplo"></progress><p id="savings-practice-feedback"></p><p class="muted">El cálculo supone una aportación por periodo, sin intereses ni rendimientos. La última aportación puede ser menor: deja de aportar cuando alcances tu meta.</p></div><div class="practice-actions"><button type="button" id="savings-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="savings-practice-done">Terminar práctica</button></div></dialog>
@@ -1014,7 +1014,7 @@ body.cloud-locked #home-overview { display:none; }
 </section></section>
 <section class="workspace-group" aria-labelledby="preferences-title">
 <h2 id="preferences-title">Configuración</h2>
-<nav id="settings-subnav" class="workspace-subnav" aria-label="Secciones de configuración"><a href="#smart-setup-section">Perfil</a><a href="#goal-plan-section">Metas</a><a href="#settings">Reparto</a><a href="#backup-section">Mi sesión</a><a href="#install-app">Instalación</a><a href="#bank-connections">Bancos</a></nav>
+<nav id="settings-subnav" class="workspace-subnav" aria-label="Secciones de configuración"><a href="#smart-setup-section">Perfil</a><a href="#goal-plan-section">Metas</a><a href="#settings">Reparto</a><a href="#session-section">Mi sesión</a><a href="#backup-section">Copias</a><a href="#install-app">Instalación</a><a href="#bank-connections">Bancos</a></nav>
 <div class="workspace-grid">
 <section id="smart-setup-section" aria-labelledby="smart-setup-title">
 <h3 id="smart-setup-title">Mi planificación inteligente</h3>
@@ -1034,9 +1034,9 @@ body.cloud-locked #home-overview { display:none; }
 <p class="muted">Configura el porcentaje de distribución y la categoría de cada cuenta bancaria. Puedes modificar estos valores en cualquier momento. La suma de los porcentajes debe ser igual al 100 %.</p>
 <div id="configuration"></div>
 </details>
-<details id="backup-section">
-<summary><h3>Respaldo y recuperación</h3></summary>
-<p class="muted">Los cambios se guardan primero en este navegador y luego se guardan en la nube. Espera el estado «Guardado en la nube» antes de continuar en otro dispositivo. Importar un respaldo reemplaza los registros de tu cuenta.</p>
+<section id="session-section" aria-labelledby="session-title">
+<h3 id="session-title">Mi sesión</h3>
+<p class="muted">Tus cambios se conservan primero en este navegador. Espera «Guardado en la nube» antes de continuar en otro dispositivo.</p>
 <div id="cloud-logged" hidden>
   <p id="cloud-user" class="muted"></p>
   <p id="cloud-sync-detail" role="status"></p>
@@ -1050,9 +1050,21 @@ body.cloud-locked #home-overview { display:none; }
     <button type="button" id="cloud-signout" class="secondary">Cerrar sesión</button>
   </div>
 </div>
-<h4>Volver a empezar</h4><p>Estas opciones afectan exclusivamente a tu usuario. Conservan tu acceso y contraseña.</p>
-<button id="open-reset" class="secondary" type="button">Opciones de reinicio</button>
-<div class="actions"><button id="export" type="button">Exportar respaldo JSON</button><label>Archivo de respaldo <input id="backup" type="file" accept=".json,application/json"></label></div>
+<p class="muted">Cerrar sesión aquí no elimina tus registros ni desconecta tus bancos. Si hay cambios pendientes, se conservarán como borrador en este navegador.</p>
+<a class="session-backup-link" href="#backup-section">Descargar o restaurar una copia de seguridad</a>
+</section>
+<details id="backup-section">
+<summary><h3>Copias de seguridad</h3></summary>
+<p class="muted">Guarda una copia de tus registros en un archivo JSON. Descargarla no cambia tus datos ni los comparte automáticamente.</p>
+<button id="export" type="button">Descargar copia de seguridad</button>
+<details id="backup-restore" class="backup-sensitive"><summary>Restaurar una copia</summary>
+<p class="note">Importar un respaldo reemplaza los registros de tu cuenta. Comprueba el archivo y conserva una copia actual antes de continuar.</p>
+<label>Archivo de respaldo JSON <input id="backup" type="file" accept=".json,application/json"></label>
+</details>
+<details id="backup-maintenance" class="backup-sensitive"><summary>Opciones de reinicio</summary>
+<p class="note">Estas opciones pueden restablecer balances o eliminar registros. Afectan solo a tu usuario y conservan tu acceso y contraseña.</p>
+<button id="open-reset" class="secondary" type="button">Revisar opciones de reinicio</button>
+</details>
 </details>
 </div>
 </section>
@@ -2952,7 +2964,7 @@ function cloudLock() {
   bankAccountSync = null;
   document.body.classList.add('cloud-locked');
   el('cloud-access').hidden = false;
-  el('backup-section').open = false;
+  el('backup-section').open = false;el('backup-restore').open=false;el('backup-maintenance').open=false;el('backup').value='';
   el('cloud-user').textContent = '';
   clearTimeout(cloudStatusTimer);el('cloud-status-bar').hidden = true;el('cloud-status-bar').classList.remove('cloud-success-toast');
   el('cloud-sync-state').textContent='';el('cloud-sync-detail').textContent='';
@@ -3110,7 +3122,6 @@ async function cloudFlush() {
       el('cloud-retry').hidden = cloudConflict;
       el('cloud-draft-export').hidden = false;
       el('cloud-draft-discard').hidden = false;
-      el('backup-section').open = true;
       showCloudDrafts();
       cloudMessage(cloudConflict ? 'Conflicto de sincronización' : 'Error de sincronización',true,
         cloudConflict
@@ -7846,7 +7857,7 @@ function persistLearningGuide(){
 }
 function hideLearningTip(){
  const panel=el('learning-tip');panel.hidden=true;panel.removeAttribute('open');
- el('learning-help').setAttribute('aria-expanded','false');
+ const help=el('learning-help');help.setAttribute('aria-expanded','false');help.setAttribute('aria-label','Ayuda');delete help.dataset.tipAvailable;
 }
 function resetLearningGuide(){
  el('practice-modal').close();resetPractice();el('budget-practice-modal').close();resetBudgetPractice();el('savings-practice-modal').close();resetSavingsPractice();el('emergency-practice-modal').close();resetEmergencyPractice();el('purchase-practice-modal').close();resetPurchasePractice();el('credit-practice-modal').close();resetCreditPractice();el('variable-practice-modal').close();resetVariablePractice();el('future-practice-modal').close();resetFuturePractice();el('practice-learning').open=false;
@@ -7870,13 +7881,18 @@ function renderLearningGuide(id,view,target,manual=false){
  const panel=el('learning-tip');
  if(!manual&&learningTopic===topic&&panel.hasAttribute('open'))return;
  hideLearningTip();learningTopic=topic;
- if(!manual&&(!learningPrefs.enabled||learningPrefs.seen.includes(topic)))return;
+ if(!manual){
+  const available=learningPrefs.enabled&&!learningPrefs.seen.includes(topic);
+  el('learning-help').dataset.tipAvailable=String(available);
+  el('learning-help').setAttribute('aria-label',available?'Ayuda: consejo disponible':'Ayuda');
+  return;
+ }
  const [title,body,step,action,href]=learningTips[topic];
  el('learning-title').textContent=title;el('learning-text').textContent=body;
  el('learning-step').textContent='Prueba esto: '+step;
  el('learning-action').textContent=action;el('learning-action').href='#'+href;
  el('learning-practice-open').hidden=!['buckets','income','allocation'].includes(topic);
- el('learning-toggle').textContent=learningPrefs.enabled?'No mostrar más consejos':'Volver a mostrar consejos automáticamente';
+ el('learning-toggle').textContent=learningPrefs.enabled?'Silenciar avisos de consejos':'Avisar de consejos nuevos';
  panel.hidden=false;panel.setAttribute('open','');el('learning-help').setAttribute('aria-expanded','true');
  if(!learningPrefs.seen.includes(topic)){learningPrefs.seen.push(topic);persistLearningGuide();}
  if(manual)el('learning-close').focus({preventScroll:true});
@@ -7898,7 +7914,7 @@ el('learning-tip').addEventListener('keydown',event=>{if(event.key==='Escape'){e
 el('learning-toggle').addEventListener('click',()=>{
  if(!learningOwner||learningOwner!==cloudUser?.id)return;
  learningPrefs.enabled=!learningPrefs.enabled;
- if(learningPrefs.enabled){learningPrefs.seen=learningTopic?[learningTopic]:[];el('learning-toggle').textContent='No mostrar más consejos';}
+ if(learningPrefs.enabled){learningPrefs.seen=learningTopic?[learningTopic]:[];el('learning-toggle').textContent='Silenciar avisos de consejos';}
  else{hideLearningTip();el('learning-help').focus({preventScroll:true});}
  persistLearningGuide();
 });
@@ -8383,6 +8399,7 @@ function showView(event) {
   const target=el(scopedBank?'bank-review-scope':id);
   if(/^bucket-balance-\d+$/.test(id)&&target?.matches('.bucket-card-details')){target.open=true;target.querySelector('.balance-explanation')?.setAttribute('open','');}
   const group=target?.closest('.workspace-group');
+  if(id==='session-section'&&ready)showCloudDrafts();
   const heading=group?.getAttribute('aria-labelledby');
   const view=heading==='finance-101-title'?'learn':heading==='planning-tools-title'?'planner':heading==='daily-review-title'?'daily':heading==='calendar-title'?'calendar':heading==='preferences-title'?'settings':heading==='banking-title'?'banking':['tracking-title','credit-title'].includes(heading)?'reports':heading?'operations':'home';
   if(view!=='calendar'&&el('bill-history-modal').open)closeBillHistoryEditor();
@@ -9197,9 +9214,7 @@ el('cloud-signup').addEventListener('click',async () => {
 for (const link of document.querySelectorAll('a[href="#backup-section"]')) {
   link.addEventListener('click',() => { el('backup-section').open = true; });
 }
-el('backup-section').addEventListener('toggle',() => {
-  if (ready && el('backup-section').open) showCloudDrafts();
-});
+
 el('cloud-signout').addEventListener('click',async () => {
   if (cloudPending || cloudInFlight || cloudWriting) {
     if (!confirm('Tus cambios pendientes permanecerán en este navegador y se recuperarán al iniciar sesión con esta cuenta. ¿Cerrar sesión?')) return;

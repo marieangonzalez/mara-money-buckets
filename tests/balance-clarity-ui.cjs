@@ -23,7 +23,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/n
     renderBank({items:[item('fresh',fresh,[acct(0,130,120),acct(1,210,200),acct(3,400,null),acct(4,500,500)]),item('old',old,[acct(2,300,300)]),item('duplicate',fresh,[{...acct(4,500,500),account_id:'duplicate-fixture'}])]});
     window.balanceRequests=0;bankRequest=async()=>{window.balanceRequests++;throw Error('Balance consultation must not call a bank');};
    });
-   await page.locator('#learning-toggle').click();
+   await page.locator('#learning-help').click();await page.locator('#learning-toggle').click();
    const before=await page.evaluate(()=>JSON.stringify([state,bankData]));
    const balances=await page.evaluate(()=>balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers));
    await page.evaluate(()=>{history.replaceState(null,'','#banking-title');showView();});

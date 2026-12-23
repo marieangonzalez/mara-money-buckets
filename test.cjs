@@ -67,6 +67,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  await page.locator('[data-manage-bucket]').first().click();assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),true);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#bucket-modal').evaluate(e=>e.open),false);
  await page.evaluate(()=>{location.hash='backup-section';showView();document.getElementById('backup-section').open=true;});
+ await page.locator('#backup-maintenance>summary').click();
  await page.locator('#open-reset').click();
  await page.locator('#reset-mode').selectOption('all');
  await page.locator('#reset-confirmation').fill('REINICIAR');await page.locator('#backup-confirmed').check();

@@ -839,6 +839,15 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .record-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding-left:1.3rem;font-size:.8rem;color:#65596d}
 .expense-payment-choice{font-size:.84rem;line-height:1.4;margin:5px 0 10px}
 .retired-transfer-tools{display:none!important}
+#learning-help[data-tip-available="true"]:after{content:'•';color:#9a1375;margin-left:5px;font-size:1rem}
+#session-section .actions{gap:8px;flex-wrap:wrap}
+#session-section .actions button{min-height:44px;white-space:normal}
+#cloud-user,#cloud-sync-detail{overflow-wrap:anywhere}
+.session-backup-link{display:flex;align-items:center;min-height:44px;font-size:.85rem}
+#backup-section .backup-sensitive{margin-top:12px;padding:8px 10px;background:#fff;border:1px solid #e6d5e9;border-radius:10px}
+#backup-section .backup-sensitive>summary{min-height:44px;cursor:pointer;font-size:.9rem;font-weight:700}
+#backup-section input[type="file"]{max-width:100%;min-width:0;font-size:.85rem}
+#backup-section>.muted,#session-section>.muted{font-size:.85rem;line-height:1.4}
 .balance-explanation{margin:8px 0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 .balance-explanation>summary{min-height:44px;font-size:.82rem;font-weight:700;cursor:pointer}
 .balance-explanation h6{font-size:.85rem;margin:12px 0 4px}.balance-explanation p{font-size:.78rem;line-height:1.4}

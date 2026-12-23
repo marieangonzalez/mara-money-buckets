@@ -35,6 +35,8 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.deepEqual(bankResults,[{label:'Conexión recuperada',tone:'neutral'},{label:'Revisar banco',tone:'warning'}]);
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Bank result messages never change financial records');
    assert.equal(await page.locator('#mobile-nav').isVisible(),true);
+   assert.equal(await page.locator('#learning-tip').isVisible(),false);
+   await page.locator('#learning-help').click();
    assert.equal(await page.locator('#learning-tip').isVisible(),true);
    const layout=()=>page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.deepEqual(await layout(),{width,scroll:width});

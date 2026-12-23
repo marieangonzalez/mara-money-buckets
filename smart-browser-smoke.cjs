@@ -60,6 +60,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(pace.stale.status,'bankReview');
     assert.ok(pace.unchanged&&!pace.duplicate);
     const paceBefore=await page.evaluate(()=>JSON.stringify(state));
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#learning-help').click();
     await page.locator('#learning-tip').waitFor({state:'visible'});
     assert.match(await page.locator('#learning-title').innerText(),/Tu saldo/);
     await page.locator('#learning-close').click();
@@ -71,7 +73,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       render();history.replaceState(null,'','#calendar-title');showView();
     });
     const planningBefore=await page.evaluate(()=>JSON.stringify(state));
-    await page.locator('#learning-close').click();
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
     await page.locator('#bill-planning > summary').click();
     await page.locator('[data-planning-convert="gas-planning-fixture"]').click();
     assert.match(await page.locator('#bill-planning-preview').innerText(),/sin cambios/);
@@ -493,6 +495,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#learning-help').click();
     await page.locator('#learning-action').click();
     await page.locator('#account-balances').waitFor({state:'visible'});
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#learning-help').click();
     assert.match(await page.locator('#learning-title').innerText(),/propósito/);
     await page.locator('#learning-toggle').click();
     assert.equal(await page.locator('#learning-tip').isHidden(),true);
@@ -503,6 +507,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await page.locator('#learning-title').innerText(),/recibiste/);
     await page.locator('#learning-toggle').click();
     await page.evaluate(()=>{location.hash='spending';showView();});
+    assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#learning-help').click();
     assert.match(await page.locator('#learning-title').innerText(),/dinero que salió/);
     await page.locator('#learning-toggle').click();
     await page.evaluate(()=>{location.hash='inicio';showView();});

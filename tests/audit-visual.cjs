@@ -22,11 +22,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     const stamp=new Date().toISOString();
     renderBank({items:[{id:'visual-bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:[500,200].map((value,bucket)=>({bucket,bucketName:data.accounts[bucket],account_id:'visual-'+bucket,type:'depository',balances:{current:value,available:value,iso_currency_code:'USD'}})),transactions:[]}]});
    });
-   await page.locator('#learning-toggle').click();
+   await page.locator('#learning-help').click();await page.locator('#learning-toggle').click();
    await page.evaluate(()=>document.fonts.ready);
    const before=await page.evaluate(()=>JSON.stringify(state));
    assert.equal(await page.title(),'Mara Money');checks++;
-   for(const route of ['inicio','account-balances','planning-tools-title','banking-title','reports-home','daily-section','income','spending','report-section','calendar-title']){
+   for(const route of ['inicio','account-balances','planning-tools-title','banking-title','reports-home','daily-section','income','spending','report-section','session-section','backup-section','calendar-title']){
     await page.evaluate(route=>{location.hash=route;showView();},route);
     await page.locator('#'+route).waitFor({state:'visible'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'viewport '+width+' '+route);checks++;

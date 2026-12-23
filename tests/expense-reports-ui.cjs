@@ -21,7 +21,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/n
      window.downloads=[];downloadFile=(contents,type,filename)=>window.downloads.push({contents,type,filename});
      writeCloudState=async()=>new Date().toISOString();
     });
-    await page.locator('#learning-toggle').click();
+    await page.locator('#learning-help').click();await page.locator('#learning-toggle').click();
     const before=await page.evaluate(()=>JSON.stringify(state));
     const balancesBefore=await page.evaluate(()=>balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers));
     assert.equal(await page.locator('#accounts-subnav a[href="#moves"], #mobile-record-links a[href="#transfers"], #mobile-record-links a[href="#manual-transfer"]').count(),0);
