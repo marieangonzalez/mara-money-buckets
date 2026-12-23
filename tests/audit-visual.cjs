@@ -33,6 +33,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     if(route==='planning-tools-title'){
      assert.equal(await page.locator('#planner-home h3').count(),3);checks++;
     }
+    if(route==='banking-title'){
+     await page.locator('#bank-balance-review>summary').click();
+     assert.equal(await page.locator('.bank-balance-review-row').count(),2);checks++;
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;
+    }
     if(route==='account-balances'){
      const card=page.locator('.bucket-card').first();
      const collapsed=await card.boundingBox();

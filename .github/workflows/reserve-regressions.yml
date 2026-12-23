@@ -49,3 +49,5 @@ jobs:
         run: node tests/audit-visual.cjs
       - name: Check expense preview, report export and retired transfer routes
         run: node tests/expense-reports-ui.cjs
+      - name: Check balance explanations without financial writes or bank requests
+        run: node tests/balance-clarity-ui.cjs

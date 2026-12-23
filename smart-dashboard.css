@@ -839,6 +839,15 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .record-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding-left:1.3rem;font-size:.8rem;color:#65596d}
 .expense-payment-choice{font-size:.84rem;line-height:1.4;margin:5px 0 10px}
 .retired-transfer-tools{display:none!important}
+.balance-explanation{margin:8px 0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.balance-explanation>summary{min-height:44px;font-size:.82rem;font-weight:700;cursor:pointer}
+.balance-explanation h6{font-size:.85rem;margin:12px 0 4px}.balance-explanation p{font-size:.78rem;line-height:1.4}
+.bank-balance-review{margin:8px 0;padding:8px 10px;border:1px solid #e0d2e9;border-radius:12px;background:#fff}
+.bank-balance-review>summary{min-height:44px;font-size:.9rem;cursor:pointer;font-weight:700}
+#bank-balance-review-count{font-weight:500;font-size:.8rem}
+.bank-balance-review-row{display:grid;gap:4px;min-height:44px;padding:10px 0;border-top:1px solid #eadfed;font-size:.85rem;overflow-wrap:anywhere}
+.bank-balance-review-row span{font-size:.78rem;color:#665171}
+[id^="bucket-balance-"]{scroll-margin-block:12px 100px}
 .expense-payment-choice a{display:flex;align-items:center;min-height:44px}
 #expense-options>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 #expense-date-label{font-size:.78rem;font-weight:500;color:#665171}

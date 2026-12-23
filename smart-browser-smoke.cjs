@@ -1165,7 +1165,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
         data.expenses=[{day,account:1,amount:9817,note:'Pago de prueba',category:'Otros'}];
         state=validate(data);bankAccess=null;bankData={items:[]};render();
         const card=document.querySelector('[data-bucket-index="1"]'),before=JSON.stringify(state);
-        return {amount:card.querySelector('.bucket-card-amount').textContent,detail:card.querySelector('.bucket-negative-breakdown').textContent,advice:card.querySelector('.bucket-next-step').textContent,unchanged:before===JSON.stringify(state)};
+        return {amount:card.querySelector('.bucket-card-amount').textContent,detail:card.querySelector('.balance-explanation').textContent,advice:card.querySelector('.bucket-next-step').textContent,unchanged:before===JSON.stringify(state)};
       }finally{state=savedState;bankData=savedBank;bankAccess=savedAccess;render();}
     });
     assert.match(negativeExplanation.amount,/98\.17/);
