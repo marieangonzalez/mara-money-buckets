@@ -839,6 +839,22 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .record-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding-left:1.3rem;font-size:.8rem;color:#65596d}
 .expense-payment-choice{font-size:.84rem;line-height:1.4;margin:5px 0 10px}
 .retired-transfer-tools{display:none!important}
+.module-task-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.module-task-grid :is(a,button){display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:8px;font-size:.84rem;white-space:normal;overflow-wrap:anywhere;border:1px solid #e3cfea;border-radius:10px;background:#fcf6ff;color:#673578;text-align:center}
+.module-totals{margin:8px 0}.module-totals>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;border-bottom:1px solid #eadfec;padding:8px 0;font-size:.84rem}.module-totals dt{font-weight:500}.module-totals dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.module-secondary{margin:8px 0;padding:6px 8px}.module-secondary>summary,.module-config-link{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.85rem}.module-secondary a{display:flex;min-height:44px;align-items:center}
+.module-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.module-tabs button{margin:0;min-height:44px;white-space:normal;font-size:.82rem;padding:6px}
+.module-tabs button[aria-pressed="true"]{background:#713e83;color:#fff}
+[data-business-panel][hidden]{display:none!important}
+#business-modal,#payroll-modal{scroll-padding-block:70px 25px}
+#business-modal>.bucket-modal-header,#payroll-modal>.bucket-modal-header{position:sticky;top:0;background:#fff;z-index:2}
+#business-modal :is(input,select,button),#payroll-modal :is(input,select,button){scroll-margin-block:80px 25px}
+#business-modal .form-options>summary,#payroll-modal .form-options>summary{min-height:44px;cursor:pointer}
+#payroll-form .goal-plan-income>details{grid-column:1/-1;min-width:0}
+.inventory-cards{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}.inventory-cards>li,.ivu-account-card{padding:10px;border:1px solid #e2d3e9;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+.inventory-cards p{font-size:.8rem;margin:4px 0}.ivu-account-card{margin:10px 0}.ivu-account-card h4{font-size:1rem;margin:0 0 5px}
+@media(max-width:700px){#business-modal,#payroll-modal{max-height:88dvh}.module-task-grid{gap:6px}#business-modal .bucket-modal-header h2,#payroll-modal .bucket-modal-header h2{font-size:1.1rem}}
 #learning-help[data-tip-available="true"]:after{content:'•';color:#9a1375;margin-left:5px;font-size:1rem}
 #session-section .actions{gap:8px;flex-wrap:wrap}
 #session-section .actions button{min-height:44px;white-space:normal}

@@ -53,3 +53,5 @@ jobs:
         run: node tests/balance-clarity-ui.cjs
       - name: Check session, backup cancellation and quiet help on isolated fixtures
         run: node tests/session-help-ui.cjs
+      - name: Check mobile business tasks without financial writes
+        run: node tests/business-mobile-ui.cjs
