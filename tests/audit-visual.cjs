@@ -26,7 +26,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    await page.evaluate(()=>document.fonts.ready);
    const before=await page.evaluate(()=>JSON.stringify(state));
    assert.equal(await page.title(),'Mara Money');checks++;
-   for(const route of ['inicio','account-balances','planning-tools-title','banking-title','daily-section','income','calendar-title']){
+   for(const route of ['inicio','account-balances','planning-tools-title','banking-title','reports-home','daily-section','income','spending','report-section','calendar-title']){
     await page.evaluate(route=>{location.hash=route;showView();},route);
     await page.locator('#'+route).waitFor({state:'visible'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'viewport '+width+' '+route);checks++;

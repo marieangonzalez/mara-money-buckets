@@ -837,6 +837,24 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .bank-review-guidance{font-size:.82rem;margin:.3rem 0}
 .bank-review-guidance summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#643578}
 .record-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding-left:1.3rem;font-size:.8rem;color:#65596d}
+.expense-payment-choice{font-size:.84rem;line-height:1.4;margin:5px 0 10px}
+.retired-transfer-tools{display:none!important}
+.expense-payment-choice a{display:flex;align-items:center;min-height:44px}
+#expense-options>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+#expense-date-label{font-size:.78rem;font-weight:500;color:#665171}
+.record-preview{padding:10px;border:1px solid #decce7;border-radius:10px;background:#fcf7ff;margin:8px 0;font-size:.85rem;overflow-wrap:anywhere}
+.record-preview[hidden]{display:none}
+.record-preview p{margin:4px 0}
+.report-home-totals{margin:8px 0}
+.report-home-totals>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 0;border-bottom:1px solid #eadcec;font-size:.9rem}
+.report-home-totals dt{font-weight:500}.report-home-totals dd{margin:0;font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.report-task-links{display:grid;gap:6px}.report-task-links a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 10px;border:1px solid #e2d2ea;border-radius:10px;font-size:.85rem}
+.report-date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-date-fields label{min-width:0}
+.report-preview-scroll{overflow:auto;max-height:300px;border:1px solid #e4d5e9;border-radius:10px}
+.report-preview-scroll table{margin:0;font-size:.8rem}.report-preview-scroll :is(th,td){padding:8px;white-space:normal;overflow-wrap:anywhere}
+#report-preview h4{font-size:.95rem;margin:12px 0 6px}#report-preview .muted{font-size:.8rem}
+#report-preview-open,#download-report{min-height:44px}
+@media(max-width:700px){#report-subnav{flex-wrap:wrap}#report-form :is(input,select,button,summary){scroll-margin-block-end:calc(96px + env(safe-area-inset-bottom,0px))}.report-date-fields{grid-template-columns:minmax(0,1fr)}#expense-options{margin-block:6px}}
 #planner-home .planner-task-group{min-width:0;padding:.7rem;border:1px solid #e2d7ea;border-radius:12px;background:#fff}
 #planner-home .planner-task-group h3{font-size:1rem;margin:0 0 .5rem}
 #planner-home .planner-task-group a{display:flex;min-height:44px;align-items:center;justify-content:space-between}

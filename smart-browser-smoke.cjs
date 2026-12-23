@@ -123,6 +123,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#expense-account').inputValue(),'1');
     assert.equal(await page.locator('#expense-amount').inputValue(),'');
     assert.equal(await page.locator('#learning-tip').isHidden(),true);
+    await page.locator('#expense-options>summary').click();
     await page.locator('[data-record-today="expense-day"]').click();
     await page.locator('#expense-amount').fill('15.00');
     let fastDuplicateAlert='';
@@ -217,11 +218,11 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       paintDailyIncome(data,{day:today,total:15000,registered:10000,prepared:5000,connected:1,selections:[],rows:[],moves:[{source:0,destination:1,pending:6000,prepared:3000}],funding:[{source:0,destination:1,status:'limited',covered:2500}]},false);
     });
     const dailyTransferText=await page.locator('#daily-income-moves').innerText();
-    assert.match(dailyTransferText,/Transferencias pendientes/);
+    assert.doesNotMatch(dailyTransferText,/Transferencias pendientes/);
     assert.match(dailyTransferText,/Reparto por confirmar/);
-    assert.match(dailyTransferText,/Saldo para este reparto/);
-    assert.equal(await page.locator('#daily-income-moves a[href="#moves"]').count(),1);
-    assert.equal(await page.locator('#daily-income-moves li').count(),2);
+    assert.match(dailyTransferText,/Confirma los ingresos primero/);
+    assert.equal(await page.locator('#daily-income-moves a[href="#moves"]').count(),0);
+    assert.equal(await page.locator('#daily-income-moves li').count(),1);
     await page.evaluate(()=>{renderDailyIncome();history.replaceState(null,'','#inicio');showView();});
     const beforeSetup=await page.evaluate(()=>JSON.stringify(state));
     await page.evaluate(()=>smartOpen());
@@ -914,7 +915,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#goal-plan-section').waitFor({state:'visible'});
     assert.equal(await page.locator('#smart-setup-section').isHidden(),true);
     await page.evaluate(()=>{location.hash='tracking-title';showView();});
-    assert.equal(await page.locator('#history-section').isVisible(),true);
+    assert.equal(await page.locator('#reports-home').isVisible(),true);
+    assert.equal(await page.locator('#history-section').isHidden(),true);
     assert.equal(await page.locator('#financial-analysis').isHidden(),true);
     await page.locator('#report-subnav a[href="#report-section"]').click();
     await page.locator('#report-section').waitFor({state:'visible'});
@@ -1280,7 +1282,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-review select[name=kind]').count(),0,'Explicit review capability is required');
     await page.evaluate(()=>{bankAccess.review=true;renderBank(bankData);});
     assert.equal(await page.evaluate(()=>bankCanReview()),true);
-    assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','draft-transfer','existing','ignore']);
+    assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','existing','ignore']);
     // A unique exact match exposes one direct review action; cancelling keeps both ledgers unchanged.
     await page.evaluate(()=>{
       window.__existingFixture={state,bankData};
@@ -1433,15 +1435,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#bank-review .bank-transaction > summary').click();
     await atmSale.waitFor({state:'visible'});
     assert.match(await atmSale.innerText(),/cobro de clientas/);
-    assert.match(await atmDraft.innerText(),/transferencia propia/);
+    assert.equal(await atmDraft.count(),0,'Retired manual transfer form has no banking shortcut');
     const atmBefore=await page.evaluate(()=>JSON.stringify(state));
     page.once('dialog',d=>{assert.match(d.message(),/ATM\/POS/);assert.match(d.message(),/115\.00/);assert.match(d.message(),/cobros de clientas/);assert.match(d.message(),/ventas en efectivo ya registradas/);return d.dismiss();});
     await atmSale.click();
     await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelado'));
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),atmBefore);
-    page.once('dialog',d=>{assert.match(d.message(),/transferencia entre tus propias cuentas/);return d.dismiss();});
-    await atmDraft.click();
-    await page.waitForFunction(()=>!bankBusy);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),atmBefore);
     await page.evaluate(()=>{
       const item=bankData.items[0],account=item.accounts[0],credit=item.transactions[0];
