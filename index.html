@@ -2979,7 +2979,7 @@ function cloudLock() {
   resetLearningGuide();
   el('bank-balance-review').hidden=true;el('bank-balance-review').open=false;el('bank-balance-review-count').textContent='';el('bank-balance-review-list').replaceChildren();
   invalidateReportPreview();el('report-kind').value='summary';el('report-detail-options').open=false;el('expense-options').open=false;el('expense-preview').hidden=true;el('expense-preview').replaceChildren();el('reports-home-result').replaceChildren();
-  closeSimpleDialogs();clearMaraAssistant();el('simple-info-title').textContent='';el('simple-info-content').replaceChildren();el('home-advice-label').textContent='Tu próximo paso';clearFinance101();el('daily-reserve-panel').open=false;
+  closeSimpleDialogs();clearBankIdentify();clearMaraAssistant();el('simple-info-title').textContent='';el('simple-info-content').replaceChildren();el('home-advice-label').textContent='Tu próximo paso';clearFinance101();el('daily-reserve-panel').open=false;
   el('mobile-menu-sheet').close();el('finance-month').value='';el('report-horizon').value='30';for(const id of ['monthly-report-result','report-trend-result','report-category-result','report-forecast-result','projection-result'])el(id).replaceChildren();for(const id of ['report-trend','report-categories','report-account-detail'])el(id).open=false;el('quick-expense-list').replaceChildren();el('quick-expense-reuse').open=false;el('quick-expense-reuse').hidden=true;el('quick-income-account').hidden=true;el('quick-income-account').textContent='';el('record-pending-count').textContent='';el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankUnavailableBuckets=[];preventiveLastKey='';bankData={items:[]};bankPage=1;updateBankAccess();clearBankComparison();
   el('bank-review-scope').hidden=true;el('bank-review-scope-title').textContent='';el('bank-review-scope-description').textContent='';el('bank-filter-account').disabled=false;el('bank-filter-institution').disabled=false;el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
@@ -7790,7 +7790,14 @@ async function openBankIdentify(button){
  }catch(e){el('bank-message').textContent=e.message;}
 }
 el('bank-identify-bill').addEventListener('change',bankIdentifyBillFields);
-el('bank-identify-dialog').addEventListener('close',()=>{bankIdentifyTicket=null;});
+function clearBankIdentify(){
+ bankIdentifyTicket=null;el('bank-identify-form').reset();
+ for(const id of ['bank-identify-title','bank-identify-summary','bank-identify-bill-note','bank-identify-message'])el(id).textContent='';
+ el('bank-identify-bill').replaceChildren(new Option('Elige una factura',''));
+ el('bank-identify-other').replaceChildren(new Option('Elige la cuenta',''));
+ el('bank-identify-submit').disabled=true;
+}
+el('bank-identify-dialog').addEventListener('close',()=>{if(!el('bank-identify-dialog').open)clearBankIdentify();});
 el('bank-identify-form').addEventListener('submit',event=>{
  event.preventDefault();const t=bankIdentifyTicket,billId=el('bank-identify-bill').value,settle=el('bank-identify-settle').value,other=el('bank-identify-other').value;
  if(!bankIdentifyCurrent(t)||bankBusy){el('bank-identify-message').textContent='Los datos cambiaron. Cierra esta ventana y vuelve a abrir el movimiento.';return;}
@@ -7826,8 +7833,16 @@ el('bank-identify-form').addEventListener('submit',event=>{
    bankReviewWriting=true;
    try{
     const result=await bankRequest({action:'review',kind:'link_existing',item_id:draft.itemId,transaction_id:draft.transactionId,money_revision:cloudRevision,match:exact[0]});
-    if(result.money_changed)await cloudLoad(cloudUser,null);
-    if(ready&&cloudUser?.id===t.owner&&cloudEpoch===t.epoch){bankDraftTicket=null;refreshBankDraft();renderBank(result);return t.kind==='bill'?'Pago anotado y vinculado.':'Transferencia anotada y vinculada.';}
+    const linked=result.items?.find(i=>i.id===draft.itemId)?.transactions?.find(tx=>tx.transaction_id===draft.transactionId);
+    if(!result.money_changed||linked?.decision!=='linked'||!linked.reconciliation)throw Error('No se confirmó el vínculo bancario.');
+    await cloudLoad(cloudUser,null);
+    // cloudLoad advances the session epoch by one. Any other session change
+    // must never render these financial records in a different account.
+    if(ready&&cloudUser?.id===t.owner&&cloudEpoch===t.epoch+1){
+     bankDraftTicket=null;refreshBankDraft();renderBank(result);
+     const message=t.kind==='bill'?'Pago anotado y vinculado.':'Transferencia anotada y vinculada.';
+     el('bank-message').textContent=message;say(message);return message;
+    }
    }catch(e){
     if(ready&&cloudUser?.id===t.owner){await cloudLoad(cloudUser,null);if(ready&&cloudUser?.id===t.owner){bankDraftTicket={...ticket,epoch:cloudEpoch};refreshBankDraft();}return 'El registro se conserva. Revisa el vínculo bancario antes de intentar otra vez.';}
    }finally{bankReviewWriting=false;refreshBankDraft();}

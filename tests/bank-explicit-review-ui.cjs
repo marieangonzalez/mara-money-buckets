@@ -39,7 +39,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
       return {...copy,money_changed:true};
     };
     function assertFixture(v){if(!v)throw Error('Unexpected mock bank operation');}
-    cloudLoad=async()=>{state=window.savedMoney;cloudRevision='fixture-linked-'+window.links;return true;};
+    cloudLoad=async()=>{cloudEpoch++;bankAccess={...bankAccess,epoch:cloudEpoch};state=window.savedMoney;cloudRevision='fixture-linked-'+window.links;return true;};
     renderBank(doc);history.replaceState(null,'','#bank-review');showView();
    });
    const before=await page.evaluate(()=>JSON.stringify([state,bankData]));
@@ -91,6 +91,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.deepEqual(await page.evaluate(()=>[window.saves,state.manualTransfers.length,state.entries.length,state.expenses.length]),[2,1,0,1]);
    assert.deepEqual(await page.evaluate(()=>bankData.items[0].transactions.filter(t=>t.reconciliation).map(t=>t.reconciliation.kind)),['expense','transfer','transfer']);
    assert.equal(await page.locator('[data-tx="pending"][data-bank-identify]').count(),0);
+   await page.waitForFunction(()=>!el('bank-identify-summary').textContent);
+   assert.equal(await page.locator('#bank-identify-bill option').count(),1,'closed dialog clears account information');
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS '+width+'px explicit bill and transfer, mismatched amount/account, no duplicate, cancellation, and matching second leg');
   }
