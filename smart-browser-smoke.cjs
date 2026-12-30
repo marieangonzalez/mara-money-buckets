@@ -807,7 +807,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     }else assert.equal(await page.locator('#mobile-nav').isHidden(),true);
 
     await page.evaluate(()=>{el('home-summary').querySelector('.home-details').open=false;});
-    assert.match(await page.locator('#home-summary').innerText(),/Tu dinero registrado/);
+    assert.match(await page.locator('#home-summary').innerText(),/Disponible en el banco/);
     assert.match(await page.locator('#home-summary').innerText(),/Pagos próximos 7 días/);
     assert.doesNotMatch(await page.locator('#home-summary').innerText(),/Estimado para gastos personales|Excedente para otras metas/);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);

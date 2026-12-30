@@ -1,0 +1,72 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {configureAssets,withTestBase,loadTestPage}=require('../test-assets.cjs');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_modules/playwright');
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}: {})});
+ try {
+  for(const width of [320,390,1280]){
+   const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'}),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));await configureAssets(page);
+   await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
+   await page.evaluate(()=>{
+    const d=extendAccounts(initial(),['Pagos ejemplo','Personal ejemplo','Ingresos ejemplo','Terceros ejemplo','Ahorros ejemplo']),day=localDay();
+    d.rates=[4000,2000,3000,0,1000];d.opening=[60000,50000,20000,800000,70000];
+    d.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['responsibilities','personal','income','managed','savings'].map((role,account)=>({account,role,target:null,protected:0,priority:50})),overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+    d.bills=[{id:'bill',name:'Renta',category:'',amount:39000,account:0,due:day,frequency:'once',anchor:Number(day.slice(8)),lastPaid:null}];
+    d.creditCards=[{label:'PayPal',bank:'Synchrony',limit:500000,opening:5000,apr:3049,minimum:null,due:'',lastFour:'',movements:[]}];
+    d.subBuckets=[{id:'a',name:'Viajes',account:1,target:20000,reserved:0,priority:90,bill:null}];
+    state=validate(d);cloudUser={id:'simple-fixture',email:'fixture@example.invalid'};cloudUnlock();bankAccess={epoch:cloudEpoch,user:cloudUser.id};
+    const stamp=new Date(Date.now()-60000).toISOString();
+    const accounts=[500,300,400,900,100].map((amount,i)=>({bucket:i,bucketName:d.accounts[i],account_id:'acct'+i,type:'depository',balances:{current:amount,available:amount,iso_currency_code:'USD'}}));
+    renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts,transactions:[]}]});
+    window.bankRequests=0;bankRequest=async()=>{window.bankRequests++;throw Error('test must not request live bank');};
+    history.replaceState(null,'','#inicio');showView();
+   });
+   const before=await page.evaluate(()=>JSON.stringify([state,bankData]));
+   await page.locator('#home-summary').waitFor({state:'visible'});
+   assert.match(await page.locator('.simple-home-primary > strong').innerText(),/1,300\.00/);
+   assert.match(await page.locator('#simple-free').innerText(),/50\.00/);
+   assert.match(await page.locator('#simple-assigned').innerText(),/1,250\.00/);
+   assert.match(await page.locator('#simple-card-debt').innerText(),/50\.00/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),before,'initial overview is read-only');
+   await page.locator('#home-income-shortcut').click();
+   await page.locator('#home-daily-income').waitFor({state:'visible'});
+   await page.evaluate(()=>{history.replaceState(null,'','#inicio');showView();});
+   await page.locator('.simple-home-primary a[href="#smart-subbuckets"]').click();
+   await page.locator('#sub-open').waitFor({state:'visible'});
+   await page.locator('#sub-open').click();
+   await page.locator('#sub-account').selectOption('1');
+   assert.match(await page.locator('#sub-position').innerText(),/Saldo para reservar según banco/);
+   assert.match(await page.locator('#sub-position').innerText(),/300\.00/);
+   assert.match(await page.locator('#sub-position').innerText(),/500\.00/);
+   await page.locator('#sub-cancel').click();
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),before,'navigation and review never write money');
+   await page.locator('#sub-all-prepare').click();
+   assert.match(await page.locator('#sub-all-preview').innerText(),/200\.00/);
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),before,'preview never writes');
+   await page.evaluate(()=>{window.fixtureWrites=0;save=next=>{state=validate(next);window.fixtureWrites++;return true;};});
+   await page.locator('#sub-all-apply').click();
+   assert.match(await page.locator('#sub-all-preview').innerText(),/Reservas organizadas/);
+   assert.deepEqual(await page.evaluate(()=>[window.fixtureWrites,state.subBuckets[0].reserved]),[1,20000]);
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(JSON.stringify(bankData))),JSON.parse(before)[1],'virtual allocation never changes bank snapshot');
+   await page.evaluate(()=>{
+    const day=localDay();state=validate(confirmManualBillPayment(state,'bill',day,day,39000,'new',day));render();
+    history.replaceState(null,'','#inicio');showView();
+   });
+   assert.match(await page.locator('.simple-home-primary > strong').innerText(),/1,300\.00/,'manual payment does not change bank');
+   assert.equal(await page.locator('#simple-free').innerText(),'Por verificar');
+   assert.match(await page.locator('#simple-money-note').innerText(),/pagos recientes/);
+   await page.evaluate(()=>{
+    const item=bankData.items[0];renderBank({items:[{...item,balance_synced_at:new Date(Date.now()-2*86400000).toISOString()}]});
+    history.replaceState(null,'','#account-balances');showView();
+   });
+   assert.match(await page.locator('[data-bucket-index="0"] .bucket-card-label').innerText(),/Último disponible informado/);
+   assert.match(await page.locator('[data-bucket-index="0"] .bucket-card-amount').innerText(),/500\.00/);
+   assert.equal(await page.evaluate(()=>window.bankRequests),0);
+   assert.deepEqual(errors,[]);
+   await page.close();console.log('PASS: '+width+'px initial dashboard, shortcuts, virtual reserve and stale/manual payment evidence');
+  }
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

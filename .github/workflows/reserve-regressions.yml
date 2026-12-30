@@ -8,6 +8,7 @@ on:
       - feature/partial-payments-audit-20261219
       - feature/responsibility-payment-ledger-20261219
       - feature/daily-income-bank-shortcut-20261220
+      - feature/simple-real-balances-20261229
   pull_request:
     paths:
       - 'index.html'
@@ -31,7 +32,9 @@ jobs:
         with:
           node-version: '22'
       - name: Run financial regression tests
-        run: node --test tests/reserve-regressions.test.cjs
+        run: |
+          node --test tests/reserve-regressions.test.cjs
+          node smart-simple-balances-tests.cjs
 
   mobile-browser:
     runs-on: ubuntu-latest
@@ -43,6 +46,8 @@ jobs:
           node-version: '22'
       - run: npm ci --prefix local-tests
       - run: npx --prefix local-tests playwright install --with-deps chromium webkit
+      - name: Test simplified balances and one-review virtual allocation
+        run: node tests/simple-balances-ui.cjs
       - name: Test mobile interface on isolated fixtures
         run: node tests/mobile-ui.cjs
       - name: Check current audit layouts on isolated fixtures
