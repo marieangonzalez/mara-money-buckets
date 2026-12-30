@@ -903,6 +903,24 @@ function linkedBucketEvidence(data,bucket,items,now){
  if(bankConnectionStale(item)||!Number.isFinite(stamp)||!Number.isFinite(now)||stamp>now||now-stamp>86400000)return {status:'stale',current,available,stamp:bankBalanceStamp(item)};
  return {status:current===null?'missing':'fresh',current,available,stamp:bankBalanceStamp(item)};
 }
+function recordedCardDebt(data,day){
+ return sum((data.creditCards||[]).map(c=>Math.max(0,c.opening+sum(c.movements.filter(m=>m.day<=day).map(m=>['payment','refund'].includes(m.kind)?-m.amount:m.amount)))));
+}
+function cardReserveOverlap(data,rows,day){
+ if(!recordedCardDebt(data,day))return false;
+ const names=(data.creditCards||[]).map(c=>String(c.label).toLowerCase().trim()).filter(n=>n.length>=4);
+ const related=name=>/tarjeta|mastercard|credit card|visa|paypal/.test(String(name).toLowerCase())||names.some(n=>String(name).toLowerCase().includes(n));
+ return rows.some(r=>r.required>0&&related(r.bill.name))||(data.subBuckets||[]).some(s=>s.reserved>0&&related(s.name));
+}
+// Use only explicit reconciliation IDs. Same amount/date is not proof of a bank match.
+function bankOutflowUnconfirmed(data,account,day,bank,evidence){
+ if(!bank||!evidence?.stamp)return false;
+ const when=new Date(evidence.stamp);
+ const date=when.getFullYear()+'-'+String(when.getMonth()+1).padStart(2,'0')+'-'+String(when.getDate()).padStart(2,'0');
+ const linked=e=>!!e.bankMovementId&&bank.items.some(item=>(item.accounts||[]).some(x=>x.bucket===account&&(item.transactions||[]).some(t=>t.account_id===x.account_id&&!t.pending&&!t.removed&&t.reconciliation?.movementId===e.bankMovementId)));
+ const recent=e=>!e.archived&&e.day>=date&&e.day<=day&&!linked(e);
+ return (data.expenses||[]).some(e=>e.account===account&&recent(e))||(data.manualTransfers||[]).some(e=>e.source===account&&recent(e));
+}
 // Draft only: use scheduled commitments, not bank balances, to determine a funding target.
 function redistributionBankLimit(data,account,items,now){
  const links=items.flatMap(item=>(item.accounts||[]).filter(a=>a.bucket===account).map(a=>({item,a})));
@@ -1463,46 +1481,74 @@ function subBucketExtra(data,account,forecastRows,goals=false){
   return Math.max(0,Math.max(s.reserved,goals?s.target:0)-linked);
  }));
 }
-function subBucketPosition(data,account,day,days=data.smartFinance?.horizon||30){
+function subBucketPosition(data,account,day,days=data.smartFinance?.horizon||30,bank=null){
  if(!billDay(day)||!boundedInt(days,1,90)||!billDay(shiftBillDay(day,days)))throw Error('Horizonte inválido.');
  if(!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||isManaged(data,account)||isIvu(data,account))throw Error('Escoge una cuenta propia activa, distinta de IVU.');
  const {posted}=balancesFor(data.entries,data.expenses,data.opening,data.manualTransfers);
  const outgoing=data.entries.reduce((n,e)=>e.archived||e.source!==account?n:n+e.parts.reduce((s,p,i)=>s+(i!==account&&!e.done[i]&&!e.cancelled?.includes(i)?p:0),0),0);
- const adjusted=posted[account]-outgoing;
+ const evidence=bank?linkedBucketEvidence(data,account,bank.items,bank.now):null;
+ const verified=evidence?.status==='fresh'&&evidence.available!==null;
  const rows=billForecast(data.bills,posted,data.removedAccounts||[],day,days).rows;
+ const personal=bank&&data.smartFinance?.rules.some(r=>r.account===account&&r.role==='personal');
+ // Protect card debt when planning virtual reserves; never spend the same cash twice.
+ const cardReserve=personal?recordedCardDebt(data,day):0;
+ const cardReview=personal&&cardReserveOverlap(data,rows,day);
+ const recentCardPayment=personal&&evidence?.stamp&&(data.creditCards||[]).some(c=>c.movements.some(m=>m.kind==='payment'&&m.day<=day&&m.day>=evidence.stamp.slice(0,10)));
+ const unknown=!!cardReview||!!recentCardPayment||!!evidence&&(!verified||bankOutflowUnconfirmed(data,account,day,bank,evidence));
+ const basis=unknown?null:verified?Math.min(evidence.current,evidence.available):posted[account];
+ const adjusted=basis===null?null:basis-outgoing;
  const bills=sum(rows.filter(r=>r.bill.account===account).map(r=>r.required));
  const protectedCash=data.smartFinance?.rules.find(r=>r.account===account)?.protected||0;
  const couple=coupleLedger(data.coupleFinances).locations.get(account)?.balance||0;
  const items=(data.subBuckets||[]).filter(s=>s.account===account);
  const reserved=sum(items.map(s=>s.reserved));
- const required=bills+protectedCash+couple+subBucketExtra(data,account,rows);
- return {posted:posted[account],outgoing,adjusted,bills,protectedCash,couple,reserved,required,free:Math.max(0,adjusted-required),gap:Math.max(0,required-adjusted),items,rows};
+ const required=bills+protectedCash+couple+subBucketExtra(data,account,rows)+cardReserve;
+ return {posted:posted[account],outgoing,adjusted,bills,protectedCash,couple,reserved,required,free:adjusted===null?null:Math.max(0,adjusted-required),gap:adjusted===null?null:Math.max(0,required-adjusted),items,rows,basis,cardReserve,bankStatus:unknown?'unknown':verified?'bank':'manual'};
 }
-function changeSubBucket(data,id,delta,day){
+function changeSubBucket(data,id,delta,day,bank=null){
  const s=data.subBuckets.find(s=>s.id===id);
  if(!s||!boundedInt(Math.abs(delta),1,maxIncome)||!boundedInt(s.reserved+delta,0,maxIncome))throw Error('Importe de reserva inválido.');
  const next={...data,subBuckets:data.subBuckets.map(x=>x.id===id?{...x,reserved:x.reserved+delta}:x)};
  if(delta>0){
   if(s.reserved+delta>s.target)throw Error('La aportación supera la meta. Ajusta la meta primero.');
-  const p=subBucketPosition(next,s.account,day);
+  const p=subBucketPosition(next,s.account,day,undefined,bank);
+  if(p.gap===null)throw Error('Actualiza el saldo de esta cuenta antes de apartar más dinero.');
   if(p.gap)throw Error('El saldo confirmado no cubre esta reserva y los compromisos existentes.');
  }
  return validate(next);
 }
-function replenishSubBuckets(data,account,day){
+function replenishSubBuckets(data,account,day,bank=null){
  let next=data;
- const p=subBucketPosition(data,account,day);
- if(p.gap)return {next,changes:[]};
+ const p=subBucketPosition(data,account,day,undefined,bank);
+ if(p.gap===null||p.gap)return {next,changes:[]};
  const changes=[];
  for(const s of [...p.items].sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
-  const now=subBucketPosition(next,account,day);
+  const now=subBucketPosition(next,account,day,undefined,bank);
   const overlap=Math.max(0,(now.rows.find(r=>r.bill.id===s.bill&&r.bill.account===account)?.required||0)-s.reserved);
   const amount=Math.max(0,Math.min(s.target-s.reserved,now.free+overlap));
-  if(amount){next=changeSubBucket(next,s.id,amount,day);changes.push({id:s.id,amount});}
+  if(amount){next=changeSubBucket(next,s.id,amount,day,bank);changes.push({id:s.id,amount});}
  }
  return {next,changes};
 }
 
+// Prepare every configured virtual reserve in one review; there are no bank transfers
+// and the financial records / linked accounts are unchanged.
+function replenishAllSubBuckets(data,day,bank=null){
+ let next=data;
+ const changes=[],unverified=[];
+ const accounts=[...new Set((data.subBuckets||[]).map(s=>s.account))].filter(i=>!data.removedAccounts?.includes(i)&&!isManaged(data,i)&&!isIvu(data,i));
+ for(const account of accounts){
+  const p=subBucketPosition(next,account,day,undefined,bank);
+  if(p.free===null){unverified.push(account);continue;}
+  // A manual balance isn't a bank balance. Don't automatically reserve linked accounts
+  // with stale information; explicitly manual accounts remain available for manual review.
+  if(p.bankStatus!=='bank'){unverified.push(account);continue;}
+  const r=replenishSubBuckets(next,account,day,bank);
+  next=r.next;
+  changes.push(...r.changes.map(c=>({...c,account})));
+ }
+ return {next,changes,unverified};
+}
 function smartReportSnapshot(data,start,end,today){
  if(!validDay(start)||!validDay(end)||!billDay(today)||start>end||end>today)throw Error('Selecciona un periodo válido hasta hoy.');
  const personal=smartPersonalSummary(data,start,end),business=businessSummary(data,start,end),debt=debtSummary(data),dashboard=smartDashboard(data,today);
