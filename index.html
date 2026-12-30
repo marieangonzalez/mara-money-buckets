@@ -7502,8 +7502,8 @@ function renderBankSimpleInbox(){
  if(!cards.length)return;
  const groups=[
   ['questions','Necesitan tu ayuda','Solo abre los que necesitas identificar.',true],
-  ['matches','Posibles pagos, transferencias o registros existentes','Confirma cada coincidencia; no se vuelve a anotar automáticamente.',false],
-  ['suggestions','Sugerencias de clasificación','Puedes revisar las sugerencias de esta página juntas.',false]
+  ['matches','Coincidencias por confirmar','Pagos, transferencias o registros existentes. Confirma cada coincidencia.',false],
+  ['suggestions','Sugerencias listas','Puedes revisar las sugerencias de esta página juntas.',false]
  ];
  if(!root.dataset.simpleInbox){
   root.dataset.simpleInbox='yes';
@@ -7518,6 +7518,7 @@ function renderBankSimpleInbox(){
  for(const card of cards){
   const panel=card.querySelector('.bank-quick-row');
   const fresh=card.dataset.inboxFresh==='true';
+  if(card.dataset.inboxFresh==='false'){const intent=card.querySelector('.bank-row-intent');if(!intent.textContent.includes('Movimientos por actualizar'))intent.textContent=(intent.textContent?intent.textContent+' · ':'')+'Movimientos por actualizar';intent.dataset.tone='warning';intent.hidden=false;}
   let key='questions';
   if(fresh&&card.querySelector('[data-bank-calendar],[data-bank-transfer],[data-bank-existing]'))key='matches';
   else if(fresh&&bankLearningEnabled()&&bankCanQuick()&&panel?.dataset.suggestedKind)key='suggestions';
@@ -7558,7 +7559,7 @@ function updateBankQuickToolbar(){
  el('bank-quick-confirm').textContent=rows.length>1?'Revisar selección ('+rows.length+')':'Revisar selección';
  el('bank-quick-count').textContent=rows.length?rows.length+' '+(rows.length===1?'movimiento seleccionado':'movimientos seleccionados')+' · '+bankQuickTotals(rows):'Selecciona los movimientos que quieras registrar.';
  renderBankSimpleInbox();
- if(bankSimpleInboxActive()){el('bank-quick-business').hidden=true;el('bank-quick-suggested').hidden=true;el('bank-quick-scope').hidden=!rows.length&&el('bank-simple-batch').hidden;}
+ if(bankSimpleInboxActive()&&!el('bank-simple-batch').hidden){el('bank-quick-business').hidden=true;el('bank-quick-suggested').hidden=true;}
 }
 el('bank-review').addEventListener('change',event=>{if(event.target.closest('.bank-quick-row'))updateBankQuickToolbar();});
 function confirmBankQuick(single=null,manual=null,daily=null){void bankTask(async()=>{

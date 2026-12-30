@@ -41,6 +41,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.equal(await questions.locator('.bank-transaction').count(),3,'unknown, ambiguous, and stale remain visible');
    assert.equal(await questions.locator('.bank-quick-row[data-tx="ambiguous"]').count(),0);
    assert.equal(await questions.locator('.bank-quick-row[data-tx="stale"]').count(),1,'stale is still individually reviewable');
+   assert.match(await questions.locator('.bank-transaction').filter({has:page.locator('.bank-quick-row[data-tx="stale"]')}).locator('.bank-row-intent').innerText(),/Movimientos por actualizar/);
    assert.equal(await matches.locator('[data-bank-transfer]').count(),2);
    assert.equal(await matches.locator('[data-bank-calendar]').count(),1);
    assert.equal(await page.locator('#bank-simple-batch').innerText(),'Revisar 2 sugerencias juntas');
