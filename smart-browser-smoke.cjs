@@ -1244,7 +1244,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,accounts:[item.accounts[0]],transactions:window.__compactBank.items[0].transactions}]});history.replaceState(null,'','#account-balances');showView();});
 
     await page.evaluate(()=>{const item=bankData.items[0];renderBank({items:[{...item,balance_synced_at:new Date(Date.now()-2*86400000).toISOString()}]});});
-    assert.match(await card.locator('.bucket-card-label').innerText(),/Anotado en la app/);
+    assert.match(await card.locator('.bucket-card-label').innerText(),/Último disponible informado/);
     assert.match(await card.locator('.bucket-status').first().innerText(),/desactualizado/);
     await card.locator('.bucket-next-step button').click();
     assert.match(await page.locator('#simple-info-content').innerText(),/no repitas intentos/);

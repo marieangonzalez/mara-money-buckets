@@ -161,10 +161,10 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
        // Duplicate a physical bank account across two otherwise valid mapped buckets.
        for(const i of [0,2]){items[i].balance_synced_at=new Date(Date.now()-60000).toISOString();items[i].accounts[0].account_id='same-physical-fixture';}
        bankData={items};renderBucketBankEvidence();
-       return [0,2].map(i=>{const node=document.querySelector('[data-bucket-bank="'+i+'"]');return {message:node.textContent,balance:node.closest('.bucket-card').querySelector('.bucket-card-label').textContent,progress:node.querySelectorAll('progress').length};});
+       return [0,2].map(i=>{const node=document.querySelector('[data-bucket-bank="'+i+'"]');return {message:node.textContent,balance:node.closest('.bucket-card').querySelector('.bucket-card-label').textContent,amount:node.closest('.bucket-card').querySelector('.bucket-card-amount').textContent,progress:node.querySelectorAll('progress').length};});
      }finally{bankData=saved;renderBucketBankEvidence();renderSmartDashboard();}
    });
-   for(const duplicate of duplicates){assert.match(duplicate.message,/Vínculo bancario por revisar/);assert.match(duplicate.balance,/Anotado en la app/);assert.equal(duplicate.progress,0);}
+   for(const duplicate of duplicates){assert.match(duplicate.message,/Vínculo bancario por revisar/);assert.match(duplicate.balance,/Disponible bancario por verificar/);assert.equal(duplicate.amount,'—','ambiguous account must not present the manual ledger as bank cash');assert.equal(duplicate.progress,0);}
 
    await page.locator('#mobile-nav a[href="#banking-title"]').click();
    await page.evaluate(()=>{
