@@ -385,6 +385,19 @@ body.cloud-locked #home-overview { display:none; }
   .bank-deposit-actions{display:grid;gap:6px;margin:8px 0;}.bank-deposit-actions button{width:100%;min-height:44px;font-size:.9rem;}
   .bank-identify-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin:.45rem 0;}
   .bank-identify-actions button{flex:1 1 145px;min-height:44px;font-size:.85rem;}
+  .bank-classification{margin:.55rem 0;min-width:0;}
+  .bank-classification-heading{font-weight:700;margin:0 0 .35rem;font-size:.86rem;}
+  .bank-classification-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;}
+  .bank-classification-grid button{font-size:.84rem;min-width:0;min-height:44px;overflow-wrap:anywhere;margin:0;line-height:1.25;padding:.45rem .35rem;}
+  .bank-classification-grid button:last-child:nth-child(odd){grid-column:1 / -1;}
+  .bank-classification-grid button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-2px;background:#f4e8f5;font-weight:700;}
+  .bank-classification-grid button[data-recommended="true"]{border:1px solid #8a276c;background:#f6eaf6;font-weight:700;}
+  .bank-classification-grid button[data-recommended="true"]:before{content:'✦ ';font-size:.8em;}
+  .bank-classification .bank-quick-row{margin:.4rem 0 0;border:0;background:transparent;padding:0;}
+  .bank-classification .bank-quick-actions{margin:0;}
+  .bank-classification .bank-quick-suggestion{min-height:44px;text-align:left;font-size:.82rem;}
+  .bank-classification .bank-quick-mode-details{background:transparent!important;border:0!important;box-shadow:none!important;margin:0!important;padding:0!important;}
+  .bank-classification .bank-quick-mode-details[hidden],.bank-classification .bank-quick-kind[hidden],.bank-classification .bank-quick-actions[hidden]{display:none!important;}
   #bank-identify-form{display:grid;gap:.7rem}
   #bank-identify-form [hidden]{display:none!important}
   #bank-identify-summary{font-weight:700;overflow-wrap:anywhere}
@@ -6961,7 +6974,7 @@ async function renderBankReviewHints(rows){
     const form=card.querySelector('form[data-bank-review]');
     if(!form||form.closest('.bank-extra-actions'))return;
     const extra=document.createElement('details');extra.className='bank-extra-actions';
-    const summary=document.createElement('summary');summary.textContent='Otras formas de revisar';extra.append(summary);form.before(extra);extra.append(form);
+    const summary=document.createElement('summary');summary.textContent='Otras opciones';extra.append(summary);form.before(extra);extra.append(form);
    };
    if(priorPaid.length||planning.paid.length)describe('Posible pago ya anotado','warning');
    else if(planning.bills.length)describe('Posible responsabilidad','warning');
@@ -6973,7 +6986,7 @@ async function renderBankReviewHints(rows){
    else if(suggestBusiness)describe('Posible ingreso del negocio');
    else if(hint.kind==='unmapped')describe('Vincular cuenta','warning');
    else if(hint.kind==='future'||hint.kind==='unsupported')describe('Revisión manual','warning');
-   const shortHint={none:manualDeposit?'¿Cobro de clientas o transferencia propia? Verifica que no esté registrado.':'Sin coincidencia encontrada; verifica antes de registrar.',exact:'Posible coincidencia con un registro existente.',multiple:'Varias coincidencias posibles.',near:'Posible duplicado.',unmapped:'Cuenta sin vincular.',unsupported:'Revisión manual necesaria.',future:'Fecha posterior a hoy.'}[hint.kind];
+   const shortHint={none:manualDeposit?'¿Cobro de clientas o transferencia propia? Verifica que no esté registrado.':'Mara aún no lo reconoce. Elige qué fue.',exact:'Posible coincidencia con un registro existente.',multiple:'Varias coincidencias posibles.',near:'Posible duplicado.',unmapped:'Cuenta sin vincular.',unsupported:'Revisión manual necesaria.',future:'Fecha posterior a hoy.'}[hint.kind];
    node.textContent=priorPaid.length?'¿Ya lo marcaste pagado? Revisa el pago anterior.':shortHint;node.dataset.kind=hint.kind;node.hidden=false;
    const more=document.createElement('details');more.className='bank-evidence-details';const title=document.createElement('summary');title.textContent='Detalles de la revisión';more.append(title);
    const explanation=document.createElement('ul');for(const line of lines){const li=document.createElement('li');li.textContent=line;explanation.append(li);}more.append(explanation);node.parentElement.append(more);
@@ -6986,13 +6999,16 @@ async function renderBankReviewHints(rows){
     const allowed=choices.filter(kind=>{try{bankQuickPlan({items:source.items},financial,[{item_id:item.id,transaction_id:t.transaction_id,kind,category:kind==='expense'?suggested:undefined}],localDay(),bankQuickPreviewIds(financial));return true;}catch{return false;}});
     if(allowed.length){
      const panel=document.createElement('div');panel.className='bank-quick-row';panel.dataset.item=item.id;panel.dataset.tx=t.transaction_id;panel.dataset.amount=String(Math.round(Math.abs(t.amount)*100));if(businessSource&&allowed.includes('sale'))panel.dataset.businessSource=businessSource;
-     const label=document.createElement('label');label.textContent='¿Qué fue este movimiento?';
-     const select=document.createElement('select');select.className='bank-quick-kind';select.append(new Option('Selecciona el tipo',''),...allowed.map(k=>new Option({sale:businessSource?'Ingreso del negocio · venta sin IVU':'Venta sin IVU · repartir',income:'Ingreso propio · repartir',expense:'Gasto personal ordinario'}[k],k)));
-     label.append(select);panel.append(label);
+     // Internal state for existing reviewed and batched workflows.
+     const select=document.createElement('select');select.className='bank-quick-kind';select.hidden=true;select.tabIndex=-1;select.setAttribute('aria-hidden','true');select.append(new Option('Selecciona el tipo',''),...allowed.map(k=>new Option({sale:'Ingreso del negocio (sin IVU)',income:'Ingreso personal',expense:'Gasto personal'}[k],k)));
+     panel.append(select);
      if(t.amount<0&&t.date===localDay()&&financial.smartFinance&&typeof SmartFinance?.proposeAllocation==='function'){
       const modeLabel=document.createElement('label');modeLabel.textContent='Reparto';const mode=document.createElement('select');mode.className='bank-quick-mode';mode.append(new Option('Inteligente según reservas','adaptive'),new Option('Porcentajes guardados','split'));
       const canAdapt=allowed.some(kind=>{try{bankQuickPlan({items:source.items},financial,[{item_id:item.id,transaction_id:t.transaction_id,kind,mode:'adaptive'}],localDay(),bankQuickPreviewIds(financial),bankQuickAdaptiveEntry);return true;}catch{return false;}});
-      if(canAdapt){mode.value=financial.smartFinance.allocationMode==='split'?'split':'adaptive';modeLabel.append(mode);panel.append(modeLabel);}
+      if(canAdapt){
+       mode.value=financial.smartFinance.allocationMode==='split'?'split':'adaptive';modeLabel.append(mode);
+       const details=document.createElement('details');details.className='bank-quick-mode-details';const summary=document.createElement('summary');summary.textContent='Cómo repartir este ingreso';details.append(summary,modeLabel);panel.append(details);
+      }
      }
      if(allowed.includes('expense')){const cat=document.createElement('label');cat.textContent='Categoría';const field=document.createElement('select');field.className='bank-quick-category';field.append(...expenseCategories.map(c=>new Option(c,c)));field.value=bankAssistanceMode()==='manual'?'Otros':suggested;cat.append(field);panel.append(cat);}
      const learned=bankLearnedSuggestion({items:source.items},item.id,t.transaction_id,financial,localDay());
@@ -7008,7 +7024,7 @@ async function renderBankReviewHints(rows){
      if(ruleKey){const remember=document.createElement('button');remember.type='button';remember.className='secondary bank-quick-rule-save';remember.textContent='Recordar para la próxima';remember.disabled=true;actions.append(remember);}
      const single=document.createElement('button');single.type='button';single.className='secondary bank-quick-single';single.textContent='Revisar antes de anotar';single.disabled=true;actions.append(single);
      const legacy=node.closest('.bank-transaction').querySelector('form[data-bank-review]');
-     if(legacy){const extra=document.createElement('details');extra.className='bank-extra-actions';const heading=document.createElement('summary');heading.textContent='Otras formas de registrar';extra.append(heading);legacy.before(extra);extra.append(legacy);}
+     if(legacy)compactLegacy();
      (node.nextElementSibling?.classList.contains('bank-review-warning')?node.nextElementSibling:node).after(panel);
     }
    }
@@ -7037,7 +7053,7 @@ async function renderBankReviewHints(rows){
       const sale=document.createElement('button');sale.type='button';sale.className='secondary';sale.dataset.bankManualSale=t.transaction_id;sale.dataset.item=item.id;sale.dataset.mode=mode;sale.textContent='Registrar cobro de clientas (sin IVU)';actions.append(sale);
      }catch{/* Retain transfer or existing-record review; never override possible duplicates. */}
      if(manualTransferToolsEnabled&&!pairedTransfer){const transfer=document.createElement('button');transfer.type='button';transfer.className='secondary';transfer.dataset.bankDraftTransfer=t.transaction_id;transfer.textContent='Preparar transferencia propia';actions.append(transfer);}
-     if(actions.childElementCount){node.after(actions);const legacy=node.closest('.bank-transaction').querySelector('form[data-bank-review]');if(legacy){const extra=document.createElement('details');extra.className='bank-extra-actions';const heading=document.createElement('summary');heading.textContent='Otras formas de registrar';extra.append(heading);legacy.before(extra);extra.append(legacy);}}
+     if(actions.childElementCount){node.after(actions);const legacy=node.closest('.bank-transaction').querySelector('form[data-bank-review]');if(legacy)compactLegacy();}
     }
    }
    if(bankAssistanceMode()!=='manual'&&bankCanReview()&&planning.bills.length===1&&!priorPaid.length){
@@ -7047,7 +7063,7 @@ async function renderBankReviewHints(rows){
      const atomic=bankCanQuick()&&bankAccess?.calendarAtomic===true;
      const proposal=atomic?bankCalendarPlan(source,state,{item_id:item.id,transaction_id:t.transaction_id},localDay(),bankQuickPreviewIds(state),bankCalendarProposal).preview:bankCalendarProposal(state,draft,planning,bankMatches(draft,state),localDay());
      const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.bankCalendar=t.transaction_id;button.dataset.item=item.id;
-     button.textContent=atomic?'Revisar y conciliar pago':proposal.created?'Revisar y registrar gasto con pago':'Revisar pago del calendario (gasto existente)';
+     button.textContent=atomic?'Pago de factura':proposal.created?'Pago de factura':'Pago ya anotado';
      node.after(button);describe('Revisar pago de responsabilidad');compactLegacy();
     }catch{/* ambiguous evidence retains the read-only suggestion */}
    }
@@ -7068,11 +7084,38 @@ async function renderBankReviewHints(rows){
      if(mapped?.type==='depository'&&mapped.balances?.iso_currency_code==='USD'&&bankManualOwn(financial,draft.account)){
       const actions=document.createElement('div');actions.className='bank-identify-actions';
       const add=(kind,label)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.bankIdentify=kind;b.dataset.item=item.id;b.dataset.tx=t.transaction_id;b.textContent=label;actions.append(b);};
-      if(draft.direction==='outflow'&&!card.querySelector('[data-bank-calendar]'))add('bill',priorPaid.length?'Revisar pago anterior':'Es un pago de factura');
-      if(!card.querySelector('[data-bank-transfer]'))add('transfer','Es una transferencia');
+      if(draft.direction==='outflow'&&!card.querySelector('[data-bank-calendar]'))add('bill',priorPaid.length?'Revisar pago anterior':'Pago de factura');
+      if(!card.querySelector('[data-bank-transfer]'))add('transfer','Transferencia');
       if(actions.childElementCount){node.after(actions);compactLegacy();}
      }
     }catch{/* unsupported, pending or unlinked movement remains a manual review */}
+   }
+   // Move actual controls into a single grid, preserving protected handlers.
+   const panel=card.querySelector('.bank-quick-row'),move=[...card.querySelectorAll('[data-bank-identify],[data-bank-calendar],[data-bank-transfer],[data-bank-existing],[data-bank-manual-sale]')];
+   if(panel||move.length){
+    const wrap=document.createElement('div');wrap.className='bank-classification';
+    const heading=document.createElement('p');heading.className='bank-classification-heading';heading.textContent='¿Qué fue este movimiento?';
+    const grid=document.createElement('div');grid.className='bank-classification-grid';grid.setAttribute('role','group');grid.setAttribute('aria-label','Tipo de movimiento');
+    wrap.append(heading,grid);node.after(wrap);
+    const recommended=priorPaid.length?'paid':card.querySelector('[data-bank-calendar]')||phonePayment?'bill':pairedTransfer||planning.transfers.length||['TRANSFER_IN','TRANSFER_OUT'].includes(t.personal_finance_category?.primary)?'transfer':hint.kind==='exact'?'existing':'';
+    if(priorPaid.length)card.dataset.reviewHistorical='yes';
+    for(const button of move){
+     const key=button.hasAttribute('data-bank-calendar')||button.dataset.bankIdentify==='bill'?(priorPaid.length?'paid':'bill'):button.hasAttribute('data-bank-transfer')||button.dataset.bankIdentify==='transfer'?'transfer':button.hasAttribute('data-bank-existing')?'existing':'sale';
+     if(key==='transfer'&&!button.textContent.includes('reparto'))button.textContent='Transferencia';
+     if(key==='existing')button.textContent='Ya lo anoté';
+     if(key==='sale')button.textContent='Cobro de clientas (sin IVU)';
+     if(recommended===key&&bankAssistanceMode()!=='manual')button.dataset.recommended='true';
+     grid.append(button);
+    }
+    if(panel){
+     for(const option of panel.querySelector('.bank-quick-kind').options){
+      if(!option.value)continue;
+      const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.bankQuickType=option.value;b.textContent=option.textContent;b.setAttribute('aria-pressed','false');grid.append(b);
+     }
+     wrap.append(panel);
+    }
+    for(const empty of card.querySelectorAll('.bank-identify-actions,.bank-deposit-actions'))if(!empty.childElementCount)empty.remove();
+    compactLegacy();
    }
   });
   updateBankQuickToolbar();
@@ -7488,9 +7531,9 @@ function refreshBankRuleSuggestions(rules,learning){
    const suggestion=rule||processorSuggestion||bankRuleChoice(panel.dataset.learnedKind,panel.dataset.learnedCategory);
   if(suggestion&&[...kind.options].some(o=>o.value===suggestion.kind)){
    panel.dataset.suggestedKind=suggestion.kind;if(suggestion.category)panel.dataset.suggestedCategory=suggestion.category;
-   if(button)button.textContent=(rule?'Usar mi regla: ':'Usar sugerencia: ')+bankRuleLabel(suggestion)+(rule||processorSuggestion?'':' · '+panel.dataset.learnedCount+' confirmados');
+   if(button)button.textContent=(rule?'Mara recuerda: ':'Mara sugiere: ')+bankRuleLabel(suggestion);
   }
-  if(button)button.hidden=!learning||!panel.dataset.suggestedKind;
+  if(button)button.hidden=!learning||!panel.dataset.suggestedKind||!!kind.value;
   if(remember){remember.disabled=bankBusy||!kind.value;remember.textContent=rule?'Cambiar lo que Mara recuerda':'Recordar para la próxima';}
  }
 }
@@ -7570,7 +7613,7 @@ function renderBankSimpleInbox(){
   const fresh=card.dataset.inboxFresh==='true';
   if(card.dataset.inboxFresh==='false'){const intent=card.querySelector('.bank-row-intent');if(!intent.textContent.includes('Movimientos por actualizar'))intent.textContent=(intent.textContent?intent.textContent+' · ':'')+'Movimientos por actualizar';intent.dataset.tone='warning';intent.hidden=false;}
   let key='questions';
-  if(fresh&&card.querySelector('[data-bank-calendar],[data-bank-transfer],[data-bank-existing]'))key='matches';
+  if(fresh&&(card.dataset.reviewHistorical==='yes'||card.querySelector('[data-bank-calendar],[data-bank-transfer],[data-bank-existing]')))key='matches';
   else if(fresh&&bankLearningEnabled()&&bankCanQuick()&&panel?.dataset.suggestedKind)key='suggestions';
   if(card.parentElement!==nodes[key])nodes[key].append(card);
  }
@@ -7590,8 +7633,19 @@ function bankQuickTotals(rows){
 function updateBankQuickToolbar(){
  const rows=bankQuickSelection(),enabled=bankCanQuick()&&el('bank-review').querySelector('.bank-quick-row');
  for(const panel of el('bank-review').querySelectorAll('.bank-quick-row')){const kind=panel.querySelector('.bank-quick-kind').value;panel.hidden=!enabled;const card=panel.closest('.bank-transaction');const selected=card.querySelector('.bank-selection-status');if(selected){selected.hidden=!kind;selected.textContent=kind?'Seleccionado · '+({sale:'Negocio',income:'Ingreso',expense:'Gasto'}[kind]||''):'';}panel.querySelector('.bank-quick-single').disabled=!enabled||bankBusy||!kind;const cat=panel.querySelector('.bank-quick-category'),mode=panel.querySelector('.bank-quick-mode');if(cat)cat.closest('label').hidden=kind!=='expense';if(mode)mode.closest('label').hidden=!['sale','income'].includes(kind);}
+ for(const panel of el('bank-review').querySelectorAll('.bank-quick-row')){
+  const selected=panel.querySelector('.bank-quick-kind').value,wrap=panel.closest('.bank-classification');
+  if(wrap)for(const button of wrap.querySelectorAll('[data-bank-quick-type]')){button.setAttribute('aria-pressed',String(selected===button.dataset.bankQuickType));button.disabled=bankBusy||!enabled;}
+  panel.querySelector('.bank-quick-actions').hidden=!selected;
+  const mode=panel.querySelector('.bank-quick-mode-details');if(mode)mode.hidden=!['sale','income'].includes(selected);
+ }
  const rules=readBankRules(),learning=bankLearningEnabled(),assistance=bankAssistanceMode();
- refreshBankRuleSuggestions(rules,learning);renderBankRuleManager(rules);
+ refreshBankRuleSuggestions(rules,learning);
+ for(const panel of el('bank-review').querySelectorAll('.bank-classification .bank-quick-row')){
+  const suggestion=panel.querySelector('.bank-quick-suggestion');
+  panel.hidden=!enabled||(!panel.querySelector('.bank-quick-kind').value&&(!suggestion||suggestion.hidden));
+ }
+ renderBankRuleManager(rules);
  el('bank-quick-toolbar').hidden=!bankCanQuick()||(!enabled&&!rules.length&&!el('bank-review').querySelector('.bank-transaction'));
  el('bank-assistance-mode').value=assistance;el('bank-assistance-mode').disabled=bankBusy;
  el('bank-assistance-note').textContent=({manual:'Tú decides qué fue cada movimiento.',assisted:'Mara te dice qué cree que es. Tú eliges.',prepared:'Mara marca lo que le enseñaste a recordar. Tú revisas y confirmas juntos.'})[assistance]+' Preferencia de este dispositivo.';
@@ -7942,6 +7996,15 @@ function confirmBankTransfer(request,daily=null){void bankTask(async()=>{
    }finally{bankReviewWriting=false;updateBankQuickToolbar();}
 },daily?'daily-income-status':null);}
 el('bank-review').addEventListener('click',event=>{
+ const type=event.target.closest('[data-bank-quick-type]');
+ if(type){
+  if(!bankCanQuick()||bankBusy||!type.isConnected)return;
+  const field=type.closest('.bank-classification')?.querySelector('.bank-quick-kind');
+  if(field&&[...field.options].some(o=>o.value===type.dataset.bankQuickType)){field.value=field.value===type.dataset.bankQuickType?'':type.dataset.bankQuickType;updateBankQuickToolbar();}
+  return;
+ }
+ const alternate=event.target.closest('[data-bank-identify],[data-bank-calendar],[data-bank-transfer],[data-bank-existing],[data-bank-manual-sale]');
+ if(alternate&&bankCanReview()&&!bankBusy){const field=alternate.closest('.bank-classification')?.querySelector('.bank-quick-kind');if(field?.value){field.value='';updateBankQuickToolbar();}}
  const identify=event.target.closest('[data-bank-identify]');if(identify){void openBankIdentify(identify);return;}
  const remember=event.target.closest('.bank-quick-rule-save');if(remember){rememberBankRule(remember.closest('.bank-quick-row'));return;}
  const suggestion=event.target.closest('.bank-quick-suggestion');if(suggestion){applyBankLearnedSuggestion(suggestion.closest('.bank-quick-row'));updateBankQuickToolbar();return;}

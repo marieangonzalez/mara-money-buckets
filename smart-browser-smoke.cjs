@@ -1324,7 +1324,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await calendarButton.waitFor({state:'attached'});
     await page.locator('#bank-review .bank-transaction > summary').click();
     await calendarButton.waitFor({state:'visible'});
-    assert.match(await calendarButton.innerText(),/registrar gasto con pago/);
+    assert.match(await calendarButton.innerText(),/Pago de factura/);
     const calendarBefore=await page.evaluate(()=>JSON.stringify(state));
     page.once('dialog',d=>d.dismiss());
     await calendarButton.click();
@@ -1334,7 +1334,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await calendarButton.waitFor({state:'attached'});
     await page.locator('#bank-review .bank-transaction > summary').click();
     await calendarButton.waitFor({state:'visible'});
-    assert.match(await calendarButton.innerText(),/Revisar y conciliar pago/);
+    assert.match(await calendarButton.innerText(),/Pago de factura/);
     page.once('dialog',d=>{assert.match(d.message(),/una sola operación/);return d.dismiss();});
     await calendarButton.click();
     await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
@@ -1355,12 +1355,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('.bank-quick-row').first().isVisible(),false,'Quick registration is hidden until a transaction opens');
     await page.locator('.bank-transaction > summary').nth(0).click();
     await page.locator('.bank-transaction > summary').nth(1).click();
-    await page.locator('.bank-quick-row').first().waitFor({state:'visible'});
+    await page.locator('.bank-classification').filter({has:page.locator('.bank-quick-row')}).first().waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-row').count(),2);
     assert.equal(await page.locator('#bank-assistance-settings').getAttribute('open'),null);
     assert.equal(await page.locator('.bank-extra-actions').first().getAttribute('open'),null);
-    await page.locator('.bank-quick-kind').nth(0).selectOption('sale');
-    await page.locator('.bank-quick-kind').nth(1).selectOption('sale');
+    await page.locator('.bank-classification').filter({has:page.locator('.bank-quick-kind')}).nth(0).locator('[data-bank-quick-type="sale"]').click();
+    await page.locator('.bank-classification').filter({has:page.locator('.bank-quick-kind')}).nth(1).locator('[data-bank-quick-type="sale"]').click();
     assert.match(await page.locator('#bank-quick-count').innerText(),/2 movimientos seleccionados/);
     const priorSearch=await page.locator('#bank-search').inputValue();
     page.once('dialog',d=>{assert.match(d.message(),/descartará la selección/);return d.dismiss();});
@@ -1404,7 +1404,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelado'));
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),businessBefore);
     await page.locator('#bank-quick-clear').click();
-    await businessPanel.locator('.bank-quick-kind').selectOption('income');
+    await businessPanel.locator('..').locator('[data-bank-quick-type="income"]').click();
     assert.match(await page.locator('#bank-quick-business').innerText(),/Preparar 1 ingreso del negocio/);
     await page.locator('#bank-quick-business').click();
     assert.equal(await businessPanel.locator('.bank-quick-kind').inputValue(),'income','Preparing the group must not overwrite an explicit classification');
@@ -1442,7 +1442,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-quick-business').isHidden(),true);
     await page.locator('#bank-review .bank-transaction > summary').click();
     await atmSale.waitFor({state:'visible'});
-    assert.match(await atmSale.innerText(),/cobro de clientas/);
+    assert.match(await atmSale.innerText(),/cobro de clientas/i);
     assert.equal(await atmDraft.count(),0,'Retired manual transfer form has no banking shortcut');
     const atmBefore=await page.evaluate(()=>JSON.stringify(state));
     page.once('dialog',d=>{assert.match(d.message(),/ATM\/POS/);assert.match(d.message(),/115\.00/);assert.match(d.message(),/cobros de clientas/);assert.match(d.message(),/ventas en efectivo ya registradas/);return d.dismiss();});
@@ -1509,7 +1509,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     const openQuick=async()=>{const panel=page.locator('.bank-quick-row');await panel.waitFor({state:'attached'});const row=page.locator('.bank-transaction').filter({has:panel});if(await row.getAttribute('open')===null)await row.locator(':scope > summary').click();};
     await openQuick();
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
-    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Transporte · 2 confirmados/);
+    assert.match(await page.locator('.bank-quick-suggestion').textContent(),/Mara sugiere: Transporte/);
     const learnedBefore=await page.evaluate(()=>JSON.stringify(state));
     await page.locator('#bank-assistance-settings summary').click();
     await page.locator('#bank-quick-learning').uncheck();
@@ -1517,7 +1517,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-quick-suggested').isHidden(),true);
     await page.evaluate(()=>renderBank(bankData));
     await openQuick();
-    await page.locator('.bank-quick-row').waitFor({state:'visible'});
+    await page.locator('.bank-classification').filter({has:page.locator('.bank-quick-row')}).waitFor({state:'visible'});
     assert.equal(await page.locator('#bank-quick-learning').isChecked(),false);
     if(!await page.locator('#bank-quick-learning').isVisible())await page.locator('#bank-assistance-settings summary').click();
     await page.locator('#bank-quick-learning').check();
@@ -1530,13 +1530,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
 
     await page.locator('.bank-quick-category').selectOption('Salud');
     await page.locator('.bank-quick-rule-save').click();
-    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Usar mi regla: Salud/);
+    assert.match(await page.locator('.bank-quick-suggestion').textContent(),/Mara recuerda: Salud/);
     assert.equal(await page.evaluate(()=>readBankRules().length),1);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Saving a rule must not register the transaction');
     await page.locator('#bank-rule-manager summary').click();
     await page.locator('#bank-rule-list select').selectOption('Compras personales');
     await page.locator('#bank-rule-list').getByRole('button',{name:'Guardar cambio'}).click();
-    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Usar mi regla: Compras personales/);
+    assert.match(await page.locator('.bank-quick-suggestion').textContent(),/Mara recuerda: Compras personales/);
     await page.evaluate(()=>renderBank(bankData));
     await openQuick();
     await page.locator('.bank-quick-suggestion').waitFor({state:'visible'});
@@ -1545,7 +1545,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     if(!await page.locator('#bank-assistance-mode').isVisible())await page.locator('#bank-assistance-settings summary').click();
     await page.locator('#bank-assistance-mode').selectOption('manual');
     await openQuick();
-    await page.locator('.bank-quick-row').waitFor({state:'visible'});
+    await page.locator('.bank-classification').filter({has:page.locator('.bank-quick-row')}).waitFor({state:'visible'});
     assert.equal(await page.locator('.bank-quick-suggestion').isHidden(),true);
     assert.equal(await page.locator('.bank-quick-kind').inputValue(),'');
     assert.equal(await page.locator('#bank-quick-learning').isDisabled(),true);
@@ -1571,7 +1571,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     if(!await page.locator('#bank-rule-list select').isVisible())await page.locator('#bank-rule-manager summary').click();
     await page.locator('#bank-rule-list').getByRole('button',{name:'Eliminar regla'}).click();
     assert.equal(await page.evaluate(()=>readBankRules().length),0);
-    assert.match(await page.locator('.bank-quick-suggestion').innerText(),/Transporte · 2 confirmados/);
+    assert.match(await page.locator('.bank-quick-suggestion').textContent(),/Mara sugiere: Transporte/);
     assert.equal(await page.evaluate(()=>JSON.stringify(state)),learnedBefore,'Editing and deleting preferences must not change financial data');
     await page.evaluate(()=>{bankAccess.quick=false;});
     await page.evaluate(()=>{state=window.__quickFixture.state;renderBank(window.__quickFixture.bankData);delete window.__quickFixture;});
