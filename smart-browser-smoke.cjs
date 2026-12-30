@@ -1291,14 +1291,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','existing','ignore']);
     // Exercise the full-history controls separately from the recent inbox.
     // The dedicated inbox test covers its grouped mobile controls and cancellation.
-    await page.locator('#bank-review-history').click();
     // A unique exact match exposes one direct review action; cancelling keeps both ledgers unchanged.
     await page.evaluate(()=>{
       window.__existingFixture={state,bankData};
       const day=localDay(),item=bankData.items[0],a=item.accounts[0];
       state=validate({...state,entries:[],expenses:[{day,account:0,amount:1000,note:'Gasto de prueba',category:'Otros'}],manualTransfers:[],billHistory:[],bills:[]});
       renderBank({items:[{...item,accounts:[a],transactions:[{...item.transactions[0],transaction_id:'existing-fixture',amount:10,date:day,pending:false}]}]});
-      history.replaceState(null,'','#banking-title');showView();setBankView('transactions');
+      history.replaceState(null,'','#banking-title');showView();setBankView('transactions');bankReviewPeriod(false);
     });
     const exactButton=page.locator('[data-bank-existing="existing-fixture"]');
     await exactButton.waitFor({state:'attached'});
