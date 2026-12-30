@@ -52,6 +52,8 @@ jobs:
         run: node tests/simple-bank-inbox-ui.cjs
       - name: Test learned income estimate without affecting spending money
         run: node tests/learned-week-ui.cjs
+      - name: Test explicit bank bill and transfer review without double counting
+        run: node tests/bank-explicit-review-ui.cjs
       - name: Test mobile interface on isolated fixtures
         run: node tests/mobile-ui.cjs
       - name: Check current audit layouts on isolated fixtures
