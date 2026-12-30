@@ -54,6 +54,8 @@ jobs:
         run: node tests/learned-week-ui.cjs
       - name: Test explicit bank bill and transfer review without double counting
         run: node tests/bank-explicit-review-ui.cjs
+      - name: Test paid historical bills without advancing or duplicating payments
+        run: node tests/bank-historical-payment-ui.cjs
       - name: Test mobile interface on isolated fixtures
         run: node tests/mobile-ui.cjs
       - name: Check current audit layouts on isolated fixtures
