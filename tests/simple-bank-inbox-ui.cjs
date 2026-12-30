@@ -44,6 +44,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.match(await questions.locator('.bank-transaction').filter({has:page.locator('.bank-quick-row[data-tx="stale"]')}).locator('.bank-row-intent').innerText(),/Movimientos por actualizar/);
    assert.equal(await matches.locator('[data-bank-transfer]').count(),2);
    assert.equal(await matches.locator('[data-bank-calendar]').count(),1);
+   await matches.locator('summary').first().click();
+   const transfer=matches.locator('[data-bank-transfer="transfer-out"]');
+   await matches.locator('.bank-transaction').filter({has:page.locator('[data-bank-transfer="transfer-out"]')}).locator(':scope > summary').click();
+   page.once('dialog',d=>{assert.match(d.message(),/misma transferencia de dinero propio/);return d.dismiss();});
+   await transfer.click();
+   await page.waitForFunction(()=>!bankBusy&&el('bank-message').textContent.includes('cancelada'));
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),before,'cancelling a matched transfer never writes');
+   await matches.locator('summary').first().click();
    assert.equal(await page.locator('#bank-simple-batch').innerText(),'Revisar 2 sugerencias juntas');
    assert.equal(await page.locator('#bank-quick-business').isHidden(),true);
    assert.equal(await page.locator('#bank-quick-suggested').isHidden(),true);

@@ -1289,6 +1289,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{bankAccess.review=true;renderBank(bankData);});
     assert.equal(await page.evaluate(()=>bankCanReview()),true);
     assert.deepEqual(await page.locator('#bank-review select[name=kind] option').evaluateAll(options=>options.map(o=>o.value)),['','draft','draft-business','draft-ivu','draft-shared','existing','ignore']);
+    // Exercise the full-history controls separately from the recent inbox.
+    // The dedicated inbox test covers its grouped mobile controls and cancellation.
+    await page.locator('#bank-review-history').click();
     // A unique exact match exposes one direct review action; cancelling keeps both ledgers unchanged.
     await page.evaluate(()=>{
       window.__existingFixture={state,bankData};
@@ -1494,7 +1497,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await page.locator('.daily-completed summary').innerText(),/60\.00/);
     await page.locator('.daily-completed summary').click();
     assert.match(await page.locator('.daily-completed').innerText(),/Conciliado con el banco/);
-    await page.evaluate(()=>{const f=window.__atmFixture;state=f.state;bankAccess.quick=false;bankAccess.transferAtomic=f.transferAtomic;renderBank(f.bankData);delete window.__atmFixture;history.replaceState(null,'','#bank-review');showView();});
+    await page.evaluate(()=>{const f=window.__atmFixture;state=f.state;bankAccess.quick=false;bankAccess.transferAtomic=f.transferAtomic;renderBank(f.bankData);delete window.__atmFixture;history.replaceState(null,'','#bank-review');showView();bankReviewPeriod(false);});
 
     await page.evaluate(async()=>{
       const {bankQuickPlan}=await import('./bank-reconciliation-draft.mjs');
