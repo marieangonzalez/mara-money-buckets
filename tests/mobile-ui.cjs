@@ -284,7 +284,7 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    await page.locator('[data-bill-pay="mobile-rent"]').click();
    await page.locator('#bill-pay-form button[type="submit"]').click();
    await payDialog.waitFor({state:'hidden'}).catch(async e=>{throw Error(e.message+' · '+await page.locator('#bill-pay-error').textContent());});
-   assert.match(await page.locator('#bill-status').innerText(),/balance anotado se actualizó/);
+   assert.match(await page.locator('#bill-status').innerText(),/Tu saldo bancario sigue siendo el informado por el banco/);
    const paid=await page.evaluate(()=>({expense:state.expenses.at(-1),paid:state.billHistory.at(-1),balance:balancesFor(state.entries,state.expenses,state.opening,state.manualTransfers).posted[0]}));
    assert.equal(paid.balance,40000);assert.equal(paid.expense.billPayment.id,'mobile-rent');assert.equal(paid.paid.amount,10000);
    await page.locator('[data-bill-pay="mobile-rent"]').click();
