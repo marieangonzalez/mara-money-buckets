@@ -22,7 +22,6 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     const doc={items:[{id:'fixture',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:[account(0),account(1),account(2),account(3)],transactions:[
       tx('phone-charge',0,200,'T-Mobile',{personal_finance_category:{primary:'RENT_AND_UTILITIES'}}),
       tx('unclear-transfer',2,42,'IN PROCESS MOVIL',{personal_finance_category:{primary:'TRANSFER_OUT'}}),
-      tx('other-leg',3,-42,'ATM/POS',{personal_finance_category:{primary:'OTHER'}}),
       tx('pending',0,4,'Pendiente',{pending:true})
     ]}]};
     const helper=await import('./bank-reconciliation-draft.mjs');
@@ -83,14 +82,53 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    page.once('dialog',d=>d.accept());await page.locator('#bank-identify-submit').click();
    await page.waitForFunction(()=>!bankBusy&&window.links===2);
    assert.deepEqual(await page.evaluate(()=>[state.manualTransfers.length,state.manualTransfers[0].source,state.manualTransfers[0].destination,state.manualTransfers[0].amount,state.entries.length,state.expenses.length]),[1,2,3,4200,0,1]);
-   // Reviewing the second leg must only link the already-created transfer.
+   // The bank reports the other leg only on the NEXT refresh, not in the first import.
+   await page.evaluate(()=>{const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions.push({transaction_id:'other-leg',account_id:'account-3',amount:-42,name:'ATM/POS',date:localDay(),iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'OTHER'}});renderBank(doc);});
    await openRow('other-leg','transfer');
-   await page.locator('#bank-identify-other').selectOption('2');
+   assert.equal(await page.locator('#bank-identify-other').inputValue(),'2','opposite verified leg suggests the account');
+   assert.match(await page.locator('#bank-identify-message').innerText(),/Ya anotaste.*vincular este lado/);
    page.once('dialog',d=>d.accept());await page.locator('#bank-identify-submit').click();
    await page.waitForFunction(()=>!bankBusy&&window.links===3);
    assert.deepEqual(await page.evaluate(()=>[window.saves,state.manualTransfers.length,state.entries.length,state.expenses.length]),[2,1,0,1]);
    assert.deepEqual(await page.evaluate(()=>bankData.items[0].transactions.filter(t=>t.reconciliation).map(t=>t.reconciliation.kind)),['expense','transfer','transfer']);
    assert.equal(await page.locator('[data-tx="pending"][data-bank-identify]').count(),0);
+   // Another transfer was recorded four days ago; the missing bank leg posts today.
+   // The API accepts exact dates only; do not change the verified debit or invent income.
+   await page.evaluate(async()=>{
+    const helper=await import('./bank-reconciliation-draft.mjs'),day=shiftBillDay(localDay(),-4),doc=JSON.parse(JSON.stringify(bankData)),d=JSON.parse(JSON.stringify(state));
+    d.manualTransfers.push({day,amount:7500,source:2,destination:3,note:'Transferencia anterior'});
+    const first={transaction_id:'earlier-out',account_id:'account-2',amount:75,name:'Transferencia',date:day,iso_currency_code:'USD',pending:false};doc.items[0].transactions.push(first);
+    helper.linkBankExisting(doc,doc.items[0],{transaction_id:first.transaction_id,match:{kind:'transfer',index:d.manualTransfers.length-1}},d,bankQuickPreviewIds(d));
+    state=validate(d);doc.items[0].transactions.push({transaction_id:'late-posted',account_id:'account-3',amount:-75,name:'GlossGenius',date:localDay(),iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'OTHER'}});renderBank(doc);
+   });
+   const baseline=await page.evaluate(()=>JSON.stringify([state,bankData]));
+   await openRow('late-posted','transfer');
+   assert.equal(await page.locator('#bank-identify-other').inputValue(),'2');
+   assert.match(await page.locator('#bank-identify-message').innerText(),/Ya anotaste.*otra fecha.*no se creará/);
+   assert.equal(await page.locator('#bank-identify-submit').isDisabled(),true);
+   const lateCard=page.locator('.bank-transaction').filter({has:page.locator('[data-tx="late-posted"]')});
+   assert.equal(await lateCard.locator('[data-bank-quick-type]').count(),0,'late transfer cannot be proposed as income');
+   await page.locator('#bank-identify-dialog [data-simple-close]').click();
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),baseline,'date mismatch leaves bank and ledger unchanged');
+   assert.equal(await page.evaluate(async()=>{const q=await import('./bank-reconciliation-draft.mjs');return dailyIncomeOverview(state,bankData,localDay(),localDay(),Date.now(),q,null).prepared;}),0,'late bank credit must not become daily income');
+   // Two verified outgoing transfers of the same amount: do not guess the correct one.
+   await page.evaluate(async()=>{
+    const helper=await import('./bank-reconciliation-draft.mjs'),day=shiftBillDay(localDay(),-5),doc=JSON.parse(JSON.stringify(bankData)),d=JSON.parse(JSON.stringify(state));
+    d.manualTransfers.push({day,amount:7500,source:2,destination:3,note:'Otra transferencia anterior'});
+    const tx={transaction_id:'other-earlier-out',account_id:'account-2',amount:75,name:'Transferencia',date:day,iso_currency_code:'USD',pending:false};doc.items[0].transactions.push(tx);
+    helper.linkBankExisting(doc,doc.items[0],{transaction_id:tx.transaction_id,match:{kind:'transfer',index:d.manualTransfers.length-1}},d,bankQuickPreviewIds(d));state=validate(d);renderBank(doc);
+   });
+   await openRow('late-posted','transfer');
+   assert.equal(await page.locator('#bank-identify-other').inputValue(),'');
+   assert.match(await page.locator('#bank-identify-message').innerText(),/varias transferencias/);
+   assert.equal(await page.locator('#bank-identify-submit').isDisabled(),true);
+   await page.locator('#bank-identify-dialog [data-simple-close]').click();
+   // Pending ID replaced by a posted ID: exactly one eligible new row, no app writes.
+   await page.evaluate(()=>{const doc=JSON.parse(JSON.stringify(bankData)),pending=doc.items[0].transactions.find(t=>t.transaction_id==='pending');pending.removed=true;doc.items[0].transactions.push({...pending,transaction_id:'posted-new',pending_transaction_id:'pending',pending:false,removed:false});renderBank(doc);});
+   await page.locator('[data-tx="posted-new"][data-bank-identify="bill"]').waitFor({state:'attached'});
+   assert.equal(await page.locator('[data-tx="pending"][data-bank-identify]').count(),0);
+   assert.equal(await page.locator('[data-tx="posted-new"][data-bank-identify="bill"]').count(),1);
+   assert.deepEqual(await page.evaluate(()=>[window.saves,window.links,state.manualTransfers.length,state.entries.length,state.expenses.length]),[2,3,3,0,1]);
    await page.waitForFunction(()=>!el('bank-identify-summary').textContent);
    assert.equal(await page.locator('#bank-identify-bill option').count(),1,'closed dialog clears account information');
    assert.deepEqual(errors,[]);
