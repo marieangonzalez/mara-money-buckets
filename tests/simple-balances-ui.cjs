@@ -28,12 +28,18 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.match(await page.locator('.simple-home-primary > strong').innerText(),/1,300\.00/);
    assert.match(await page.locator('#simple-free').innerText(),/50\.00/);
    assert.match(await page.locator('#simple-assigned').innerText(),/1,250\.00/);
+   assert.equal(await page.locator('.simple-home-more').evaluate(e=>e.open),false,'secondary links are closed at first');
+   assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false,'learning forecast is collapsed');
+   assert.equal(await page.locator('#simple-week-learning').isVisible(),false);
+   await page.locator('.simple-home-more > summary').click();
    assert.match(await page.locator('#simple-card-debt').innerText(),/50\.00/);
+   await page.locator('.simple-home-more > summary').click();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
    assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),before,'initial overview is read-only');
    await page.locator('#home-income-shortcut').click();
    await page.locator('#home-daily-income').waitFor({state:'visible'});
    await page.evaluate(()=>{history.replaceState(null,'','#inicio');showView();});
+   await page.locator('.simple-home-more > summary').click();
    await page.locator('.simple-home-primary a[href="#smart-subbuckets"]').click();
    await page.locator('#sub-open').waitFor({state:'visible'});
    await page.locator('#sub-open').click();
@@ -76,6 +82,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts,transactions:[]}]});render();history.replaceState(null,'','#account-balances');showView();
    });
    const newBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
+   assert.ok(await page.locator('#daily-reserve-panel').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('#bucket-distribution'))&Node.DOCUMENT_POSITION_FOLLOWING)),'plan comes before account cards');
    await page.locator('#daily-reserve-panel > summary').click();
    const todayCard=page.locator('#daily-reserve-summary .bank-today-action'),nextCard=page.locator('#daily-reserve-summary .bank-next-income');
    assert.match(await todayCard.innerText(),/Transferencias nuevas:.*60\.00/);assert.match(await todayCard.innerText(),/600\.00.*80\.00/);assert.match(await todayCard.innerText(),/140\.00/);
