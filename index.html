@@ -7094,7 +7094,7 @@ async function renderBankReviewHints(rows){
       if(draft.direction==='outflow'&&(!earlierTransfers.length||priorPaid.length)&&!card.querySelector('[data-bank-calendar]'))add('bill',priorPaid.length?'Revisar pago anterior':'Pago de factura');
       if(!card.querySelector('[data-bank-transfer]'))add('transfer',earlierTransfers.length?'Revisar transferencia anterior':'Transferencia');
       if(receiptChoice&&card.dataset.inboxFresh==='true'&&bankReceiptDraftAllowed(financial,item,draft,{bankDraft,bankMatches},localDay())){
-       for(const [kind,label] of [['draft-business','Cobro de clientas'],['draft','Otro ingreso']]){const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.bankIncomeDraft=kind;b.dataset.item=item.id;b.dataset.tx=t.transaction_id;b.textContent=label;actions.append(b);}
+       for(const [kind,label] of [['draft-business','Cobro de clientas'],['draft','Otro ingreso']]){if(kind==='draft-business'&&card.querySelector('[data-bank-manual-sale]'))continue;const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.bankIncomeDraft=kind;b.dataset.item=item.id;b.dataset.tx=t.transaction_id;b.textContent=label;actions.append(b);}
       }
       if(actions.childElementCount){node.after(actions);compactLegacy();}
      }

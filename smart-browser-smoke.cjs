@@ -1386,7 +1386,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.waitForFunction(()=>document.querySelectorAll('.bank-quick-row[data-business-source]').length===2);
     assert.equal(await page.locator('.bank-quick-row[data-business-source]').count(),2);
     assert.equal(await page.locator('.bank-transaction > summary').filter({hasText:'Posible ingreso del negocio'}).count(),2);
-    assert.equal(await page.locator('.bank-transaction > summary').filter({hasText:'Posible transferencia'}).count(),1);
+    assert.equal(await page.locator('.bank-transaction > summary').filter({hasText:'¿Ingreso o transferencia?'}).count(),1);
     assert.equal(await page.locator('.bank-quick-row[data-tx="transfer-ath"]').count(),0,'Provider-coded transfers require individual review');
     assert.match(await page.locator('#bank-quick-business').innerText(),/Preparar 2 ingresos del negocio/);
     assert.match(await page.locator('#bank-quick-business').innerText(),/114\.85/);
