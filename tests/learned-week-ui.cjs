@@ -36,6 +36,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.match(await page.locator('#simple-week-learning').innerText(),/no dinero que tengas hoy/);
    assert.equal(await page.locator('#simple-free').innerText(),'Por verificar','Forecast cannot increase spendable cash without current bank balances');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
+   await page.locator(width<701?'#mobile-more':'#desktop-more').click();
    await page.locator('#mara-assistant-open').click();
    await page.locator('.mara-more-questions summary').click();
    await page.locator('[data-mara-question="¿Cuánto podría cobrar esta semana?"]').click();

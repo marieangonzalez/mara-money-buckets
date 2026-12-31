@@ -42,8 +42,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
      const card=page.locator('.bucket-card').first();
      const collapsed=await card.boundingBox();
      assert.equal(await card.locator('.bucket-reserve-mini').isVisible(),false);checks++;
-     assert.equal(await card.locator('.bucket-status').first().isVisible(),true);checks++;
      await card.locator('.bucket-card-details>summary').click();
+     assert.equal(await card.locator('.bucket-status').first().isVisible(),true);checks++;
      assert.equal(await card.locator('.bucket-reserve-mini').isVisible(),true);checks++;
      assert.ok((await card.boundingBox()).height>collapsed.height+44);checks++;
      await card.locator('.bucket-card-details>summary').click();

@@ -75,7 +75,8 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.equal(await page.locator('#expenses form').count(),0);
    await page.evaluate(()=>{state=window.expenseReadFixture;delete window.expenseReadFixture;history.replaceState(null,'','#inicio');showView();renderExpenses();});
    await page.locator('#mobile-more').click();
-   await page.locator('#mobile-more-links summary').filter({hasText:'Planificación'}).click();
+   await page.locator('#more-advanced > summary').click();
+   await page.locator('#mobile-more-links .menu-category > summary').filter({hasText:'Planificación'}).click();
    await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();
    await page.locator('#planner-home a[href="#planner-goals"]').click();
    await page.locator('#planner-goals').waitFor({state:'visible'});
@@ -85,7 +86,8 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
      assert.equal(await card.locator('progress').count(),1);
    }
    await page.locator('#mobile-more').click();
-   await page.locator('#mobile-more-links summary').filter({hasText:'Finanzas personales'}).click();
+   await page.locator('#more-advanced > summary').click();
+   await page.locator('#mobile-more-links .menu-category > summary').filter({hasText:'Finanzas personales'}).click();
    await page.locator('#mobile-more-links a[href="#goal-plan-section"]').click();
    await page.waitForFunction(()=>location.hash==='#goal-plan-section');
    assert.equal(await page.locator('#learning-tip').isVisible(),false);
@@ -119,15 +121,16 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    const stale=page.locator('[data-bucket-bank="0"]'),missing=page.locator('[data-bucket-bank="1"]'),fresh=page.locator('[data-bucket-bank="2"]');
    assert.match(await stale.innerText(),/Saldo bancario desactualizado/);assert.doesNotMatch(await stale.innerText(),/Reserva por verificar/);
    assert.match(await missing.innerText(),/Saldo bancario incompleto/);assert.doesNotMatch(await missing.innerText(),/Reserva por verificar/);
-   assert.match(await fresh.innerText(),/Meta cubierta según banco/);
+   assert.equal(await fresh.isHidden(),true,'covered account advice no longer crowds the list');
    assert.equal(await stale.locator('progress').count(),0,'stale coverage is not zero');
    assert.equal(await missing.locator('progress').count(),0,'missing coverage is not zero');
    const reserveCard=page.locator('[data-bucket-index="2"]');
    assert.equal(await reserveCard.locator('.bucket-card-details').getAttribute('open'),null);
    assert.equal(await reserveCard.locator('.bucket-reserve-mini').isVisible(),false,'Reserve progress is disclosed inside account details');
-   assert.equal(await reserveCard.locator('.bucket-status').first().isVisible(),true,'Account status remains visible');
+   assert.equal(await reserveCard.locator('.bucket-status').first().isVisible(),false,'ordinary advice is in details');
    const reserveBefore=await page.evaluate(()=>JSON.stringify(state));
    await reserveCard.locator('.bucket-card-details>summary').click();
+   assert.equal(await reserveCard.locator('.bucket-status').first().isVisible(),true);assert.match(await reserveCard.locator('.bucket-status').innerText(),/Meta cubierta según banco/);
    assert.equal(await reserveCard.locator('.bucket-reserve-mini progress').getAttribute('value'),'100');
    assert.equal(await reserveCard.locator('.bucket-reserve-mini').isVisible(),true);
    await reserveCard.locator('.bucket-card-details>summary').click();
@@ -137,12 +140,14 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    assert.match(await page.locator('#simple-info-content').innerText(),/no repitas intentos/);
    await page.locator('#simple-info-dialog [data-simple-close]').click();
    await page.locator('#mobile-nav a[href="#inicio"]').click();
+   await page.locator('#mobile-more').click();
    await page.locator('#mara-assistant-open').click();
    await page.locator('#mara-assistant-dialog [data-mara-question]').first().click();
    assert.match(await page.locator('#mara-assistant-answer').innerText(),/pagos|registrados/i);
    await page.locator('#mara-assistant-dialog [data-simple-close]').click();
    await page.locator('#mobile-more').click();
-   await page.locator('#mobile-more-links summary').filter({hasText:'Planificación'}).click();
+   await page.locator('#more-advanced > summary').click();
+   await page.locator('#mobile-more-links .menu-category > summary').filter({hasText:'Planificación'}).click();
    await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();
    await page.locator('#planner-home a[href="#planner-goals"]').click();
    await page.locator('#planner-goals').waitFor({state:'visible'});
@@ -166,7 +171,8 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    });
    for(const duplicate of duplicates){assert.match(duplicate.message,/Vínculo bancario por revisar/);assert.match(duplicate.balance,/Disponible bancario por verificar/);assert.equal(duplicate.amount,'—','ambiguous account must not present the manual ledger as bank cash');assert.equal(duplicate.progress,0);}
 
-   await page.locator('#mobile-nav a[href="#banking-title"]').click();
+   await page.locator('#mobile-more').click();
+   await page.locator('#mobile-more-links .more-essentials a[href="#banking-title"]').click();
    await page.evaluate(()=>{
      window.dailyReviewFixture={data:bankData,request:bankRequest};window.dailyReviewCalls=0;
      bankRequest=async()=>{window.dailyReviewCalls++;throw Error('Read-only shortcut must not call a backend');};
@@ -226,6 +232,7 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
    await page.locator('#mobile-nav a[href="#account-balances"]').click();
 
    assert.deepEqual(await layout(),{width,scroll:width});
+   await page.locator('#mobile-more').click();
    await page.locator('#mobile-record').click();
    await page.locator('#mobile-record-links a[href="#income"]').click();
    await page.waitForFunction(()=>location.hash==='#income');
@@ -242,6 +249,7 @@ const {chromium,webkit,devices}=require(process.env.PLAYWRIGHT_MODULE||'../local
      state=validate({...state,bills:[{id:'mobile-rent',name:'Renta de prueba',category:'Vivienda y servicios',account:0,amount:10000,frequency:'weekly',due:d,anchor:Number(d.slice(-2)),lastPaid:null}]});render();
    });
    const paymentBefore=await page.evaluate(()=>JSON.stringify(state));
+   await page.locator('#mobile-more').click();
    await page.locator('#mobile-record').click();
    await page.locator('#mobile-record-links a[href="#calendar-title"]').click();
    await page.locator('#bill-calendar').waitFor({state:'visible'});

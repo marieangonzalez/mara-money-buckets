@@ -114,7 +114,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       state=validate({...state,smartFinance:{...state.smartFinance,rules},expenses:[{day,amount:1500,account:1,note:'Peaje de prueba',category:'Transporte'}]});
       render();return JSON.stringify(state);
     });
-    await page.locator(width===390?'#mobile-record':'#desktop-record').click();
+    await page.locator(width===390?'#mobile-more':'#desktop-more').click();
+    await page.locator('#mobile-record').click();
     assert.equal(await page.locator('#mobile-record-links a[href="#home-daily-income"]').isVisible(),true);
     assert.equal(await page.locator('#mobile-record-links a[href="#bank-review"]').isVisible(),true);
     await page.locator('#mobile-record-links a[href="#spending"]').click();
@@ -142,7 +143,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#home-tools').count(),0);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);
     assert.equal(await page.locator('#practice-learning').isHidden(),true);
-    await page.locator('.home-destinations a[href="#planning-tools-title"]').click();
+    await page.locator(width===390?'#mobile-more':'#desktop-more').click();
+    await page.locator('#more-advanced > summary').click();
+    await page.locator('#mobile-more-links .menu-category > summary').filter({hasText:'Planificación'}).click();
+    await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();
     await page.locator('#planner-home a[href="#home-income-pace"]').click();
     await page.locator('#pace-daily').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.activeElement.id==='home-income-pace');
@@ -250,6 +254,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#home-advice-dialog').isHidden(),true);
     const maraBefore=await page.evaluate(()=>JSON.stringify(state));
+    await page.locator(width===390?'#mobile-more':'#desktop-more').click();
     await page.locator('#mara-assistant-open').click();
     await page.locator('[data-mara-question="¿Me alcanza para mis pagos?"]').click();
     assert.match(await page.locator('#mara-assistant-answer').innerText(),/pagos propios/);
@@ -513,7 +518,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('#learning-toggle').click();
     await page.evaluate(()=>{location.hash='inicio';showView();});
     assert.equal(await page.locator('#learning-tip').isHidden(),true);
-    await page.locator('.home-destinations a[href="#finance-101-title"]').click();
+    await page.locator(width===390?'#mobile-more':'#desktop-more').click();
+    await page.locator('#more-advanced > summary').click();
+    await page.locator('#mobile-more-links a[href="#finance-101-title"]').click();
     await page.locator('#finance-101-title').waitFor({state:'visible'});
     assert.equal(await page.locator('#home-summary').isHidden(),true);
     assert.equal(await page.locator('#finance101-lessons button').count(),3);
@@ -787,6 +794,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       assert.equal(await page.locator('#mobile-nav').isVisible(),true);
       assert.ok(await page.locator('#mobile-nav').evaluate(e=>getComputedStyle(e).position==='fixed'));
       assert.ok(await page.locator('#mobile-nav :is(a,button)').evaluateAll(es=>es.every(e=>e.getBoundingClientRect().height>=44)));
+      await page.locator('#mobile-more').click();
       await page.locator('#mobile-record').click();
       assert.equal(await page.locator('#mobile-menu-sheet').evaluate(e=>e.open),true);
       await page.locator('#mobile-record-links a[href="#income"]').click();
@@ -795,9 +803,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       assert.equal(await page.locator('#spending').isHidden(),true);
       assert.equal(await page.locator('#account-balances').isHidden(),true);
       await page.locator('#mobile-more').click();
-      assert.equal(await page.locator('#mobile-more-links details').count(),7);
-      assert.equal(await page.locator('#mobile-more-links details[open]').count(),0);
-      await page.locator('#mobile-more-links details').filter({hasText:'Crédito y deudas'}).locator('summary').click();
+      assert.equal(await page.locator('#mobile-more-links .menu-category').count(),7);
+      assert.equal(await page.locator('#mobile-more-links .menu-category[open]').count(),0);
+      await page.locator('#more-advanced > summary').click();
+      await page.locator('#mobile-more-links .menu-category').filter({hasText:'Crédito y deudas'}).locator('summary').click();
       await page.locator('#mobile-more-links a[href="#smart-debt"]').click();
       await page.locator('#smart-debt').waitFor({state:'visible'});
       assert.equal(await page.locator('#smart-debt').isVisible(),true);
@@ -824,7 +833,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.locator('.home-details > summary').click();
     assert.equal(await page.locator('.smart-month').isHidden(),true);
     assert.ok(await page.locator('.smart-next-list li').count()<=3);
-    await page.locator('.home-destinations a[href="#planning-tools-title"]').click();
+    await page.locator(width===390?'#mobile-more':'#desktop-more').click();
+    await page.locator('#more-advanced > summary').click();
+    await page.locator('#mobile-more-links .menu-category > summary').filter({hasText:'Planificación'}).click();
+    await page.locator('#mobile-more-links a[href="#planning-tools-title"]').click();
     await page.locator('#planner-home a[href="#planner-next-payments"]').click();
     await page.locator('#home-next-title ~ a[href="#calendar-title"]').waitFor({state:'visible'});
     assert.equal(await page.locator('#home-income-pace').isHidden(),true);
@@ -861,7 +873,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       // Keep the summary compact and the full advice accessible on demand.
       const compact=await page.locator('.bucket-card').first().evaluate(e=>({height:e.getBoundingClientRect().height,overflow:e.scrollWidth>e.clientWidth+2}));
       assert.ok(compact.height<=340&&!compact.overflow,'Readable mobile bucket card: '+JSON.stringify(compact));
-      assert.ok(await page.locator('.bucket-card').first().locator('.bucket-next-step button').evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible next-step target');
+      const adviceCard=page.locator('.bucket-card').first();
+      const adviceBtn=adviceCard.locator('.bucket-next-step button');
+      const initiallyHidden=!(await adviceBtn.isVisible());
+      if(initiallyHidden)await adviceCard.locator('.bucket-card-details > summary').click();
+      assert.ok(await adviceBtn.evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible next-step target');
+      if(initiallyHidden)await adviceCard.locator('.bucket-card-details > summary').click();
       assert.ok(await page.locator('[data-manage-bucket]').first().evaluate(e=>e.getBoundingClientRect().height>=44),'Accessible manage target');
     }
 
@@ -947,7 +964,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{location.hash='operations-title';showView();});
     assert.equal(await page.locator('#account-balances').isVisible(),true);
     assert.equal(await page.locator('#income').isHidden(),true);
-    await page.locator('#accounts-subnav a[href="#income"]').click();
+    await page.locator(width===390?'#mobile-more':'#desktop-more').click();
+    await page.locator('#mobile-record').click();
+    await page.locator('#mobile-record-links a[href="#income"]').click();
     await page.locator('#income').waitFor({state:'visible'});
     assert.equal(await page.locator('#account-balances').isHidden(),true);
     await page.evaluate(()=>{location.hash='inicio';showView();});
@@ -967,7 +986,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('.home-details').evaluate(e=>e.open),false);
     if(width===1280){
       await page.locator('#desktop-more').click();
-      assert.equal(await page.locator('#mobile-more-links details').count(),7);
+      assert.equal(await page.locator('#mobile-more-links .menu-category').count(),7);
       await page.locator('#mobile-sheet-close').click();
     }
     await page.evaluate(()=>{location.hash='banking-title';showView();setBankView('summary');});
@@ -1197,6 +1216,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.match(await card.locator('.bucket-card-label').innerText(),/Disponible según el banco/);
     assert.match(await card.locator('.bucket-card-amount').innerText(),/90\.00/);
     assert.equal(await card.locator('.bucket-registered-mini').count(),0,'Ledger comparison is not shown on main card');
+    assert.equal(await card.locator('.bucket-next-step button').isVisible(),false,'ordinary account advice is collapsed');
+    await card.locator('.bucket-card-details > summary').click();
     assert.match(await card.locator('.bucket-next-step').innerText(),/Ver consejo/);
     await card.locator('.bucket-next-step button').click();
     assert.equal(await page.locator('#simple-info-dialog').isVisible(),true);
@@ -1211,6 +1232,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
       assert.equal(await page.locator('#simple-info-content a').getAttribute('href'),'#smart-setup-section');
     }
     await page.keyboard.press('Escape');
+    await card.locator('.bucket-card-details > summary').click();
     assert.equal(await card.locator('.bucket-card-details').getAttribute('open'),null);
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
     assert.equal(await card.locator('.bucket-reserve-mini').count(),0,'No reserve progress for a zero target');
