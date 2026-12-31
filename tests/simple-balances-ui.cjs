@@ -25,6 +25,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    });
    const before=await page.evaluate(()=>JSON.stringify([state,bankData]));
    await page.locator('#home-summary').waitFor({state:'visible'});
+   assert.equal(await page.locator('#home-today-card #home-next-action').isVisible(),true,'plan and advice are together');
+   assert.equal(await page.locator('#home-today-card .home-reserve-card').isVisible(),true);
+   assert.equal(await page.locator('#home-money-section .simple-overview-grid > div').count(),2);
    assert.match(await page.locator('.simple-home-primary > strong').innerText(),/1,300\.00/);
    assert.match(await page.locator('#simple-free').innerText(),/50\.00/);
    assert.match(await page.locator('#simple-assigned').innerText(),/1,250\.00/);
@@ -90,6 +93,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts,transactions:[]}]});render();history.replaceState(null,'','#account-balances');showView();
    });
    const newBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
+   for(const id of ['bank-accounts-help','add-bucket-panel','bucket-advanced'])assert.equal(await page.locator('#account-tools-card #'+id).count(),1);
    assert.ok(await page.locator('#daily-reserve-panel').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('#bucket-distribution'))&Node.DOCUMENT_POSITION_FOLLOWING)),'plan comes before account cards');
    await page.locator('#daily-reserve-panel > summary').click();
    const todayCard=page.locator('#daily-reserve-summary .bank-today-action'),nextCard=page.locator('#daily-reserve-summary .bank-next-income');

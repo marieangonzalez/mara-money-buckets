@@ -1715,7 +1715,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     await page.evaluate(()=>{state=window.mobileAuditState;delete window.mobileAuditState;clearPrePayday();clearRedistribution();clearSpendingProtection();location.hash='inicio';render();showView();});
     await page.setViewportSize({width,height:844});
     await page.evaluate(()=>{state=initial();cloudUser=null;cloudLock();renderSettings();renderOpening();render();});
-    assert.equal(await page.locator('#home-summary').innerText(),'');
+    for(const id of ['home-money-section','home-payment-summary','home-bank-summary','home-details-section'])assert.equal(await page.locator('#'+id).innerText(),'');
+    assert.equal(await page.locator('#home-today-card').isHidden(),true);
     assert.equal(await page.locator('#home-daily-income').isHidden(),true);
     assert.equal(await page.locator('#home-diagnosis').count(),0);
     assert.equal(await page.locator('#home-next-action').isHidden(),true);
