@@ -6965,8 +6965,10 @@ async function renderBankReviewHints(rows){
    try{priorPaid=bankPaidRelated(bankPaidChoices(financial,bankDraft(item,t.transaction_id,financial),t,localDay()));}catch{}
    let earlierTransfers=[];
    try{earlierTransfers=bankEarlierTransferChoices(financial,bankDraft(item,t.transaction_id,financial),source,bankLinkCurrent,localDay());}catch{}
+   const receiptChoice=bankReceiptSource(t)&&(planning.transfers.length>0||earlierTransfers.length>0||t.personal_finance_category?.primary==='TRANSFER_IN');
+   if(receiptChoice)card.dataset.receiptChoice='yes';
    const lines=[messages[hint.kind]];
-   if(manualDeposit)lines.push('ATM/POS: verifica si fue un cobro de clientas o una transferencia propia.');
+   if(manualDeposit||receiptChoice)lines.push('Un monto igual no demuestra que sea una transferencia. Confirma si el dinero llegó de una persona o de otra cuenta tuya.');
    if(suggestBusiness)lines.push('Origen sugerido: negocio. La cuenta receptora puede ser distinta de tu cuenta de negocio. Verifica que no sea un cobro ya registrado y revisa IVU o comisiones antes de registrar.');
    if(bankAssistanceMode()!=='manual'&&planning.category)lines.push('Categoría sugerida por el banco: '+planning.category+'.');
    if(planning.paid.length)lines.push('Posible pago ya registrado en el calendario: '+planning.paid.map(b=>b.name+' ('+b.day+')').join('; ')+'. No vuelvas a marcarlo pagado sin verificar.');
@@ -6991,7 +6993,7 @@ async function renderBankReviewHints(rows){
    else if(hint.kind==='unmapped')describe('Vincular cuenta','warning');
    else if(hint.kind==='future'||hint.kind==='unsupported')describe('Revisión manual','warning');
    const shortHint={none:manualDeposit?'¿Cobro de clientas o transferencia propia? Verifica que no esté registrado.':'Mara aún no lo reconoce. Elige qué fue.',exact:'Posible coincidencia con un registro existente.',multiple:'Varias coincidencias posibles.',near:'Posible duplicado.',unmapped:'Cuenta sin vincular.',unsupported:'Revisión manual necesaria.',future:'Fecha posterior a hoy.'}[hint.kind];
-   node.textContent=priorPaid.length?'¿Ya lo marcaste pagado? Revisa el pago anterior.':earlierTransfers.length?'Puede ser dinero que ya moviste. Revísalo antes de anotarlo de nuevo.':shortHint;node.dataset.kind=hint.kind;node.hidden=false;
+   node.textContent=receiptChoice?'¿Te pagaron o moviste dinero entre tus cuentas? El monto igual no basta para saberlo.':priorPaid.length?'¿Ya lo marcaste pagado? Revisa el pago anterior.':earlierTransfers.length?'Puede ser dinero que ya moviste. Revísalo antes de anotarlo de nuevo.':shortHint;node.dataset.kind=hint.kind;node.hidden=false;
    const more=document.createElement('details');more.className='bank-evidence-details';const title=document.createElement('summary');title.textContent='Detalles de la revisión';more.append(title);
    const explanation=document.createElement('ul');for(const line of lines){const li=document.createElement('li');li.textContent=line;explanation.append(li);}more.append(explanation);node.parentElement.append(more);
    // Keep possible scheduled payments and transfers visible even when evidence is collapsed.
@@ -7072,6 +7074,7 @@ async function renderBankReviewHints(rows){
     }catch{/* ambiguous evidence retains the read-only suggestion */}
    }
    if(pairedTransfer){describe('Revisar transferencia propia');compactLegacy();}
+   if(receiptChoice)describe('¿Ingreso o transferencia?','warning');
    if(hint.kind==='exact'&&bankCanReview()&&bankAssistanceMode()!=='manual'&&!card.querySelector('[data-bank-calendar],[data-bank-transfer]')){
     const form=card.querySelector('form[data-bank-review]');
     if(form&&form.querySelector('option[value="existing"]')){
@@ -7090,21 +7093,24 @@ async function renderBankReviewHints(rows){
       const add=(kind,label)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.bankIdentify=kind;b.dataset.item=item.id;b.dataset.tx=t.transaction_id;b.textContent=label;actions.append(b);};
       if(draft.direction==='outflow'&&(!earlierTransfers.length||priorPaid.length)&&!card.querySelector('[data-bank-calendar]'))add('bill',priorPaid.length?'Revisar pago anterior':'Pago de factura');
       if(!card.querySelector('[data-bank-transfer]'))add('transfer',earlierTransfers.length?'Revisar transferencia anterior':'Transferencia');
+      if(receiptChoice&&card.dataset.inboxFresh==='true'&&bankReceiptDraftAllowed(financial,item,draft,{bankDraft,bankMatches},localDay())){
+       for(const [kind,label] of [['draft-business','Cobro de clientas'],['draft','Otro ingreso']]){const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.bankIncomeDraft=kind;b.dataset.item=item.id;b.dataset.tx=t.transaction_id;b.textContent=label;actions.append(b);}
+      }
       if(actions.childElementCount){node.after(actions);compactLegacy();}
      }
     }catch{/* unsupported, pending or unlinked movement remains a manual review */}
    }
    // Move actual controls into a single grid, preserving protected handlers.
-   const panel=card.querySelector('.bank-quick-row'),move=[...card.querySelectorAll('[data-bank-identify],[data-bank-calendar],[data-bank-transfer],[data-bank-existing],[data-bank-manual-sale]')];
+   const panel=card.querySelector('.bank-quick-row'),move=[...card.querySelectorAll('[data-bank-identify],[data-bank-calendar],[data-bank-transfer],[data-bank-existing],[data-bank-manual-sale],[data-bank-income-draft]')];
    if(panel||move.length){
     const wrap=document.createElement('div');wrap.className='bank-classification';
     const heading=document.createElement('p');heading.className='bank-classification-heading';heading.textContent='¿Qué fue este movimiento?';
     const grid=document.createElement('div');grid.className='bank-classification-grid';grid.setAttribute('role','group');grid.setAttribute('aria-label','Tipo de movimiento');
     wrap.append(heading,grid);node.after(wrap);
-    const recommended=priorPaid.length?'paid':card.querySelector('[data-bank-calendar]')||phonePayment?'bill':earlierTransfers.length||pairedTransfer||planning.transfers.length||['TRANSFER_IN','TRANSFER_OUT'].includes(t.personal_finance_category?.primary)?'transfer':hint.kind==='exact'?'existing':'';
+    const recommended=receiptChoice?'':priorPaid.length?'paid':card.querySelector('[data-bank-calendar]')||phonePayment?'bill':earlierTransfers.length||pairedTransfer||planning.transfers.length||['TRANSFER_IN','TRANSFER_OUT'].includes(t.personal_finance_category?.primary)?'transfer':hint.kind==='exact'?'existing':'';
     if(priorPaid.length||earlierTransfers.length)card.dataset.reviewHistorical='yes';
     for(const button of move){
-     const key=button.hasAttribute('data-bank-calendar')||button.dataset.bankIdentify==='bill'?(priorPaid.length?'paid':'bill'):button.hasAttribute('data-bank-transfer')||button.dataset.bankIdentify==='transfer'?'transfer':button.hasAttribute('data-bank-existing')?'existing':'sale';
+     const key=button.hasAttribute('data-bank-income-draft')?'receipt':button.hasAttribute('data-bank-calendar')||button.dataset.bankIdentify==='bill'?(priorPaid.length?'paid':'bill'):button.hasAttribute('data-bank-transfer')||button.dataset.bankIdentify==='transfer'?'transfer':button.hasAttribute('data-bank-existing')?'existing':'sale';
      if(key==='transfer'&&!button.textContent.includes('reparto')&&!earlierTransfers.length)button.textContent='Transferencia';
      if(key==='existing')button.textContent='Ya lo anoté';
      if(key==='sale')button.textContent='Cobro de clientas (sin IVU)';
@@ -7617,7 +7623,7 @@ function renderBankSimpleInbox(){
   const fresh=card.dataset.inboxFresh==='true';
   if(card.dataset.inboxFresh==='false'){const intent=card.querySelector('.bank-row-intent');if(!intent.textContent.includes('Movimientos por actualizar'))intent.textContent=(intent.textContent?intent.textContent+' · ':'')+'Movimientos por actualizar';intent.dataset.tone='warning';intent.hidden=false;}
   let key='questions';
-  if(fresh&&(card.dataset.reviewHistorical==='yes'||card.querySelector('[data-bank-calendar],[data-bank-transfer],[data-bank-existing]')))key='matches';
+  if(fresh&&card.dataset.receiptChoice!=='yes'&&(card.dataset.reviewHistorical==='yes'||card.querySelector('[data-bank-calendar],[data-bank-transfer],[data-bank-existing]')))key='matches';
   else if(fresh&&bankLearningEnabled()&&bankCanQuick()&&panel?.dataset.suggestedKind)key='suggestions';
   if(card.parentElement!==nodes[key])nodes[key].append(card);
  }
@@ -7826,6 +7832,16 @@ function bankManualPaymentPlan(data,draft,matches,billId,settle,today){
 }
 // A later bank entry can be the missing side of a transfer already recorded.
 // Only a still-valid, opposite bank link is evidence; never infer from amount alone.
+function bankReceiptSource(t){
+ return t?.amount<0&&[t.name,t.merchant_name].some(n=>/\b(?:ath\s*)?movil\b|\bathm\b|\bglossgenius\b|^atm\s*\/\s*pos$/i.test(bankSearchText(n)));
+}
+function bankReceiptDraftAllowed(data,item,draft,helpers,today){
+ const t=item.transactions.find(x=>x.transaction_id===draft.transactionId);
+ if(!bankReceiptSource(t)||draft.direction!=='inflow'||draft.day>today||!bankManualOwn(data,draft.account)||helpers.bankMatches(draft,data).length)return false;
+ // User-attested income may be distinct from a same-amount transfer on another
+ // date. Never override evidence of an existing incoming payment or exact link.
+ return !helpers.bankDraft(item,draft.transactionId,{...data,manualTransfers:[]}).possibleDuplicate;
+}
 function bankEarlierTransferChoices(data,draft,bank,linkCurrent,today){
  if(!bankManualOwn(data,draft.account)||draft.day>today)return [];
  const rows=bank.items.flatMap(i=>(i.transactions||[]).map(t=>({i,t})));
@@ -8043,8 +8059,15 @@ el('bank-review').addEventListener('click',event=>{
   if(field&&[...field.options].some(o=>o.value===type.dataset.bankQuickType)){field.value=field.value===type.dataset.bankQuickType?'':type.dataset.bankQuickType;updateBankQuickToolbar();}
   return;
  }
- const alternate=event.target.closest('[data-bank-identify],[data-bank-calendar],[data-bank-transfer],[data-bank-existing],[data-bank-manual-sale]');
+ const alternate=event.target.closest('[data-bank-identify],[data-bank-calendar],[data-bank-transfer],[data-bank-existing],[data-bank-manual-sale],[data-bank-income-draft]');
  if(alternate&&bankCanReview()&&!bankBusy){const field=alternate.closest('.bank-classification')?.querySelector('.bank-quick-kind');if(field?.value){field.value='';updateBankQuickToolbar();}}
+ const incomeDraft=event.target.closest('[data-bank-income-draft]');
+ if(incomeDraft){
+  if(!bankCanReview()||bankBusy||!incomeDraft.isConnected)return;
+  const form=incomeDraft.closest('.bank-transaction')?.querySelector('form[data-bank-review]');
+  if(form&&form.dataset.bankReview===incomeDraft.dataset.tx&&form.dataset.item===incomeDraft.dataset.item){form.elements.kind.value=incomeDraft.dataset.bankIncomeDraft;form.dataset.explicitReceipt='yes';form.requestSubmit();}
+  return;
+ }
  const identify=event.target.closest('[data-bank-identify]');if(identify){void openBankIdentify(identify);return;}
  const remember=event.target.closest('.bank-quick-rule-save');if(remember){rememberBankRule(remember.closest('.bank-quick-row'));return;}
  const suggestion=event.target.closest('.bank-quick-suggestion');if(suggestion){applyBankLearnedSuggestion(suggestion.closest('.bank-quick-row'));updateBankQuickToolbar();return;}
@@ -8109,14 +8132,17 @@ el('bank-review').addEventListener('submit',event=>{
  void bankTask(async()=>{
   if(!ready||!cloudUser||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('Guarda o resuelve tus cambios pendientes antes de revisar.');
   const fields=new FormData(form);
-  const kind=fields.get('kind');
+  const kind=fields.get('kind'),explicitReceipt=form.dataset.explicitReceipt==='yes';delete form.dataset.explicitReceipt;
   if(['draft','draft-business','draft-ivu','draft-shared','draft-transfer'].includes(kind)){
    const owner=cloudUser.id,epoch=cloudEpoch;
    const {bankDraft,bankMatches,bankLinkCurrent}=await import('./bank-reconciliation-draft.mjs');
    if(!ready||cloudUser?.id!==owner||cloudEpoch!==epoch||cloudWriting||cloudPending||cloudInFlight||cloudFailed||cloudConflict)throw Error('La sesión o los datos cambiaron. Vuelve a revisar.');
    const item=bankData.items.find(i=>i.id===form.dataset.item);
    const draft=bankDraft(item,form.dataset.bankReview,state);
-   if(draft.possibleDuplicate||bankEarlierTransferChoices(state,draft,bankData,bankLinkCurrent,localDay()).length)throw Error('Posible movimiento duplicado. Comprueba el historial antes de registrar.');
+   if(explicitReceipt){
+    if(!['draft','draft-business'].includes(kind)||!bankCanReview()||bankConnectionStale(item)||!bankStampFresh(bankTransactionStamp(item))||!bankReceiptDraftAllowed(state,item,draft,{bankDraft,bankMatches},localDay()))throw Error('Hay un registro parecido o datos sin actualizar. Revisa antes de anotar otro ingreso.');
+    if(bankDraftTicket?.owner===cloudUser.id&&bankDraftTicket.epoch===cloudEpoch)throw Error('Termina o cierra la revisión anterior antes de preparar otro ingreso.');
+   }else if(draft.possibleDuplicate||bankEarlierTransferChoices(state,draft,bankData,bankLinkCurrent,localDay()).length)throw Error('Posible movimiento duplicado. Comprueba el historial antes de registrar.');
    if(draft.day>localDay())throw Error('La fecha bancaria es posterior a hoy.');
    const incoming=draft.direction==='inflow',managed=isManaged(state,draft.account),ivu=isIvu(state,draft.account);
    const retainTicket=()=>{bankDraftTicket={owner,epoch,draft,bankMatches};refreshBankDraft();};
@@ -8150,7 +8176,7 @@ el('bank-review').addEventListener('submit',event=>{
    if(managed|| (ivu&&!(kind==='draft-ivu'&&!incoming)))throw Error('Esta cuenta requiere clasificación especializada.');
    if(kind==='draft-ivu'&&incoming&&!activeIndices().some(i=>isIvu(state,i)))throw Error('Configura una cuenta dedicada al IVU primero.');
    if(kind==='draft-ivu'&&!incoming&&!ivu)throw Error('La remesa de IVU debe salir de la cuenta dedicada. No se clasificará automáticamente un gasto ordinario.');
-   if(!confirm((incoming?'¿Es un ingreso propio recibido, no una transferencia, préstamo ni reembolso?':'¿Es un gasto real, no una transferencia ni pago de tarjeta ya contabilizado?')+' Se rellenará un formulario sin registrar nada ni conciliar automáticamente. Después de guardar y verificar el movimiento, vuelve a esta sección y marca Ya existe.'))return;
+   if(!confirm(explicitReceipt?(kind==='draft-business'?'¿Confirmas que fue un pago de una clienta?':'¿Confirmas que fue dinero nuevo recibido de otra persona?')+' No es una transferencia entre tus cuentas ni un ingreso ya anotado. Mara preparará el registro para que revises y confirmes el reparto.':(incoming?'¿Es un ingreso propio recibido, no una transferencia, préstamo ni reembolso?':'¿Es un gasto real, no una transferencia ni pago de tarjeta ya contabilizado?')+' Se rellenará un formulario sin registrar nada ni conciliar automáticamente. Después de guardar y verificar el movimiento, vuelve a esta sección y marca Ya existe.'))return;
    const target=el(incoming?'entry':'expense');
    const amountField=el(incoming?'amount':'expense-amount');
    if(amountField.value&&!confirm('El formulario contiene un importe. ¿Reemplazar el borrador del formulario?'))return;
@@ -8194,6 +8220,7 @@ el('bank-review').addEventListener('submit',event=>{
    const bankOwner=cloudUser.id;
    if(result.money_changed)await cloudLoad(cloudUser,null);
    if(!ready || cloudUser?.id!==bankOwner)return;
+   if(fields.get('kind')==='link_existing'&&bankDraftTicket?.owner===bankOwner&&bankDraftTicket.draft.itemId===form.dataset.item&&bankDraftTicket.draft.transactionId===form.dataset.bankReview){bankDraftTicket=null;refreshBankDraft();}
    renderBank(result);
   } finally {bankReviewWriting=false;}
  });

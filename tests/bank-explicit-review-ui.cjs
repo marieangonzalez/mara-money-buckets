@@ -129,6 +129,35 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.equal(await page.locator('[data-tx="pending"][data-bank-identify]').count(),0);
    assert.equal(await page.locator('[data-tx="posted-new"][data-bank-identify="bill"]').count(),1);
    assert.deepEqual(await page.evaluate(()=>[window.saves,window.links,state.manualTransfers.length,state.entries.length,state.expenses.length]),[2,3,3,0,1]);
+   // The same amount on two bank accounts is not proof of a transfer. ATH Móvil
+   // received from a client remains individually classifiable as new income.
+   await page.evaluate(()=>{const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions=[{transaction_id:'ath-receipt',account_id:'account-0',amount:-60,name:'ATH Móvil',date:localDay(),iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_IN'}},{transaction_id:'unrelated-debit',account_id:'account-3',amount:60,name:'Transferencia',date:localDay(),iso_currency_code:'USD',pending:false,personal_finance_category:{primary:'TRANSFER_OUT'}}];renderBank(doc);history.replaceState(null,'','#bank-review');showView();refreshBankDraft();});
+   const sale=page.locator('[data-tx="ath-receipt"][data-bank-income-draft="draft-business"]');
+   await sale.waitFor({state:'attached'});
+   const receiptRow=page.locator('.bank-transaction').filter({has:sale});
+   const group=page.locator('.bank-inbox-group').filter({has:receiptRow});
+   if(await group.count()&&await group.getAttribute('open')===null)await group.locator(':scope > summary').click();
+   if(await receiptRow.getAttribute('open')===null)await receiptRow.locator(':scope > summary').click();
+   assert.match(await receiptRow.locator('.bank-row-intent').innerText(),/Ingreso o transferencia/);
+   assert.equal(await receiptRow.locator('[data-recommended="true"]').count(),0,'no preference based only on equal amount');
+   assert.equal(await receiptRow.locator('[data-bank-income-draft="draft"]').count(),1,'personal income also available');
+   assert.equal(await receiptRow.locator('[data-bank-transfer],[data-bank-identify="transfer"]').count(),1);
+   const bankBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
+   page.once('dialog',d=>{assert.match(d.message(),/pago de una clienta/);return d.dismiss();});await sale.click();await page.waitForFunction(()=>!bankBusy);
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),bankBefore,'cancellation never records a payment');
+   page.once('dialog',d=>d.accept());await sale.click();await page.waitForFunction(()=>!bankBusy&&location.hash==='#income');
+   assert.deepEqual(await page.evaluate(()=>[el('amount').value,el('source').value,el('business-sale').checked,state.entries.length,state.manualTransfers.length]),['60.00','0',true,0,3]);
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),bankBefore,'preparation does not change records or bank balances');
+   await page.evaluate(()=>{el('income-allocation').value='split';renderPreview();});
+   await page.locator('#save-entry').click();
+   await page.waitForFunction(()=>state.entries.length===1);
+   assert.deepEqual(await page.evaluate(()=>[state.entries[0].amount,state.entries[0].source,state.entries[0].businessSale,state.manualTransfers.length,bankData.items[0].accounts[0].balances.available]),[6000,0,true,3,500]);
+   await page.evaluate(()=>{renderBank(bankData);history.replaceState(null,'','#bank-review');showView();refreshBankDraft();});
+   const existing=page.locator('[data-bank-existing="ath-receipt"]');await existing.waitFor({state:'attached'});
+   const row=page.locator('.bank-transaction').filter({has:existing});const g=page.locator('.bank-inbox-group').filter({has:row});
+   if(await g.count()&&await g.getAttribute('open')===null)await g.locator(':scope > summary').click();if(await row.getAttribute('open')===null)await row.locator(':scope > summary').click();
+   page.once('dialog',d=>d.accept());await existing.click();await page.waitForFunction(()=>!bankBusy&&window.links===4);
+   assert.deepEqual(await page.evaluate(()=>[state.entries.length,state.manualTransfers.length,bankData.items[0].transactions.find(t=>t.transaction_id==='ath-receipt').reconciliation.kind,bankData.items[0].transactions.find(t=>t.transaction_id==='unrelated-debit').reconciliation??null]),[1,3,'income',null]);
    await page.waitForFunction(()=>!el('bank-identify-summary').textContent);
    assert.equal(await page.locator('#bank-identify-bill option').count(),1,'closed dialog clears account information');
    assert.deepEqual(errors,[]);
