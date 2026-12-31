@@ -65,7 +65,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.match(await page.locator('[data-bucket-index="0"] .bucket-card-label').innerText(),/Último disponible informado/);
    assert.match(await page.locator('[data-bucket-index="0"] .bucket-card-amount').innerText(),/500\.00/);
    // Bank says $600 available but only $80 actual, and $140 is already committed.
-   // Show $0 to move now, why, and specific priorities for money not yet received.
+   // Use verified available cash, keep the full buffer, and list both existing and new transfers.
    await page.evaluate(()=>{
     const day=localDay(),d=extendAccounts(initial(),['Negocio ejemplo','Responsabilidades ejemplo','Personal ejemplo']);
     d.rates=[3300,4200,2500];d.opening=[0,0,0];
@@ -78,14 +78,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    const newBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
    await page.locator('#daily-reserve-panel > summary').click();
    const todayCard=page.locator('#daily-reserve-summary .bank-today-action'),nextCard=page.locator('#daily-reserve-summary .bank-next-income');
-   assert.match(await todayCard.innerText(),/no muevas.*\$0/);assert.match(await todayCard.innerText(),/80\.00.*600\.00/);assert.match(await todayCard.innerText(),/140\.00.*pendientes/);
-   assert.match(await nextCard.locator('li').nth(0).innerText(),/60\.00.*Negocio ejemplo/);assert.match(await nextCard.locator('li').nth(1).innerText(),/150\.00.*Responsabilidades ejemplo/);
+   assert.match(await todayCard.innerText(),/Transferencias nuevas:.*60\.00/);assert.match(await todayCard.innerText(),/600\.00.*80\.00/);assert.match(await todayCard.innerText(),/140\.00/);
+   assert.match(await todayCard.innerText(),/Negocio ejemplo.*Responsabilidades ejemplo.*60\.00/);
+   assert.match(await todayCard.innerText(),/Negocio ejemplo.*Personal ejemplo.*140\.00/);
+   assert.match(await nextCard.locator('li').nth(0).innerText(),/90\.00.*Responsabilidades ejemplo/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),newBefore,'next income plan never records money');
    // Identifying a suspected bill points to that specific account and names the debit.
    await page.evaluate(()=>{const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions=[{transaction_id:'possible-paid',account_id:'acct1',name:'Cargo ejemplo',amount:150,date:localDay(),iso_currency_code:'USD',pending:false}];renderBank(doc);});
    assert.match(await todayCard.innerText(),/Cargo ejemplo.*150\.00.*Pago ejemplo/);
-   assert.equal(await todayCard.locator('a').getAttribute('href'),'#bank-review/bucket/1');
+   assert.equal(await todayCard.locator('a[href="#bank-review/bucket/1"]').count(),1);
+   // A dated reserve called a fund is replenished gradually rather than treated as a bill today.
+   await page.evaluate(()=>{const day=localDay(),due=shiftBillDay(day,56);state=validate({...state,smartFinance:{...state.smartFinance,rules:state.smartFinance.rules.map(r=>({...r,target:null}))},bills:[...state.bills,{id:'materials-fund',name:'Reserva materiales ejemplo',category:'Negocio y materiales',amount:40000,account:0,due,frequency:'once',anchor:Number(due.slice(8)),lastPaid:null}]});const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions=[];renderBank(doc);render();});
+   const funds=todayCard.locator('details').filter({hasText:'Fondos para más adelante'});await funds.locator('summary').click();assert.match(await funds.innerText(),/400\.00.*50\.00 esta semana/);
+   assert.match(await todayCard.innerText(),/Necesitas guardar:.*150\.00/);
    assert.equal(await page.evaluate(()=>window.bankRequests),0);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS: '+width+'px initial dashboard, shortcuts, virtual reserve and stale/manual payment evidence');

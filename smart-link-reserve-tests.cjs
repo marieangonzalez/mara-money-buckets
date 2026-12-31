@@ -237,21 +237,35 @@ async function reset(){
  check(!bankPlan(planData,planDash,possiblePaid).moves.length,'potential payment remains review only');
  const candidate=bankPlan(planData,planDash,possiblePaid).paymentCandidates[0];equal([candidate.account,candidate.amount,candidate.due,candidate.bankDay],[1,30000,day,day],'specific blocker describes actual debit and pending bill');
  const coveredReview={...possiblePaid,items:[{...possiblePaid.items[0],accounts:possiblePaid.items[0].accounts.map(a=>a.bucket===1?{...a,balances:{...a.balances,current:1000,available:1000}}:a)}]};
- const unrelated=bankPlan(planData,planDash,coveredReview);equal(unrelated.status,'proposal','fully funded possible payment does not block unrelated verified transfer');check(unrelated.moves.every(m=>m.source!==1&&m.destination!==1),'every dollar for the suspected bill account stays untouched');
+ const unrelated=bankPlan(planData,planDash,coveredReview);equal(unrelated.status,'proposal','fully funded possible payment does not block unrelated verified transfer');check(unrelated.moves.every(m=>m.destination!==1&&m.sourceAfter>=m.sourceFloor),'the full reserve remains untouched, even for a suspected bill');
  // Example: current bank balance is much lower than available, and pending transfers already use it.
  const shortData={...planData,bills:[bill('soon',1,15000,'2026-12-19'),bill('rent',0,10000,'2026-12-20')],smartFinance:{rules:planData.smartFinance.rules.map(r=>({...r,target:r.account===0?40000:0}))}};
  const shortDash={...planDash,accounts:planDash.accounts.map(r=>({...r,target:r.account===0?40000:0,required:r.account===0?10000:r.account===1?15000:0,pendingIn:0,pendingOut:r.account===0?14000:0}))};
  const shortBank={...planBank,items:[{...planBank.items[0],accounts:planBank.items[0].accounts.map(a=>({...a,balances:{...a.balances,current:a.bucket===0?80:0,available:a.bucket===0?600:0}}))}]};
- const shortPlan=bankPlan(shortData,shortDash,shortBank);equal([shortPlan.status,shortPlan.proposed,shortPlan.details.get(0).bankBasis,shortPlan.details.get(0).balance],['insufficient',0,8000,-6000],'do not use available amount above actual or forget outgoing commitments');
+ const availablePlan=bankPlan(shortData,shortDash,shortBank);equal([availablePlan.status,availablePlan.proposed,availablePlan.details.get(0).bankBasis,availablePlan.details.get(0).balance],['proposal',6000,60000,46000],'available is the withdrawable bank amount; subtract already planned outgoing only once');
+ equal(availablePlan.moves.map(m=>[m.source,m.destination,m.amount,m.sourceAfter]),[[0,1,6000,40000]],'exact surplus transfer preserves the entire configured reserve');
+ const trulyShortBank={...shortBank,items:[{...shortBank.items[0],accounts:shortBank.items[0].accounts.map(a=>a.bucket===0?{...a,balances:{...a.balances,current:600,available:80}}:a)}]};
+ const shortPlan=bankPlan(shortData,shortDash,trulyShortBank);equal([shortPlan.status,shortPlan.proposed,shortPlan.details.get(0).bankBasis,shortPlan.details.get(0).balance],['insufficient',0,8000,-6000],'lower available balance and outgoing commitments still protect cash');
  context.shortPlan=shortPlan;const next=run('bankNextIncomeSteps(planData,day,planDash,shortPlan)');
  equal(next.steps.slice(0,2).map(x=>[x.account,x.amount,x.due]),[[0,6000,null],[1,15000,'2026-12-19']],'next received cash fills already committed source and earliest due responsibility before later reserves');
  check(next.steps.every(x=>x.account!==4),'no IVU or third-party funds used');
  equal(next.steps.slice(2).map(x=>[x.account,x.amount,x.due]),[[0,10000,'2026-12-20'],[0,30000,null]],'bill amount and optional reserve are separate steps');
  check(!run("bankNextIncomeSteps(planData,day,planDash,{...shortPlan,status:'verify'})"),'unverified bank data cannot yield a concrete future allocation');
+ const materialData={...shortData,bills:[...shortData.bills,{...bill('material',0,40000,'2027-02-12'),name:'Reserva materiales ejemplo'}],smartFinance:{rules:shortData.smartFinance.rules.map(r=>({...r,target:null}))}};
+ const materialDash={...shortDash,accounts:shortDash.accounts.map(r=>({...r,target:null}))};
+ const pacePlan=bankPlan(materialData,materialDash,shortBank);
+ equal(pacePlan.pacedReserves.map(p=>[p.amount,p.weekly,p.floor]),[[40000,5000,5000]],'eight-week dated reserve sets aside only one weekly installment before the purchase');
+ equal(pacePlan.details.get(0).required,15000,'current rent and weekly material savings are separate from the full future target');
+ const materialWithBalance={...materialData,subBuckets:[{id:'already-held',account:0,name:'Reserva materiales ejemplo',target:40000,reserved:10000,priority:50,bill:'material'}]};
+ const heldDash={...materialDash,accounts:materialDash.accounts.map(r=>r.account===0?{...r,required:r.required+10000}:r)};
+ const heldPlan=bankPlan(materialWithBalance,heldDash,shortBank);equal([heldPlan.pacedReserves[0].held,heldPlan.pacedReserves[0].weekly,heldPlan.details.get(0).required],[10000,3750,23750],'existing reserve stays protected; only plan the remaining weekly contribution');
  const ignoredPaid={...possiblePaid,items:[{...possiblePaid.items[0],transactions:possiblePaid.items[0].transactions.map(t=>({...t,decision:'ignore'}))}]};
  equal(bankPlan(planData,planDash,ignoredPaid).status,'proposal','reviewed unrelated debit does not block plan');
  const stalePaid={...possiblePaid,items:[{...possiblePaid.items[0],transactions_synced_at:'2026-12-01T14:00:00Z'}]};
  equal(bankPlan(planData,planDash,stalePaid).status,'proposal','stale transaction does not assert a recent candidate');
+ const historicalData={...planData,bills:[{...planData.bills[0],due:'2026-12-22'}],billHistory:[{id:'due',due:'2026-12-15',day:'2026-12-17',account:1,amount:30000}]};
+ const historical=bankPlan(historicalData,planDash,possiblePaid);equal(historical.status,'proposal','a debit closer to the already recorded prior installment does not block the next bill');
+ check(!historical.paymentCandidates.length&&historical.details.get(1).required>=30000,'the upcoming bill remains fully in the reserve; nothing marked paid');
 
  const highSavings={...planData,smartFinance:{rules:planData.smartFinance.rules.map(r=>r.account===3?{...r,priority:100}:r)},bills:[bill('urgent',1,80000,day)]};
  const urgentDash={...planDash,accounts:planDash.accounts.map(a=>a.account===1?{...a,required:80000,pendingIn:0}:a)};
