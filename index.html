@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff5fb">
+<meta name="theme-color" content="#f7f6f2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="images/app-icon.svg">
 <link rel="apple-touch-icon" href="images/app-icon-180.png">
@@ -777,6 +777,39 @@ body.assessment-dashboard .bucket-card .bucket-recorded-details{margin-bottom:9p
 body.assessment-dashboard .bucket-card .bucket-detail-box .bucket-detail-list{font-size:.8rem;margin:0}
 body.assessment-dashboard .bucket-card .bucket-detail-box .bucket-detail-list dt{font-weight:400}
 @media(max-width:350px){body.assessment-dashboard :is(.plan-metric,.bucket-detail-metric){padding:8px 6px}body.assessment-dashboard .plan-route{padding:8px 6px;gap:5px}}
+</style>
+<style id="mara-calm-login">
+body.assessment-dashboard.cloud-locked{background:#f7f6f2;color:#29332e;min-height:100dvh;display:flex;flex-direction:column}
+body.assessment-dashboard.cloud-locked .assessment-header{background:transparent!important;border:0!important;padding:22px 16px 8px;text-align:center;box-shadow:none!important}
+body.assessment-dashboard.cloud-locked .assessment-header h1{font:700 1.45rem/1.3 Quicksand,system-ui,sans-serif;color:#34584b;margin:0;letter-spacing:-.02em}
+body.assessment-dashboard.cloud-locked .assessment-header #header-tagline{display:none}
+body.assessment-dashboard.cloud-locked .dashboard-main{display:flex;flex-direction:column;gap:14px;width:min(100%,460px);max-width:460px;margin:10px auto 0;padding:0 18px 20px;flex:1 0 auto}
+body.assessment-dashboard.cloud-locked #inicio{max-width:none;width:100%;margin:0;padding:0}
+body.assessment-dashboard.cloud-locked .smart-public-hero{display:block;margin:0;padding:16px 4px 4px;background:transparent;border:0;border-radius:0;box-shadow:none;text-align:center}
+body.assessment-dashboard.cloud-locked .smart-public-hero .hero-content{display:grid;justify-items:center;gap:9px}
+body.assessment-dashboard.cloud-locked .login-welcome-mark{display:grid;place-items:center;width:64px;height:64px;background:#e6eee5;border:1px solid #dce6dc;border-radius:18px;color:#34584b;margin:0 0 6px}
+body.assessment-dashboard.cloud-locked .smart-public-hero h2{font:700 clamp(1.65rem,6.5vw,2rem)/1.15 var(--body-font);color:#29332e;margin:0;letter-spacing:-.025em}
+body.assessment-dashboard.cloud-locked .smart-public-hero p{font:400 .91rem/1.4 var(--body-font);color:#625f59;margin:0;text-align:center}
+body.assessment-dashboard.cloud-locked #cloud-access{background:#fff;border:1px solid #e4e2d9!important;border-radius:16px;padding:22px 18px;box-shadow:0 6px 24px #29332e08;min-width:0;width:100%}
+body.assessment-dashboard.cloud-locked #cloud-title{display:block;text-align:left;margin:0 0 7px;padding:0;background:transparent;border:0;box-shadow:none;filter:none;font:650 1.13rem/1.3 var(--body-font);color:#29332e;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+body.assessment-dashboard.cloud-locked #cloud-state{font:400 .83rem/1.45 var(--body-font);color:#625f59;margin:0 0 12px;overflow-wrap:anywhere}
+body.assessment-dashboard.cloud-locked #cloud-state.error{background:#f9f3e7;color:#79582e;padding:9px 10px;border-radius:8px}
+body.assessment-dashboard.cloud-locked #cloud-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:0;min-width:0}
+body.assessment-dashboard.cloud-locked #cloud-form label{display:grid;gap:6px;font:600 .85rem/1.35 var(--body-font);color:#29332e;margin:0;text-align:left;min-width:0}
+body.assessment-dashboard.cloud-locked #cloud-form input{width:100%;min-width:0;max-width:100%;height:48px;padding:10px 12px;font:400 16px/1.35 var(--body-font);border:1px solid #d8d9d1;background:#fcfcfa;border-radius:9px;color:#29332e;box-shadow:none}
+body.assessment-dashboard.cloud-locked #cloud-form input:focus{outline:2px solid #34584b;outline-offset:1px;border-color:#34584b}
+body.assessment-dashboard.cloud-locked #cloud-form button,body.assessment-dashboard.cloud-locked #cloud-load-retry{min-height:48px;width:100%;margin:0;border-radius:9px;font:600 .95rem/1.35 var(--body-font);text-align:center}
+body.assessment-dashboard.cloud-locked #cloud-signin{background:#34584b;color:#fff;border:1px solid #34584b}
+body.assessment-dashboard.cloud-locked #cloud-signup,body.assessment-dashboard.cloud-locked #cloud-load-retry{color:#34584b;background:#fff;border:1px solid #dce6dc;box-shadow:none}
+body.assessment-dashboard.cloud-locked .login-help{background:transparent;border:0;border-top:1px solid #e4e2d9;border-radius:0;box-shadow:none;margin:16px 0 0;padding:0}
+body.assessment-dashboard.cloud-locked .login-help>summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:8px;font-size:.8rem;font-weight:500;color:#34584b;cursor:pointer}
+body.assessment-dashboard.cloud-locked .login-help>summary::after{content:'+'}
+body.assessment-dashboard.cloud-locked .login-help[open]>summary::after{content:'−'}
+body.assessment-dashboard.cloud-locked .login-help p{font-size:.8rem;line-height:1.4;color:#625f59;margin:0 0 4px}
+body.assessment-dashboard.cloud-locked .assessment-footer{background:transparent;color:#625f59;padding:8px 12px 18px;box-shadow:none}
+body.assessment-dashboard.cloud-locked .assessment-footer p{font-size:.68rem;line-height:1.4;font-weight:400;margin:2px 0}
+body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:none}
+@media(max-width:350px){body.assessment-dashboard.cloud-locked .dashboard-main{padding-inline:12px}body.assessment-dashboard.cloud-locked #cloud-access{padding:18px 14px}}
 </style></head>
 <body class="assessment-home assessment-dashboard">
 <a class="skip-link" href="#cloud-title">Saltar al contenido principal</a>
@@ -819,7 +852,7 @@ body.assessment-dashboard .bucket-card .bucket-detail-box .bucket-detail-list dt
 <dialog id="future-practice-modal" aria-labelledby="future-practice-title" aria-describedby="future-practice-description"><div class="practice-heading"><h2 id="future-practice-title">Prepárate para tu próximo pago</h2><button type="button" id="future-practice-close" class="secondary" aria-label="Cerrar práctica">×</button></div><p id="future-practice-description">Imagina una factura que debes pagar en una fecha específica. Descubre cuánto separar en cada aportación sin esperar al último día. Este ejercicio no cambia tus cuentas.</p><div class="practice-fields"><label>Importe de la factura ($)<input id="future-practice-amount" type="number" inputmode="decimal" min=".01" max="1000000" step=".01" value="300"></label><label>Dinero que ya reservaste ($)<input id="future-practice-reserved" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="60"></label><label>Fecha de vencimiento<input id="future-practice-due" type="date"></label><label>Fecha de tu próxima aportación<input id="future-practice-start" type="date"></label><label>¿Cada cuánto puedes separar dinero?<select id="future-practice-frequency"><option value="1">Cada día</option><option value="7" selected>Cada semana</option><option value="14">Cada 14 días</option></select></label><label class="future-practice-check"><input id="future-practice-include-due" type="checkbox"> Puedo aportar el mismo día del vencimiento antes de pagar la factura</label></div><p id="future-practice-error" role="status" hidden>Introduce una factura mayor que $0, cantidades hasta $1,000,000 y fechas válidas desde hoy.</p><div id="future-practice-result" aria-live="polite"><dl class="practice-breakdown"><div><dt>Te falta reservar</dt><dd id="future-practice-remaining"></dd></div><div><dt>Aportaciones disponibles antes del pago</dt><dd id="future-practice-count"></dd></div><div><dt>Separa en cada aportación</dt><dd id="future-practice-payment"></dd></div><div><dt>Última aportación disponible</dt><dd id="future-practice-last"></dd></div></dl><progress id="future-practice-progress" max="100" value="0" aria-label="Progreso de la reserva para la factura"></progress><p id="future-practice-feedback"></p><p class="muted">El cálculo utiliza fechas completas y redondea hacia arriba al centavo. La última aportación necesaria puede ser menor. Solo incluye aportaciones que realmente puedas realizar; no supone ingresos futuros garantizados.</p></div><div class="practice-actions"><button type="button" id="future-practice-reset" class="secondary">Reiniciar ejemplo</button><button type="button" id="future-practice-done">Terminar práctica</button></div></dialog>
 <main class="dashboard-main">
 <section id="inicio" class="assessment-main smart-home" tabindex="-1">
-<section class="assessment-hero smart-public-hero"><div class="hero-content"><h2>Anticipa. Organiza. Protege. Crece.</h2><p>Planifica tus responsabilidades antes de gastar y construye estabilidad financiera.</p></div><div class="hero-visual"><img alt="" class="hero-image" height="400" src="images/finanzas.png" width="400"/></div></section>
+<section class="assessment-hero smart-public-hero"><div class="hero-content"><span class="login-welcome-mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 25c0-8 7-14 13-14s13 6 13 14-6 13-13 13-13-5-13-13Z"/><path d="m18 25 4 4 8-10"/></svg></span><h2>Tu dinero, en calma.</h2><p>Organiza tus finanzas a tu ritmo.</p></div></section>
 <section id="home-overview" class="home-overview smart-overview" aria-labelledby="smart-home-title">
 <div class="smart-heading"><div><h2 id="smart-home-title">Mi dinero</h2><p id="smart-home-date" class="smart-muted"></p></div></div>
 <div id="home-summary"><div id="home-money-section"></div><section id="home-today-card" aria-labelledby="home-today-title" hidden><h3 id="home-today-title" class="group-heading">Tu plan de hoy</h3><div id="home-payment-summary"></div><div id="home-bank-summary"></div><section id="home-next-action" class="smart-panel preventive-next-action" hidden><button type="button" id="home-advice-open" aria-haspopup="dialog"><span id="home-advice-label">Tu próximo paso</span><span class="simple-chevron" aria-hidden="true">›</span></button></section></section><div id="home-details-section"></div></div><dialog id="home-advice-dialog" class="simple-dialog" aria-labelledby="home-next-action-title"><div class="simple-dialog-head"><h2 id="home-next-action-title">Alertas y sugerencias</h2><button type="button" class="secondary" data-simple-close aria-label="Cerrar sugerencia">×</button></div><div id="home-next-action-content"></div><details class="smart-panel" id="home-alerts"><summary id="home-insights-title">Revisiones y detalles <span id="home-alert-count"></span></summary><div id="smart-home-insights"></div></details></dialog>
@@ -827,18 +860,18 @@ body.assessment-dashboard .bucket-card .bucket-detail-box .bucket-detail-list dt
 </section>
 </section>
 <section id="cloud-access" aria-labelledby="cloud-title">
-<h2 id="cloud-title" tabindex="-1">Mi cuenta</h2>
+<h2 id="cloud-title" tabindex="-1">Accede a tu cuenta</h2>
 <p id="cloud-state" class="cloud-message" role="status" aria-live="polite">Conectando con tu cuenta…</p>
 <button type="button" class="secondary" id="cloud-load-retry" hidden>Reintentar carga</button>
 <div id="cloud-login">
-  <p class="muted">Inicia sesión para recuperar tus datos desde la nube. Si todavía no tienes una cuenta, créala con tu correo electrónico.</p>
+  
   <form id="cloud-form">
     <label>Correo electrónico <input id="cloud-email" type="email" autocomplete="email" required></label>
     <label>Contraseña <input id="cloud-password" type="password" autocomplete="current-password" minlength="6" required></label>
     <button type="submit" id="cloud-signin">Iniciar sesión</button>
     <button type="button" class="secondary" id="cloud-signup">Crear cuenta</button>
   </form>
-  <p class="muted">Si confirmas tu correo por email, regresa a esta página para iniciar sesión.</p>
+  <details class="login-help"><summary>¿Acabas de crear una cuenta?</summary><p>Confirma tu correo y vuelve aquí para iniciar sesión.</p></details>
 </div>
 </section>
 <section class="workspace-group finance-workspace" aria-labelledby="finance-101-title" hidden>
@@ -7284,7 +7317,7 @@ function renderBucketBankEvidence(){
   const showCardWarning=(!e&&negative)||!!e&&!fresh;
   if(showCardWarning)node.append(instruction);else node.hidden=true;
   const transferBox=document.createElement('section');transferBox.className='bucket-detail-box bucket-transfer-box';const transferTitle=document.createElement('h6');transferTitle.textContent='Transferencias';transferBox.append(transferTitle);
-  if(verified){const amounts=document.createElement('div');amounts.className='bucket-detail-grid';amounts.append(metric('Pendientes de salir',money(status?.pendingOut||0)),metric('Sugerido para mover',money(sum(outgoing.map(m=>m.amount)))));transferBox.append(amounts);}
+  if(verified){const amounts=document.createElement('div');amounts.className='bucket-detail-grid';amounts.append(metric('Pendientes de salir',money(status?.pendingOut||0)));if(outgoing.length||!incoming.length)amounts.append(metric('Sugerido para mover',money(sum(outgoing.map(m=>m.amount)))));if(incoming.length)amounts.append(metric('Sugerido para recibir',money(sum(incoming.map(m=>m.amount)))));transferBox.append(amounts);}
   if(!showCardWarning)transferBox.append(instruction);
   if(verified||!showCardWarning)details.append(transferBox);
   details.hidden=false;

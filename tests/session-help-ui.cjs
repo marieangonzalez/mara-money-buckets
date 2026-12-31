@@ -9,6 +9,12 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/n
    const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'}),errors=[];
    page.on('pageerror',e=>errors.push(e.message));await configureAssets(page);
    await loadTestPage(page,withTestBase(fs.readFileSync('index.html','utf8')));
+   await page.locator('#cloud-form').waitFor({state:'visible'});
+   assert.equal(await page.locator('#cloud-email').getAttribute('type'),'email');
+   assert.equal(await page.locator('#cloud-password').getAttribute('type'),'password');
+   for(const id of ['cloud-signin','cloud-signup']){assert.equal(await page.locator('#'+id).isVisible(),true);assert.ok((await page.locator('#'+id).boundingBox()).height>=44);}
+   assert.equal(await page.locator('#mobile-nav').isHidden(),true);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'login fits the viewport');
    await page.evaluate(()=>{
     const d=extendAccounts(initial(),['Cuenta ficticia','Reserva ficticia']);d.rates=[7000,3000];d.opening=[50000,20000];
     d.expenses=[{day:localDay(),amount:500,account:0,note:'Gasto ficticio',category:'Otros'}];

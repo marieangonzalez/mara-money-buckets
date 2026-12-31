@@ -1153,8 +1153,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     });
     assert.deepEqual(directed.moves,[[0,1,70000]],'fresh bank balance funds target without manually posted income');
     assert.match(directed.home,/Transferencia sugerida/);
-    assert.match(directed.source,/Sugerencia:.*700\.00/);
-    assert.match(directed.destination,/Sugerencia:.*700\.00/);
+    assert.match(directed.source,/Sugerido para mover.*700\.00/);
+    assert.match(directed.destination,/Sugerido para recibir.*700\.00/);
     assert.match(directed.suggestions,/700\.00/);
     assert.equal(directed.unchanged,true);
     const smallSuggestions=await page.evaluate(()=>{
