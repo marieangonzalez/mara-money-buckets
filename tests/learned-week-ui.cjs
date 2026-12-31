@@ -30,6 +30,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.equal(model.protectedEstimate.amount,90000,'Only net own income changes the estimate');
    assert.equal(model.sparse.status,'learning');assert.equal(model.unchanged,true);
    const before=await page.evaluate(()=>JSON.stringify(state));
+   assert.equal(await page.locator('#simple-week-estimate').isVisible(),false,'forecast is hidden until requested');
+   await page.locator('#home-summary .home-details > summary').click();
    assert.match(await page.locator('#simple-week-estimate').innerText(),/800\.00/);
    assert.match(await page.locator('#simple-week-learning').innerText(),/no dinero que tengas hoy/);
    assert.equal(await page.locator('#simple-free').innerText(),'Por verificar','Forecast cannot increase spendable cash without current bank balances');
