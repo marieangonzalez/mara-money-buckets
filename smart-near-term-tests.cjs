@@ -28,7 +28,7 @@ assert.throws(()=>allocate(100,[account('bad',10000,10,[])]),/vencimientos/);
  const {quickAdaptiveEntry,validateQuickMoney}=await import('./local-tests/supabase/functions/_shared/smart-quick-model.mjs');
  const code=fs.readFileSync('index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
  // The browser model and generated server model must produce identical entries.
- const model=vm.runInNewContext(code.slice(0,code.indexOf('const el = id =>'))+code.slice(code.indexOf('function homeReserveOverview('),code.indexOf('function renderSmartDashboard('))+'\n({initial,extendAccounts,smartProposalInput,adaptiveIncomeProposal,smartDashboard,homeReserveOverview,homeNeedsAttention})',{SmartFinance:engine});
+ const model=vm.runInNewContext(code.slice(0,code.indexOf('const el = id =>'))+code.slice(code.indexOf('function availableBankLimit('),code.indexOf('function availableBucketLiquidityGuidance('))+code.slice(code.indexOf('function homeReserveOverview('),code.indexOf('function renderSmartDashboard('))+'\n({initial,extendAccounts,smartProposalInput,adaptiveIncomeProposal,smartDashboard,homeReserveOverview,homeNeedsAttention})',{SmartFinance:engine});
  const data=model.extendAccounts(model.initial(),['Negocio','Responsabilidades','Personal','Ahorros','Viajes','Terceros']);
  data.rates=[3300,4200,1500,500,500,0];
  data.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['income','responsibilities','personal','savings','savings','managed'].map((role,account)=>({account,role,target:null,protected:0,priority:account===0?100:50})),overflow:null,allocationMode:'adaptive',tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};

@@ -2096,8 +2096,7 @@ function redistributionBankLimit(data,account,items,now){
  if(bankConnectionStale(item)||!Number.isFinite(now)||!Number.isFinite(stamp)||stamp>now||now-stamp>86400000)return {kind:'stale',limit:0};
  const current=a.balances.current,available=a.balances.available;
  if(!Number.isFinite(current)||!Number.isFinite(available))return {kind:'missing',limit:0};
- // Plaid specifies available for depository accounts as funds available to withdraw, excluding overdraft.
- const scaled=available*100,nearest=Math.round(scaled);
+ const scaled=Math.min(current,available)*100,nearest=Math.round(scaled);
  // Normalize floating-point noise at exact USD cents, but round actual fractional cents down.
  const cents=Math.abs(scaled-nearest)<1e-7?nearest:Math.floor(scaled);
  if(!Number.isSafeInteger(cents))return {kind:'missing',limit:0};
@@ -2661,7 +2660,7 @@ function subBucketPosition(data,account,day,days=data.smartFinance?.horizon||30,
  const cardReview=personal&&cardReserveOverlap(data,rows,day);
  const recentCardPayment=personal&&evidence?.stamp&&(data.creditCards||[]).some(c=>c.movements.some(m=>m.kind==='payment'&&m.day<=day&&m.day>=evidence.stamp.slice(0,10)));
  const unknown=!!cardReview||!!recentCardPayment||!!evidence&&(!verified||bankOutflowUnconfirmed(data,account,day,bank,evidence));
- const basis=unknown?null:verified?evidence.available:posted[account];
+ const basis=unknown?null:verified?Math.min(evidence.current,evidence.available):posted[account];
  const adjusted=basis===null?null:basis-outgoing;
  const bills=sum(rows.filter(r=>r.bill.account===account).map(r=>r.required));
  const protectedCash=data.smartFinance?.rules.find(r=>r.account===account)?.protected||0;
@@ -4461,7 +4460,7 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day),bank=null){
 function bankDirectedTransferPlan(data,day,d,bank){
  if(!bank||!data.smartFinance)return null;
  const rules=new Map(data.smartFinance.rules.map(r=>[r.account,r]));
- const guidance=bucketLiquidityGuidance(data,day,bank,d);
+ const guidance=availableBucketLiquidityGuidance(data,day,bank,d);
  if(!guidance.length)return null;
  const forecastRows=billForecast(data.bills,data.opening,data.removedAccounts||[],day,d.horizon).rows;
  const pacedReserves=bankPacedReserveTargets(data,day,d,forecastRows),pacedIds=new Set(pacedReserves.map(p=>p.id));
@@ -4572,6 +4571,25 @@ function bankDirectedTransferPlan(data,day,d,bank){
  });
  const proposed=sum(finalMoves.map(m=>m.amount));
  return {...result,status:proposed?'proposal':paymentCandidates.length?'paymentReview':pending?'pending':before?'insufficient':unknown.length?'verify':'none',paymentCandidates,moves:finalMoves,proposed,after:before-proposed,destinations:recipients.map(r=>({account:r.account,before:r.gap,amount:r.allocated,after:r.gap-r.allocated,pending:r.pending}))};
+}
+// Read-only guidance uses Plaid's withdrawable deposit balance. Keep the
+// server's conservative financial-write model unchanged. Reuse its account
+// mapping, freshness, currency, type and missing-value gates first.
+function availableBankLimit(data,account,items,now){
+ const checked=redistributionBankLimit(data,account,items,now);if(checked.kind!=='bank')return checked;
+ const a=items.flatMap(i=>i.accounts||[]).find(x=>x.bucket===account),scaled=a.balances.available*100,nearest=Math.round(scaled);
+ const cents=Math.abs(scaled-nearest)<1e-7?nearest:Math.floor(scaled);
+ return Number.isSafeInteger(cents)?{kind:'bank',limit:cents}:{kind:'missing',limit:0};
+}
+function availableBucketLiquidityGuidance(data,day,bank,d=smartDashboard(data,day)){
+ const rows=bucketLiquidityGuidance(data,day,bank,d);
+ return rows.map(g=>{
+  if(g.status!=='confirmed')return g;
+  const a=d.accounts.find(a=>a.account===g.account),e=availableBankLimit(data,g.account,bank.items,bank.now);
+  if(!a||e.kind!=='bank')return {...g,status:e.kind};
+  const bankAdjusted=e.limit-a.pendingOut,confirmed=Math.min(a.adjusted,bankAdjusted),gap=Math.max(0,g.required-confirmed);
+  return {...g,bankAdjusted,covered:Math.min(g.required,Math.max(0,confirmed)),gap,bankGap:Math.max(0,g.required-bankAdjusted),unreconciled:bankAdjusted-a.adjusted,confirmedSurplus:g.confirmedSurplus>0?Math.max(0,confirmed-g.required):0};
+ });
 }
 // Explicit dated funds are savings targets, not bills to pay immediately. A
 // one-time entry named "Reserva ..." or "Fondo ..." has a real target date.
@@ -5025,7 +5043,7 @@ function paymentCoverage(data,day,days,bank,d=smartDashboard(data,day),reserveDa
  const accounts=period.accounts.filter(g=>g.inactive||own.has(g.account)).map(g=>{
   const a=own.get(g.account);
   if(!a||g.inactive||isIvu(data,g.account))return {...g,source:'unassigned',cash:0,covered:0,gap:g.required,unverified:0};
-  const e=bank?redistributionBankLimit(data,g.account,bank.items,bank.now):{kind:'manual'};
+  const e=bank?availableBankLimit(data,g.account,bank.items,bank.now):{kind:'manual'};
   if(future||!['manual','bank'].includes(e.kind))return {...g,source:'unverified',cash:null,covered:0,gap:null,unverified:g.required};
   const reserves=(data.smartFinance?.rules.find(r=>r.account===a.account)?.protected||0)+subBucketExtra(data,a.account,reserveRows)+subBucketCoupleReserve(data,a.account)+Math.max(0,(coupled.get(a.account)?.balance||0)-subBucketCoupleReserve(data,a.account));
   const cash=Math.max(0,(e.kind==='bank'?e.limit-a.pendingOut:a.adjusted)-reserves);
@@ -5146,7 +5164,7 @@ function renderSmartDashboard(){
   const bank=redistributionBankContext();preventiveLastKey=preventiveFreshnessKey(day,bank);
   const conservative=smartRedistributionPlan(state,day,d,bank);
   const redistribution=bankDirectedTransferPlan(state,day,d,bank)||conservative;
-  const liquidity=bucketLiquidityGuidance(state,day,bank,d);
+  const liquidity=availableBucketLiquidityGuidance(state,day,bank,d);
   renderRedistribution(state,day,d,redistribution);
   renderDailyReservePanel(state,day,d,redistribution);
   const flow=renderPrePayday();
@@ -6926,7 +6944,7 @@ function renderBankBalanceReview(data){
 function renderBucketBankEvidence(){
  const context=redistributionBankContext(),today=localDay();
  const d=ready&&cloudUser?smartDashboard(state,today):null;
- const guidance=new Map(d?bucketLiquidityGuidance(state,today,context,d).map(r=>[r.account,r]):[]);
+ const guidance=new Map(d?availableBucketLiquidityGuidance(state,today,context,d).map(r=>[r.account,r]):[]);
  const plan=d?bankDirectedTransferPlan(state,today,d,context):null;
  const ledger=ready?balancesFor(state.entries.filter(x=>x.day<=today),state.expenses.filter(x=>x.day<=today),state.opening,state.manualTransfers.filter(x=>x.day<=today)).posted:[];
  const purposes={income:'Aquí recibes el dinero de tu trabajo o negocio.',responsibilities:'Este dinero es para pagar tus responsabilidades.',personal:'Este dinero es para tus gastos personales, después de revisar tus pagos.',savings:'Aquí guardas dinero para tus metas y emergencias.',managed:'Este dinero pertenece a otra persona.',tax:'Aquí separas dinero para contribuciones.',ivu:'Este dinero está separado para remitir el IVU.'};
