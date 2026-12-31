@@ -97,10 +97,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.ok(await page.locator('#daily-reserve-panel').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('#bucket-distribution'))&Node.DOCUMENT_POSITION_FOLLOWING)),'plan comes before account cards');
    await page.locator('#daily-reserve-panel > summary').click();
    const todayCard=page.locator('#daily-reserve-summary .bank-today-action'),nextCard=page.locator('#daily-reserve-summary .bank-next-income');
-   assert.match(await todayCard.innerText(),/Transferencias nuevas:.*60\.00/);assert.match(await todayCard.innerText(),/600\.00.*80\.00/);assert.match(await todayCard.innerText(),/140\.00/);
-   assert.match(await todayCard.innerText(),/Negocio ejemplo.*Responsabilidades ejemplo.*60\.00/);
-   assert.match(await todayCard.innerText(),/Negocio ejemplo.*Personal ejemplo.*140\.00/);
-   assert.match(await nextCard.locator('li').nth(0).innerText(),/90\.00.*Responsabilidades ejemplo/);
+   assert.match(await todayCard.innerText(),/Transferencias nuevas:.*60\.00/);assert.match(await todayCard.locator('.plan-metric-grid').innerText(),/600\.00/);assert.match(await todayCard.innerText(),/140\.00/);
+   const bankCalc=todayCard.locator('.plan-info').filter({hasText:'Ver saldo y cálculo'});assert.equal(await bankCalc.evaluate(e=>e.open),false);await bankCalc.locator('summary').click();assert.match(await bankCalc.innerText(),/80\.00/);await bankCalc.locator('summary').click();
+   assert.match(await todayCard.textContent(),/Negocio ejemplo.*Responsabilidades ejemplo.*60\.00/);
+   assert.match(await todayCard.textContent(),/Negocio ejemplo.*Personal ejemplo.*140\.00/);
+   assert.match(await nextCard.locator('li').nth(0).innerText(),/90\.00/);assert.match(await nextCard.locator('li').nth(0).innerText(),/Responsabilidades ejemplo/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),newBefore,'next income plan never records money');
    // Identifying a suspected bill points to that specific account and names the debit.
@@ -110,7 +111,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    // A dated reserve called a fund is replenished gradually rather than treated as a bill today.
    await page.evaluate(()=>{const day=localDay(),due=shiftBillDay(day,56);state=validate({...state,smartFinance:{...state.smartFinance,rules:state.smartFinance.rules.map(r=>({...r,target:null}))},bills:[...state.bills,{id:'materials-fund',name:'Reserva materiales ejemplo',category:'Negocio y materiales',amount:40000,account:0,due,frequency:'once',anchor:Number(due.slice(8)),lastPaid:null}]});const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions=[];renderBank(doc);render();});
    const funds=todayCard.locator('details').filter({hasText:'Fondos para más adelante'});await funds.locator('summary').click();assert.match(await funds.innerText(),/400\.00.*50\.00 esta semana/);
-   assert.match(await todayCard.innerText(),/Necesitas guardar:.*150\.00/);
+   assert.match(await todayCard.locator('.plan-metric').filter({hasText:'Necesitas guardar'}).innerText(),/150\.00/);
    assert.equal(await page.evaluate(()=>window.bankRequests),0);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS: '+width+'px initial dashboard, shortcuts, virtual reserve and stale/manual payment evidence');

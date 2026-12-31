@@ -1237,8 +1237,13 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await card.locator('.bucket-bank-detail').isVisible(),false);
     assert.equal(await card.locator('.bucket-reserve-mini').count(),0,'No reserve progress for a zero target');
     await card.locator('.bucket-card-details > summary').click();
-    assert.match(await card.locator('.bucket-bank-detail').innerText(),/Diferencia/);
-    assert.match(await card.locator('.bucket-bank-detail').innerText(),/Última consulta/);
+    assert.equal(await card.locator('.bucket-comparison').evaluate(e=>e.open),false);
+    await card.locator('.bucket-comparison > summary').click();
+    assert.match(await card.locator('.bucket-comparison').innerText(),/Diferencia/);
+    await card.locator('.bucket-comparison > summary').click();
+    await card.locator('.bucket-notes > summary').click();
+    assert.match(await card.locator('.bucket-notes').innerText(),/Última consulta/);
+    await card.locator('.bucket-notes > summary').click();
     // Open the relevant bank account from its card, ignoring stale filters from another view.
     await page.evaluate(()=>{
       const item=bankData.items[0],a=item.accounts[0],t=item.transactions[0];
