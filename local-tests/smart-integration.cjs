@@ -108,7 +108,7 @@ const financial=({syncWriteId,...d})=>d;
   eq(await read(b),beforeB);
   // Sign out with no outstanding changes and prove that client UI no longer contains financial data.
   await p.evaluate(async()=>{const r=await cloudClient.auth.signOut({scope:'local'});if(r.error)throw r.error;});
-  await p.waitForFunction(()=>!ready);eq(await p.evaluate(()=>state.accounts),[]);eq(await p.locator('#home-summary').innerText(),'');eq(await p.locator('#sub-summary').innerText(),'');
+  await p.waitForFunction(()=>!ready);eq(await p.evaluate(()=>state.accounts),[]);for(const id of ['home-money-section','home-payment-summary','home-bank-summary','home-details-section','home-next-action-content'])eq(await p.locator('#'+id).textContent(),'');eq(await p.locator('#home-today-card').isHidden(),true);eq(await p.locator('#home-summary').isHidden(),true);eq(await p.locator('#sub-summary').innerText(),'');
   eq(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
  console.log(checks+' real local Supabase Auth, REST, RLS, persistence and conflict checks passed; production never contacted');
