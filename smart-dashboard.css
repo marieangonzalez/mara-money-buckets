@@ -609,6 +609,7 @@ body.assessment-dashboard:not(.cloud-locked) #learning-tip[open]{position:fixed;
 .daily-reserve-panel p{font-size:.8rem;margin:7px 0;line-height:1.4}
 .daily-transfer-preview{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:#f6eef9;font-size:.85rem;margin:8px 0}
 .daily-transfer-preview a{font-weight:700;color:#7b1766}
+.bank-next-income-list{list-style:decimal;margin:4px 0;padding-inline-start:1.25rem;display:grid;gap:.45rem}.bank-next-income-list li small{display:block;color:#67596e;font-size:.75rem}.bank-next-income small,.bank-today-action small{line-height:1.35}.bank-today-action a{justify-self:start}
 #daily-rate-planner{margin-top:8px}
 #daily-rate-planner summary{font-size:.85rem;font-weight:700;color:#7b1766;cursor:pointer}
 .daily-rate-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}

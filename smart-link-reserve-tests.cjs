@@ -235,6 +235,19 @@ async function reset(){
  const possiblePaid={...planBank,items:[{...planBank.items[0],transactions_synced_at:day+'T14:00:00Z',transactions:[{account_id:'bank-1',amount:300,date:day,iso_currency_code:'USD'}]}]};
  equal(bankPlan(planData,planDash,possiblePaid).status,'paymentReview','potential already-paid responsibility suspends additional suggested transfers');
  check(!bankPlan(planData,planDash,possiblePaid).moves.length,'potential payment remains review only');
+ const candidate=bankPlan(planData,planDash,possiblePaid).paymentCandidates[0];equal([candidate.account,candidate.amount,candidate.due,candidate.bankDay],[1,30000,day,day],'specific blocker describes actual debit and pending bill');
+ const coveredReview={...possiblePaid,items:[{...possiblePaid.items[0],accounts:possiblePaid.items[0].accounts.map(a=>a.bucket===1?{...a,balances:{...a.balances,current:1000,available:1000}}:a)}]};
+ const unrelated=bankPlan(planData,planDash,coveredReview);equal(unrelated.status,'proposal','fully funded possible payment does not block unrelated verified transfer');check(unrelated.moves.every(m=>m.source!==1&&m.destination!==1),'every dollar for the suspected bill account stays untouched');
+ // Example: current bank balance is much lower than available, and pending transfers already use it.
+ const shortData={...planData,bills:[bill('soon',1,15000,'2026-12-19'),bill('rent',0,10000,'2026-12-20')],smartFinance:{rules:planData.smartFinance.rules.map(r=>({...r,target:r.account===0?40000:0}))}};
+ const shortDash={...planDash,accounts:planDash.accounts.map(r=>({...r,target:r.account===0?40000:0,required:r.account===0?10000:r.account===1?15000:0,pendingIn:0,pendingOut:r.account===0?14000:0}))};
+ const shortBank={...planBank,items:[{...planBank.items[0],accounts:planBank.items[0].accounts.map(a=>({...a,balances:{...a.balances,current:a.bucket===0?80:0,available:a.bucket===0?600:0}}))}]};
+ const shortPlan=bankPlan(shortData,shortDash,shortBank);equal([shortPlan.status,shortPlan.proposed,shortPlan.details.get(0).bankBasis,shortPlan.details.get(0).balance],['insufficient',0,8000,-6000],'do not use available amount above actual or forget outgoing commitments');
+ context.shortPlan=shortPlan;const next=run('bankNextIncomeSteps(planData,day,planDash,shortPlan)');
+ equal(next.steps.slice(0,2).map(x=>[x.account,x.amount,x.due]),[[0,6000,null],[1,15000,'2026-12-19']],'next received cash fills already committed source and earliest due responsibility before later reserves');
+ check(next.steps.every(x=>x.account!==4),'no IVU or third-party funds used');
+ equal(next.steps.slice(2).map(x=>[x.account,x.amount,x.due]),[[0,10000,'2026-12-20'],[0,30000,null]],'bill amount and optional reserve are separate steps');
+ check(!run("bankNextIncomeSteps(planData,day,planDash,{...shortPlan,status:'verify'})"),'unverified bank data cannot yield a concrete future allocation');
  const ignoredPaid={...possiblePaid,items:[{...possiblePaid.items[0],transactions:possiblePaid.items[0].transactions.map(t=>({...t,decision:'ignore'}))}]};
  equal(bankPlan(planData,planDash,ignoredPaid).status,'proposal','reviewed unrelated debit does not block plan');
  const stalePaid={...possiblePaid,items:[{...possiblePaid.items[0],transactions_synced_at:'2026-12-01T14:00:00Z'}]};

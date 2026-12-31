@@ -64,6 +64,28 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    });
    assert.match(await page.locator('[data-bucket-index="0"] .bucket-card-label').innerText(),/Último disponible informado/);
    assert.match(await page.locator('[data-bucket-index="0"] .bucket-card-amount').innerText(),/500\.00/);
+   // Bank says $600 available but only $80 actual, and $140 is already committed.
+   // Show $0 to move now, why, and specific priorities for money not yet received.
+   await page.evaluate(()=>{
+    const day=localDay(),d=extendAccounts(initial(),['Negocio ejemplo','Responsabilidades ejemplo','Personal ejemplo']);
+    d.rates=[3300,4200,2500];d.opening=[0,0,0];
+    d.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['income','responsibilities','personal'].map((role,account)=>({account,role,target:account===0?40000:null,protected:0,priority:50})),overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+    d.entries=[{day,amount:14000,source:0,rates:[0,0,10000],parts:[0,0,14000],done:[false,false,false]}];
+    d.bills=[{id:'due-soon',name:'Pago ejemplo',category:'',amount:15000,account:1,due:shiftBillDay(day,1),frequency:'once',anchor:Number(shiftBillDay(day,1).slice(8)),lastPaid:null},{id:'rent-next',name:'Renta ejemplo',category:'',amount:10000,account:0,due:shiftBillDay(day,2),frequency:'once',anchor:Number(shiftBillDay(day,2).slice(8)),lastPaid:null}];
+    state=validate(d);const stamp=new Date(Date.now()-60000).toISOString();const accounts=d.accounts.map((bucketName,bucket)=>({bucket,bucketName,account_id:'acct'+bucket,type:'depository',balances:{current:bucket===0?80:0,available:bucket===0?600:0,iso_currency_code:'USD'}}));
+    renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts,transactions:[]}]});render();history.replaceState(null,'','#account-balances');showView();
+   });
+   const newBefore=await page.evaluate(()=>JSON.stringify([state,bankData]));
+   await page.locator('#daily-reserve-panel > summary').click();
+   const todayCard=page.locator('#daily-reserve-summary .bank-today-action'),nextCard=page.locator('#daily-reserve-summary .bank-next-income');
+   assert.match(await todayCard.innerText(),/no muevas.*\$0/);assert.match(await todayCard.innerText(),/80\.00.*600\.00/);assert.match(await todayCard.innerText(),/140\.00.*pendientes/);
+   assert.match(await nextCard.locator('li').nth(0).innerText(),/60\.00.*Negocio ejemplo/);assert.match(await nextCard.locator('li').nth(1).innerText(),/150\.00.*Responsabilidades ejemplo/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),newBefore,'next income plan never records money');
+   // Identifying a suspected bill points to that specific account and names the debit.
+   await page.evaluate(()=>{const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions=[{transaction_id:'possible-paid',account_id:'acct1',name:'Cargo ejemplo',amount:150,date:localDay(),iso_currency_code:'USD',pending:false}];renderBank(doc);});
+   assert.match(await todayCard.innerText(),/Cargo ejemplo.*150\.00.*Pago ejemplo/);
+   assert.equal(await todayCard.locator('a').getAttribute('href'),'#bank-review/bucket/1');
    assert.equal(await page.evaluate(()=>window.bankRequests),0);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS: '+width+'px initial dashboard, shortcuts, virtual reserve and stale/manual payment evidence');
