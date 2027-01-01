@@ -10,7 +10,7 @@ function pilotPolicy(){
  const cap=env('PLAID_PILOT_MAX_ITEMS'),second=['2','3'].includes(cap)&&/^ins_[a-zA-Z0-9]+$/.test(popular)&&popular!==firstBankId;
  const credit=env('PLAID_PILOT_CREDIT_INSTITUTION_ID'),third=cap==='3'&&second&&/^ins_[a-zA-Z0-9]+$/.test(credit)&&![firstBankId,popular].includes(credit);
  const ids=third?[firstBankId,popular,credit]:second?[firstBankId,popular]:[firstBankId];
- return {ids,max:ids.length};
+ return {ids,max:ids.length,creditId:third?credit:null};
 }
 function assertPilotCapacity(doc:any,policy:ReturnType<typeof pilotPolicy>){
  if(doc.items.some((i:any)=>['reserved','verification_required'].includes(i.status)))throw Error('Resolve pending connections before opening Link');
@@ -129,8 +129,9 @@ Deno.serve(async req=>{
    assertPilotCapacity(doc,policy);
    if(doc.link && Date.now()<doc.link.expires)throw Error('Link session already in progress');
    await crypt('configuration-check');
-   const link=await plaid('/link/token/create',{user:{client_user_id:user.id},client_name:'Money Smart Buckets',products:['transactions'],country_codes:['US'],language:'es',redirect_uri:redirect});
-   const session_id=crypto.randomUUID();doc.link={session_id,expires:Date.now()+25*60*1000};
+   const creditOnly=!!policy.creditId&&doc.items.length===2;
+   const link=await plaid('/link/token/create',{user:{client_user_id:user.id},client_name:'Money Smart Buckets',products:['transactions'],country_codes:['US'],language:'es',redirect_uri:redirect,...(creditOnly?{account_filters:{credit:{account_subtypes:['credit card','paypal']}}}:{})});
+   const session_id=crypto.randomUUID();doc.link={session_id,expires:Date.now()+25*60*1000,...(creditOnly?{credit_only:true}:{})};
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply({link_token:link.link_token,session_id,redirect_uri:redirect});
   }
@@ -190,7 +191,9 @@ Deno.serve(async req=>{
    if(!doc.link || body.session_id!==doc.link.session_id || Date.now()>doc.link.expires)throw Error('Link expired or consumed');
    if(doc.link.mode==='update')throw Error('Update mode cannot exchange a public token');
    const institution=body.institution_id;
-   if(!policy.ids.includes(institution))throw Error('Institution not authorized in this pilot');
+   const creditOnly=doc.link.credit_only===true;
+   if(!policy.ids.includes(institution)||(creditOnly?institution!==policy.creditId:institution===policy.creditId))throw Error('Institution not authorized in this pilot');
+   if(creditOnly!== (!!policy.creditId&&doc.items.length===2))throw Error('Connection policy changed; open Link again');
    assertPilotCapacity(doc,policy);
    if(doc.items.some((i:any)=>i.institution_id===institution))throw Error('Institution already connected or previously reserved');
    doc.items.push({id:'reservation-'+body.session_id,institution_id:institution,status:'reserved',accounts:[],transactions:[]});delete doc.link;
@@ -205,9 +208,10 @@ Deno.serve(async req=>{
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});row.revision++;
    const verified=await plaid('/item/get',{access_token:exchangedToken});
    if(verified.item.institution_id!==institution)throw Error('Institution mismatch');
+   if(creditOnly){const accountResult=await plaid('/accounts/get',{access_token:exchanged.access_token});const accounts=accountResult.accounts;if(!Array.isArray(accounts)||!accounts.length||accounts.some((a:any)=>a.type!=='credit'||!['credit card','paypal'].includes(a.subtype)||typeof a.account_id!=='string'))throw Error('Select only the authorized credit card');}
    const info=await plaid('/institutions/get_by_id',{institution_id:institution,country_codes:['US']});
    doc.items=doc.items.filter((i:any)=>i.id!=='reservation-'+body.session_id);
-   if(!doc.items.some((i:any)=>i.id===exchanged.item_id))doc.items.push({id:exchanged.item_id,institution_id:institution,institution_name:info.institution.name,token:await crypt(exchanged.access_token),accounts:[],transactions:[],status:'connected',synced_at:null});
+   if(!doc.items.some((i:any)=>i.id===exchanged.item_id))doc.items.push({id:exchanged.item_id,institution_id:institution,institution_name:info.institution.name,token:await crypt(exchanged.access_token),accounts:[],transactions:[],status:'connected',synced_at:null,...(creditOnly?{credit_only:true}:{})});
   } else {
    const item=doc.items.find((i:any)=>i.id===body.item_id);
    if(!item) return reply({error:'Connection not found'},404);
@@ -226,11 +230,13 @@ Deno.serve(async req=>{
     if(body.action!=='sync_transactions'){
      const balances=await plaid('/accounts/balance/get',{access_token});
      if(!Array.isArray(balances.accounts)||balances.accounts.some((a:any)=>typeof a.account_id!=='string'||!a.balances))throw Error('Incomplete bank balance response');
+     if(item.credit_only&&(balances.accounts.length===0||balances.accounts.some((a:any)=>a.type!=='credit'||!['credit card','paypal'].includes(a.subtype))))throw Error('Credit account selection changed; private review required');
      item.accounts=balances.accounts.map((a:any)=>{const old=item.accounts.find((x:any)=>x.account_id===a.account_id);return {account_id:a.account_id,name:a.name,mask:a.mask,type:a.type,subtype:a.subtype,balances:a.balances,bucket:old?.bucket ?? null,bucketName:old?.bucketName ?? null};});
      item.balance_synced_at=new Date().toISOString();
     }
     if(body.action!=='sync_balance'){
      const result=await collectSync(plaid,access_token,item.cursor);
+     if(item.credit_only&&result.events.some((e:any)=>e.kind==='upsert'&&!item.accounts.some((a:any)=>a.type==='credit'&&a.account_id===e.t.account_id)))throw Error('Credit transaction account mismatch; update credit balances first');
      applySync(item,result);item.transactions_synced_at=new Date().toISOString();
     }
     // Keep the combined timestamp compatible with older clients, but never

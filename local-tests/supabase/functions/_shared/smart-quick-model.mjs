@@ -651,7 +651,18 @@ function correctBillPayment(data,id,due,changes=null,installment) {
   const history=data.billHistory??[],bills=data.bills??[];
   const original=history.find(p=>p.id===id&&p.due===due&&p.installment===installment);
   if(!original)throw Error('Este pago ya no existe. Actualiza el historial.');
-  if(original.card)throw Error('Este pago corresponde a una compra con tarjeta. Corrígelo junto con el movimiento de la tarjeta.');
+  if(original.card){
+   const linkedCards=data.creditCards.flatMap((c,ci)=>c.movements.flatMap((m,mi)=>m.billPayment?.id===id&&m.billPayment.due===due?[{c,m,ci,mi}]:[]));
+   if(linkedCards.length!==1)throw Error('No encontramos una sola compra vinculada.');const {c,m,ci,mi}=linkedCards[0];
+   if(c.movements.some((x,i)=>['payment','refund'].includes(x.kind)&&(x.day>m.day||x.day===m.day&&i>mi)))throw Error('Ya hay un pago o crédito posterior en esta tarjeta. Revisa primero el historial de la tarjeta.');
+   if(changes!==null&&m.cardTransaction)throw Error('Compra detectada en el banco. Reabre la factura sin borrar la compra y vuelve a vincularla si corresponde.');
+   const stripped={...data,billHistory:history.map(p=>{if(p!==original)return p;const {card,...rest}=p;return rest;})};
+   const result=correctBillPayment(stripped,id,due,changes,installment);
+   const next=changes===null?result.next:result;
+   const moves=changes===null?(m.billPayment.origin==='created'&&!m.cardTransaction?c.movements.filter((_,i)=>i!==mi):c.movements.map((x,i)=>{if(i!==mi)return x;const {billPayment,...rest}=x;return rest;})):c.movements.map((x,i)=>i===mi?{...x,...changes}:x);
+   const final=validate({...next,creditCards:data.creditCards.map((x,i)=>i===ci?{...x,movements:moves}:x),billHistory:next.billHistory.map(p=>p.id===id&&p.due===due?{...p,card:true}:p)});
+   return changes===null?{next:final,restored:result.restored}:final;
+  }
   const bill=bills.find(b=>b.id===id);
   const remaining=history.filter(p=>p!==original);
   const latest=remaining.filter(p=>p.id===id&&!p.installment).sort((a,b)=>b.due.localeCompare(a.due))[0];

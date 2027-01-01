@@ -24,8 +24,9 @@ globalThis.fetch=async(url,options)=>{
  assert.equal(deadlineBySignal.get(options.signal),u.pathname==='/accounts/balance/get'?90000:25000,'Provider-specific deadline');
  let data;
  switch(u.pathname){
- case '/link/token/create':if(body.access_token){assert.equal(body.access_token,token);assert.equal(body.products,undefined);}else assert.deepEqual(body.products,['transactions']);assert.equal(body.redirect_uri,env.PLAID_PRODUCTION_REDIRECT_URI);data={link_token:'link-production-FIXTURE'};break;
+ case '/link/token/create':if(body.access_token){assert.equal(body.access_token,token);assert.equal(body.products,undefined);}else {assert.deepEqual(body.products,['transactions']);if(exchanges===2&&env.PLAID_PILOT_MAX_ITEMS==='3'&&env.PLAID_PILOT_CREDIT_INSTITUTION_ID==='ins_fixturecredit')assert.deepEqual(body.account_filters,{credit:{account_subtypes:['credit card','paypal']}});}assert.equal(body.redirect_uri,env.PLAID_PRODUCTION_REDIRECT_URI);data={link_token:'link-production-FIXTURE'};break;
  case '/item/public_token/exchange':exchanges++;data={access_token:token,item_id:'item-'+exchanges};break;
+ case '/accounts/get':data={accounts:[{account_id:'fixture-credit',type:'credit',subtype:'credit card'}]};break;
  case '/item/get':data={item:{institution_id:institution,item_id:fixtureItemId,error:itemError}};break;
  case '/institutions/get_by_id':if(failInfo)return Response.json({error_code:'FIXTURE_FAILURE'},{status:400});data={institution:{name:'Banco ficticio'}};break;
  case '/accounts/balance/get':assert.equal(body.access_token,token);if(timeoutBalance)throw new DOMException('fixture timed out','TimeoutError');if(failBalance)return Response.json({error_code:balanceFailureCode},{status:400});data={accounts:[{account_id:'a',name:'Ficticia',mask:'0000',type:'depository',balances:{current:balanceValue,available:null,iso_currency_code:'USD'}},...(transferFixture?[{account_id:'b',name:'Destino ficticio',type:'depository',balances:{current:50,available:50,iso_currency_code:'USD'}}]:[])]};break;
@@ -350,8 +351,8 @@ console.log('PASS: two-bank pilot, update-mode identity and cancellation, preser
 env.PLAID_PILOT_MAX_ITEMS='3';assert.equal((await call({action:'list'})).data.pilot_max_items,2);
 env.PLAID_PILOT_CREDIT_INSTITUTION_ID=second;assert.equal((await call({action:'list'})).data.pilot_max_items,2);
 assert.equal((await call({action:'link'})).status,400);
-const credit='ins_fixture_credit';env.PLAID_PILOT_CREDIT_INSTITUTION_ID=credit;
+const credit='ins_fixturecredit';env.PLAID_PILOT_CREDIT_INSTITUTION_ID=credit;
 assert.equal((await call({action:'list'})).data.pilot_max_items,3);
 const creditLink=await call({action:'link'});assert.equal(creditLink.status,200);
 assert.equal((await exchange('ins_other',creditLink.data.session_id)).status,400);assert.equal(exchanges,2);
-fixtureItemId='item-3';const creditDone=await exchange(credit,creditLink.data.session_id);assert.equal(creditDone.status,200,JSON.stringify(creditDone.data));assert.equal(exchanges,3);assert.equal(creditDone.data.items.length,3);assert.deepEqual(creditDone.data.items.map(i=>i.institution_id),[first,second,credit]);assert.equal((await call({action:'link'})).status,400);console.log('PASS: explicitly authorized third institution, rejects other providers and preserves first two items');
+fixtureItemId='item-3';const creditDone=await exchange(credit,creditLink.data.session_id);assert.equal(creditDone.status,200,JSON.stringify(creditDone.data));assert.equal(exchanges,3);assert.equal(creditDone.data.items.length,3);assert.equal(creditDone.data.items[2].credit_only,true);assert.deepEqual(creditDone.data.items.map(i=>i.institution_id),[first,second,credit]);assert.equal((await call({action:'link'})).status,400);console.log('PASS: explicitly authorized third institution, rejects other providers and preserves first two items');
