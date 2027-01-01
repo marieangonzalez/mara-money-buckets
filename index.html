@@ -7633,10 +7633,10 @@ const bankLinkSessionAllowed=session=>session?.update_mode===true?bankCanReconne
 const bankCanMap=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.map===true);
 const bankMappedBucket=a=>Number.isInteger(a.bucket)&&activeIndices().includes(a.bucket)&&state.accounts[a.bucket]===a.bucketName?a.bucket:null;
 function updateBankAccess(){
- const pilotMax=bankAuthorized()&&[2,3].includes(bankAccess.maxItems)?bankAccess.maxItems:1;
+ const pilotMax=bankAuthorized()&&[2,3,4].includes(bankAccess.maxItems)?bankAccess.maxItems:1;
  const pilotFull=!bankLocal()&&bankPilotEnabled&&bankData.items.length>=pilotMax;
  const pilotPending=!bankLocal()&&bankPilotEnabled&&bankData.items.some(i=>['reserved','verification_required'].includes(i.status));
- el('bank-connect').textContent=bankLocal()?'+ Conectar banco ficticio':pilotMax===3&&bankData.items.length===2?'+ Conectar tarjeta':'+ Conectar banco';
+ el('bank-connect').textContent=bankLocal()?'+ Conectar banco ficticio':pilotMax>=3&&bankData.items.length>=2?'+ Conectar tarjeta':'+ Conectar banco';
  el('bank-connect').disabled=!bankCanConnect()||pilotFull||pilotPending;
  el('bank-connect').hidden=false;
  el('bank-connect').title=pilotFull?'Límite de conexiones alcanzado':pilotPending?'Revisa la conexión pendiente':'';
@@ -7661,7 +7661,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,reconnect:data.pilot_reconnect===true,maxItems:[2,3].includes(data.pilot_max_items)?data.pilot_max_items:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true&&data.pilot_payment_ledger===true,transferAtomic:data.pilot_transfer_atomic===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,reconnect:data.pilot_reconnect===true,maxItems:[2,3,4].includes(data.pilot_max_items)?data.pilot_max_items:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true&&data.pilot_payment_ledger===true,transferAtomic:data.pilot_transfer_atomic===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect()||bankCanReconnect())resumeBankReturn();

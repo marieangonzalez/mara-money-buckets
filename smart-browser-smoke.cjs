@@ -1016,6 +1016,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'./local-tests/no
     assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Server authorizes second bank');
     await page.evaluate(()=>{bankData.items.push({status:'connected'});updateBankAccess();});
     assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Two historical items exhaust capacity');
+    await page.evaluate(()=>{bankAccess.maxItems=3;updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Third credit slot available');
+    assert.equal(await page.locator('#bank-connect').textContent(),'+ Conectar tarjeta');
+    await page.evaluate(()=>{bankData.items.push({status:'connected'});bankAccess.maxItems=4;updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),false,'Fourth credit slot available');
+    assert.equal(await page.locator('#bank-connect').textContent(),'+ Conectar tarjeta');
+    await page.evaluate(()=>{bankData.items.push({status:'connected'});updateBankAccess();});
+    assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Four historical items exhaust capacity');
     await page.evaluate(()=>{bankData={items:[{status:'verification_required'}]};updateBankAccess();});
     assert.equal(await page.locator('#bank-connect').isDisabled(),true,'Unresolved connection blocks new Link');
     await page.evaluate(()=>{bankData={items:[]};updateBankAccess();});

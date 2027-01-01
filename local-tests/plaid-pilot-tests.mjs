@@ -24,7 +24,7 @@ globalThis.fetch=async(url,options)=>{
  assert.equal(deadlineBySignal.get(options.signal),u.pathname==='/accounts/balance/get'?90000:25000,'Provider-specific deadline');
  let data;
  switch(u.pathname){
- case '/link/token/create':if(body.access_token){assert.equal(body.access_token,token);assert.equal(body.products,undefined);}else {assert.deepEqual(body.products,['transactions']);if(exchanges===2&&env.PLAID_PILOT_MAX_ITEMS==='3'&&env.PLAID_PILOT_CREDIT_INSTITUTION_ID==='ins_fixturecredit')assert.deepEqual(body.account_filters,{credit:{account_subtypes:['credit card','paypal']}});}assert.equal(body.redirect_uri,env.PLAID_PRODUCTION_REDIRECT_URI);data={link_token:'link-production-FIXTURE'};break;
+ case '/link/token/create':if(body.access_token){assert.equal(body.access_token,token);assert.equal(body.products,undefined);}else {assert.deepEqual(body.products,['transactions']);if((exchanges===2||exchanges===3)&&['3','4'].includes(env.PLAID_PILOT_MAX_ITEMS)&&env.PLAID_PILOT_CREDIT_INSTITUTION_ID==='ins_fixturecredit')assert.deepEqual(body.account_filters,{credit:{account_subtypes:['credit card','paypal']}});}assert.equal(body.redirect_uri,env.PLAID_PRODUCTION_REDIRECT_URI);data={link_token:'link-production-FIXTURE'};break;
  case '/item/public_token/exchange':exchanges++;data={access_token:token,item_id:'item-'+exchanges};break;
  case '/accounts/get':data={accounts:[{account_id:'fixture-credit',type:'credit',subtype:'credit card'}]};break;
  case '/item/get':data={item:{institution_id:institution,item_id:fixtureItemId,error:itemError}};break;
@@ -356,3 +356,14 @@ assert.equal((await call({action:'list'})).data.pilot_max_items,3);
 const creditLink=await call({action:'link'});assert.equal(creditLink.status,200);
 assert.equal((await exchange('ins_other',creditLink.data.session_id)).status,400);assert.equal(exchanges,2);
 fixtureItemId='item-3';const creditDone=await exchange(credit,creditLink.data.session_id);assert.equal(creditDone.status,200,JSON.stringify(creditDone.data));assert.equal(exchanges,3);assert.equal(creditDone.data.items.length,3);assert.equal(creditDone.data.items[2].credit_only,true);assert.deepEqual(creditDone.data.items.map(i=>i.institution_id),[first,second,credit]);assert.equal((await call({action:'link'})).status,400);console.log('PASS: explicitly authorized third institution, rejects other providers and preserves first two items');
+
+// Fourth slot is a separate named credit institution, never an unrestricted bank slot.
+env.PLAID_PILOT_MAX_ITEMS='4';assert.equal((await call({action:'list'})).data.pilot_max_items,3);
+env.PLAID_PILOT_SECOND_CREDIT_INSTITUTION_ID=credit;assert.equal((await call({action:'list'})).data.pilot_max_items,3);
+assert.equal((await call({action:'link'})).status,400);
+const extraCredit='ins_fixturecapital';env.PLAID_PILOT_SECOND_CREDIT_INSTITUTION_ID=extraCredit;
+assert.equal((await call({action:'list'})).data.pilot_max_items,4);
+const extraLink=await call({action:'link'});assert.equal(extraLink.status,200);
+env.PLAID_PILOT_SECOND_CREDIT_INSTITUTION_ID='ins_fixturechanged';assert.equal((await exchange('ins_fixturechanged',extraLink.data.session_id)).status,400);assert.equal(exchanges,3);env.PLAID_PILOT_SECOND_CREDIT_INSTITUTION_ID=extraCredit;
+for(const wrong of [first,second,credit,'ins_other']){assert.equal((await exchange(wrong,extraLink.data.session_id)).status,400);assert.equal(exchanges,3);}
+fixtureItemId='item-4';const extraDone=await exchange(extraCredit,extraLink.data.session_id);assert.equal(extraDone.status,200,JSON.stringify(extraDone.data));assert.equal(exchanges,4);assert.equal(extraDone.data.items.length,4);assert.equal(extraDone.data.items[3].credit_only,true);assert.deepEqual(extraDone.data.items.map(i=>i.institution_id),[first,second,credit,extraCredit]);assert.equal((await call({action:'link'})).status,400);console.log('PASS: fourth slot restricted to second authorized credit institution; all original Items preserved');

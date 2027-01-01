@@ -7,10 +7,11 @@ const base=env('SUPABASE_URL');
 const firstBankId='ins_123154';
 function pilotPolicy(){
  const popular=env('PLAID_PILOT_POPULAR_INSTITUTION_ID');
- const cap=env('PLAID_PILOT_MAX_ITEMS'),second=['2','3'].includes(cap)&&/^ins_[a-zA-Z0-9]+$/.test(popular)&&popular!==firstBankId;
- const credit=env('PLAID_PILOT_CREDIT_INSTITUTION_ID'),third=cap==='3'&&second&&/^ins_[a-zA-Z0-9]+$/.test(credit)&&![firstBankId,popular].includes(credit);
- const ids=third?[firstBankId,popular,credit]:second?[firstBankId,popular]:[firstBankId];
- return {ids,max:ids.length,creditId:third?credit:null};
+ const cap=env('PLAID_PILOT_MAX_ITEMS'),second=['2','3','4'].includes(cap)&&/^ins_[a-zA-Z0-9]+$/.test(popular)&&popular!==firstBankId;
+ const credit=env('PLAID_PILOT_CREDIT_INSTITUTION_ID'),third=['3','4'].includes(cap)&&second&&/^ins_[a-zA-Z0-9]+$/.test(credit)&&![firstBankId,popular].includes(credit);
+ const extra=env('PLAID_PILOT_SECOND_CREDIT_INSTITUTION_ID'),fourth=cap==='4'&&third&&/^ins_[a-zA-Z0-9]+$/.test(extra)&&![firstBankId,popular,credit].includes(extra);
+ const ids=fourth?[firstBankId,popular,credit,extra]:third?[firstBankId,popular,credit]:second?[firstBankId,popular]:[firstBankId];
+ return {ids,max:ids.length,creditIds:ids.slice(2)};
 }
 function assertPilotCapacity(doc:any,policy:ReturnType<typeof pilotPolicy>){
  if(doc.items.some((i:any)=>['reserved','verification_required'].includes(i.status)))throw Error('Resolve pending connections before opening Link');
@@ -129,9 +130,10 @@ Deno.serve(async req=>{
    assertPilotCapacity(doc,policy);
    if(doc.link && Date.now()<doc.link.expires)throw Error('Link session already in progress');
    await crypt('configuration-check');
-   const creditOnly=!!policy.creditId&&doc.items.length===2;
+   const creditInstitution=doc.items.length>=2?policy.ids[doc.items.length]:null;
+   const creditOnly=!!creditInstitution&&policy.creditIds.includes(creditInstitution);
    const link=await plaid('/link/token/create',{user:{client_user_id:user.id},client_name:'Money Smart Buckets',products:['transactions'],country_codes:['US'],language:'es',redirect_uri:redirect,...(creditOnly?{account_filters:{credit:{account_subtypes:['credit card','paypal']}}}:{})});
-   const session_id=crypto.randomUUID();doc.link={session_id,expires:Date.now()+25*60*1000,...(creditOnly?{credit_only:true}:{})};
+   const session_id=crypto.randomUUID();doc.link={session_id,expires:Date.now()+25*60*1000,...(creditOnly?{credit_only:true,credit_institution_id:creditInstitution}:{})};
    await db('rpc/commit_bank_production','POST',{p_user:user.id,p_revision:row.revision,p_document:doc});
    return reply({link_token:link.link_token,session_id,redirect_uri:redirect});
   }
@@ -192,8 +194,9 @@ Deno.serve(async req=>{
    if(doc.link.mode==='update')throw Error('Update mode cannot exchange a public token');
    const institution=body.institution_id;
    const creditOnly=doc.link.credit_only===true;
-   if(!policy.ids.includes(institution)||(creditOnly?institution!==policy.creditId:institution===policy.creditId))throw Error('Institution not authorized in this pilot');
-   if(creditOnly!== (!!policy.creditId&&doc.items.length===2))throw Error('Connection policy changed; open Link again');
+   const expectedCredit=doc.items.length>=2?policy.ids[doc.items.length]:null;
+   if(!policy.ids.includes(institution)||(creditOnly?institution!==expectedCredit:policy.creditIds.includes(institution)))throw Error('Institution not authorized in this pilot');
+   if(creditOnly!== (!!expectedCredit&&policy.creditIds.includes(expectedCredit))||(doc.link.credit_institution_id&&doc.link.credit_institution_id!==expectedCredit))throw Error('Connection policy changed; open Link again');
    assertPilotCapacity(doc,policy);
    if(doc.items.some((i:any)=>i.institution_id===institution))throw Error('Institution already connected or previously reserved');
    doc.items.push({id:'reservation-'+body.session_id,institution_id:institution,status:'reserved',accounts:[],transactions:[]});delete doc.link;
