@@ -211,6 +211,36 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    const afterRenew=await page.evaluate(()=>({b:state.bills.find(c=>c.id!=='rent'),count:state.bills.length,held:state.subBuckets[0].reserved,financial:JSON.stringify([state.opening,state.entries,state.expenses,state.manualTransfers,state.billHistory])}));
    assert.equal(afterRenew.b.id,checks.b.id);assert.equal(afterRenew.b.due,renewal.date);assert.equal(afterRenew.count,2);assert.equal(afterRenew.held,0);assert.equal(afterRenew.financial,renewal.financial,'renewal preserves expense and history without a second payment');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   // The existing cash plan protects the card after scheduled bills and
+   // before optional goals; only its own share of incoming money is counted.
+   const coupledFixture=await page.evaluate(()=>{
+    const day=localDay(),d=extendAccounts(initial(),['Negocio ejemplo','Responsabilidades ejemplo','Personal ejemplo','Ahorros ejemplo']);
+    d.rates=[3000,3000,2000,2000];d.opening=[100000,0,5000,0];
+    d.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['income','responsibilities','personal','savings'].map((role,account)=>({account,role,target:[50000,30000,10000,30000][account],protected:0,priority:[10,90,30,100][account]})),overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+    d.bills=[{id:'bill',name:'Factura ejemplo',category:'Otros',amount:30000,account:1,due:shiftBillDay(day,1),frequency:'once',anchor:Number(shiftBillDay(day,1).slice(8)),lastPaid:null}];
+    d.creditCards=[{label:'PayPal',bank:'Banco ejemplo',opening:40000,limit:500000,apr:null,minimum:null,due:'',lastFour:'',movements:[]}];
+    state=validate(d);const stamp=new Date(Date.now()-60000).toISOString();
+    renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:[1000,0,50,0].map((amount,i)=>({bucket:i,bucketName:d.accounts[i],account_id:'acct'+i,type:'depository',balances:{current:amount,available:amount,iso_currency_code:'USD'}})),transactions:[]}]});
+    render();history.replaceState(null,'','#account-balances');showView();el('dated-reserve-panel').open=false;el('daily-reserve-panel').open=true;
+    return JSON.stringify([state,bankData]);
+   });
+   const cardPlan=page.locator('#daily-reserve-summary .plan-card-amounts');
+   assert.match(await cardPlan.innerText(),/400\.00/);
+   assert.match(await cardPlan.innerText(),/150\.00/);
+   assert.match(await cardPlan.innerText(),/250\.00/);
+   const proposed=page.locator('#daily-reserve-summary .plan-routes').first();
+   assert.match(await proposed.innerText(),/Responsabilidades ejemplo[\s\S]*300\.00/);
+   assert.match(await proposed.innerText(),/Personal ejemplo[\s\S]*200\.00/);
+   assert.match(await page.locator('#daily-reserve-summary .bank-next-income-list').innerText(),/dinero para pagar tarjeta/);
+   assert.equal(await page.evaluate(()=>JSON.stringify([state,bankData])),coupledFixture);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(width===390&&process.env.INTEGRATED_PREVIEW){await page.setViewportSize({width,height:1510});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:process.env.INTEGRATED_PREVIEW});await page.setViewportSize({width,height:844});}
+   await page.evaluate(()=>{
+    const day=localDay();state=validate({...state,bills:[...state.bills,{id:'duplicate-card',name:'Pago PayPal',category:'Deudas y quiebra',amount:40000,account:1,due:day,frequency:'once',anchor:Number(day.slice(8)),lastPaid:null}]});render();
+   });
+   assert.match(await page.locator('#daily-reserve-summary .bank-today-action').innerText(),/Transferencias nuevas: por verificar/);
+   assert.match(await page.locator('#daily-reserve-summary .plan-alert-card').innerText(),/dos veces/);
+   assert.equal(await page.locator('#daily-reserve-summary .plan-card-amounts').count(),0);
    assert.equal(await page.evaluate(()=>window.bankRequests),0);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS: '+width+'px initial dashboard, shortcuts, virtual reserve and stale/manual payment evidence');

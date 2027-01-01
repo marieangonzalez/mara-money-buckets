@@ -34,6 +34,10 @@ assert.deepEqual(result.map(r=>[r.status,r.covered]),[['possible',null],['limite
 assert.ok(calc({...d,manualTransfers:[{day:'2026-12-18',source:0,destination:1,amount:100}]}).every(r=>r.status==='review'));
 const guarded={...d,smartFinance:{...d.smartFinance,rules:d.smartFinance.rules.map(r=>r.account===0?{...r,role:'savings'}:r)}};
 assert.ok(calc(guarded).every(r=>r.status==='protected'));
+const personalDebt={...d,smartFinance:{...d.smartFinance,rules:d.smartFinance.rules.map(r=>r.account===0?{...r,role:'personal'}:r)},creditCards:[{label:'PayPal',opening:5000,movements:[]}]};
+assert.deepEqual(calc(personalDebt).map(r=>[r.status,r.covered]),[['limited',3000],['limited',0]],'card debt reduces the available existing transfer coverage');
+const cardOverlap={...personalDebt,bills:[...personalDebt.bills,{...d.bills[0],id:'card',name:'Pago PayPal'}]};
+assert.ok(calc(cardOverlap).every(r=>r.status==='review'&&r.covered===null),'ambiguous card reserve cannot approve personal transfer');
 assert.equal(JSON.stringify([d,item,moves]),before);
 assert.deepEqual(calc(d,{items:[item]},[{source:0,destination:1,pending:0,prepared:5000}]),[]);
 console.log('Daily transfer coverage: dated obligations, protected funds, other pending, conservative balances, stale data, possible prior debit, and no mutation passed.');

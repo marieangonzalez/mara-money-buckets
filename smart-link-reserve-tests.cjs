@@ -40,6 +40,7 @@ vm.runInContext([
  section('function shiftBillDay(','function nextBillDue('),
  section('function billOccurrencesThrough(','function billSummary('),
  section('const bankRecoveryCodes=','function profileReserveGuidance('),
+ section('function linkedBucketEvidence(','// Draft only: use scheduled commitments'),
  section('function bankDirectedTransferPlan(','function renderBankDirectedPlan('),
  section('function maraAssistantAnswer(','function maraAsk('),
  section('function autoBalanceCandidates(','async function refreshStaleBankBalances('),
@@ -232,6 +233,30 @@ async function reset(){
  equal(proposal.moves.map(m=>[m.source,m.destination,m.amount,m.sourceAfter,m.destinationAfter]),[[0,1,60000,50000,90000]],'bank surplus funds recipient target without manual income; outgoing and pending incoming protected');
  equal([proposal.before,proposal.proposed,proposal.after,proposal.pending],[85000,60000,25000,10000],'unreceived pending remains a real gap');
  check(JSON.stringify([planData,planDash,planBank])===saved,'bank plan is read-only');
+ const cardData={...planData,creditCards:[{label:'PayPal',opening:40000,movements:[]}],smartFinance:{rules:planData.smartFinance.rules.map(r=>({...r,target:r.account===0?50000:r.account===1?30000:r.account===2?10000:r.account===3?30000:null,priority:r.account===3?100:r.priority}))}};
+ const cardDash={...planDash,accounts:planDash.accounts.map(a=>({...a,pendingOut:0,pendingIn:0,target:cardData.smartFinance.rules[a.account].target}))};
+ const cardBank={...planBank,items:[{...planBank.items[0],accounts:planBank.items[0].accounts.map(a=>({...a,balances:{...a.balances,current:[1000,0,50,0,900][a.bucket],available:[1000,0,50,0,900][a.bucket]}}))}]};
+ const cardProposal=bankPlan(cardData,cardDash,cardBank);
+ equal(cardProposal.cardPlan.status,'ready','identified personal account can receive a card reserve');
+ equal(cardProposal.moves.map(m=>[m.destination,m.amount]),[[1,30000],[2,20000]],'dated bill first, then card before even high-priority optional savings');
+ equal(cardProposal.details.get(2).required,50000,'existing personal buffer plus debt exactly once');
+ Object.assign(context,{candidateCardPlan:cardProposal,cardData,cardDash});
+ equal(run('cardTransferAmounts(candidateCardPlan)'),{debt:40000,covered:0,gap:40000,pending:0,suggested:15000,remaining:25000},'card portion excludes other personal reserve');
+ const nextCard=run('bankNextIncomeSteps(cardData,day,cardDash,candidateCardPlan)');
+ equal(nextCard.steps.map(x=>[x.account,x.amount,x.label]),[[2,25000,'dinero para pagar tarjeta'],[3,30000,'completar reserva']],'next income funds remaining card amount before optional goals');
+ const pendingDash={...cardDash,accounts:cardDash.accounts.map(a=>a.account===2?{...a,pendingIn:10000}:a)};
+ const pendingCard=bankPlan(cardData,pendingDash,cardBank);
+ Object.assign(context,{pendingCard});
+ equal(run('cardTransferAmounts(pendingCard)').pending,5000,'only the card-specific portion of pending incoming is counted');
+ equal(run('cardTransferAmounts(pendingCard)').remaining,15000,'do not propose the same pending card funding again');
+ const overlapCard={...cardData,bills:[...cardData.bills,{...bill('card-duplicate',2,40000,day),name:'Pago PayPal'}]};
+ equal(bankPlan(overlapCard,cardDash,cardBank).status,'cardReview','existing card bill stops duplicate funding');
+ const recentCard={...cardData,creditCards:[{label:'PayPal',opening:40000,movements:[{kind:'payment',day,amount:1000}]}]};
+ equal(bankPlan(recentCard,cardDash,cardBank).cardPlan.reason,'recent','manual recent payment is not assumed reflected');
+ const missingCard={...cardBank,items:[{...cardBank.items[0],accounts:cardBank.items[0].accounts.filter(a=>a.bucket!==2)}]};
+ equal(bankPlan(cardData,cardDash,missingCard).cardPlan.reason,'bank','card funding requires a verified destination');
+ check(bankPlan(overlapCard,cardDash,cardBank).moves.length===0,'ambiguous debt does not generate transfers');
+
  const possiblePaid={...planBank,items:[{...planBank.items[0],transactions_synced_at:day+'T14:00:00Z',transactions:[{account_id:'bank-1',amount:300,date:day,iso_currency_code:'USD'}]}]};
  equal(bankPlan(planData,planDash,possiblePaid).status,'paymentReview','potential already-paid responsibility suspends additional suggested transfers');
  check(!bankPlan(planData,planDash,possiblePaid).moves.length,'potential payment remains review only');
@@ -256,6 +281,10 @@ async function reset(){
  const pacePlan=bankPlan(materialData,materialDash,shortBank);
  equal(pacePlan.pacedReserves.map(p=>[p.amount,p.weekly,p.floor]),[[40000,5000,5000]],'eight-week dated reserve sets aside only one weekly installment before the purchase');
  equal(pacePlan.details.get(0).required,15000,'current rent and weekly material savings are separate from the full future target');
+ const materialShort=bankPlan(materialData,materialDash,trulyShortBank);Object.assign(context,{materialShort,materialData,materialDash});
+ const nextMaterials=run('bankNextIncomeSteps(materialData,day,materialDash,materialShort)');
+ equal(nextMaterials.steps.filter(x=>x.label.includes('materiales')).map(x=>[x.account,x.amount]),[[0,5000]],'next income identifies the weekly materials amount rather than entire purchase');
+
  const materialWithBalance={...materialData,subBuckets:[{id:'already-held',account:0,name:'Reserva materiales ejemplo',target:40000,reserved:10000,priority:50,bill:'material'}]};
  const heldDash={...materialDash,accounts:materialDash.accounts.map(r=>r.account===0?{...r,required:r.required+10000}:r)};
  const heldPlan=bankPlan(materialWithBalance,heldDash,shortBank);equal([heldPlan.pacedReserves[0].held,heldPlan.pacedReserves[0].weekly,heldPlan.details.get(0).required],[10000,3750,23750],'existing reserve stays protected; only plan the remaining weekly contribution');
@@ -297,6 +326,7 @@ async function reset(){
  context.fixture=planner;
  const before=JSON.stringify(planner);
  const rates=run('dailyReserveRates(fixture,25000,5)');
+ const baseNeeds=rates.needs[0]; const reserveRates=run("dailyReserveRates({...fixture,bills:[...fixture.bills,{id:'materials-cycle',name:'Reserva materiales · cada 2 meses',account:0,amount:40000,due:'2027-02-05',frequency:'once',anchor:5,lastPaid:null}]},25000,5)"); equal(reserveRates.needs[0]-baseNeeds,240000,'six two-month reserve cycles counted annually');
  equal(rates.needs,[0,760000,0,0,0],'annual recurrent payments weekly and monthly, no one-off');
  equal(rates.rates,[6300,1200,2500,0,0],'integer percentage rounding and personal contribution preserved');
  check(before===JSON.stringify(planner),'reserve planner never mutates state');
