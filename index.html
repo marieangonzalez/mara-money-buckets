@@ -463,6 +463,24 @@ body.cloud-locked #home-overview { display:none; }
 .pace-metric-grid strong{font-size:1.05rem;color:#29332e}
 .pace-target{display:grid;gap:5px;padding:12px;background:#f7f6f2;border:1px solid #dedfd6;border-radius:12px;margin:10px 0;color:#294539}
 .pace-plan-note{display:block;font-size:.85rem;margin:10px 0;color:#536056}
+
+.dated-reserve-panel{border:1px solid #e4e2d9;border-radius:12px;background:#fff;padding:10px 12px;margin:0 0 12px}
+.dated-reserve-panel>summary{color:#34584b;font-weight:700;font-size:.88rem;min-height:36px;cursor:pointer}
+.dated-reserve-panel>summary span{color:#687568;font-weight:400}
+.dated-reserve-card{border:1px solid #e4e2d9;border-radius:12px;padding:12px;margin:8px 0;background:#fff}
+.dated-reserve-heading,.dated-reserve-goal{display:grid;gap:3px;margin-bottom:12px;color:#294539}
+.dated-reserve-heading small,.dated-reserve-goal span,.dated-reserve-card>small{font-size:.8rem;color:#58655b}
+.dated-reserve-goal>strong{font-size:1.65rem;line-height:1.15}
+.dated-reserve-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.dated-reserve-grid>div{padding:10px;background:#f7f6f2;border-radius:10px;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.dated-reserve-grid span,.dated-reserve-pace span{font-size:.8rem;color:#526055}
+.dated-reserve-grid strong,.dated-reserve-pace strong{color:#294539;font-size:1.1rem}
+.dated-reserve-pace{display:grid;gap:4px;background:#eef1eb;border-radius:10px;padding:10px;margin:8px 0}
+.dated-reserve-card progress{width:100%;height:8px;accent-color:#42614e}
+.dated-reserve-card .actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#dated-reserve-message{display:block;color:#526055;margin-top:6px}
+.dated-purchase-link{display:block;width:100%;text-align:left;border:0!important;background:transparent!important;color:#315646!important;padding:6px 0!important;margin:0!important}
+#dated-reserve-panel[hidden],#dated-reserve-retain-field[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="academic.css">
 <link rel="stylesheet" href="smart-dashboard.css">
@@ -930,6 +948,12 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <p class="muted">Usa un promedio de ingresos propios. El reparto inteligente prioriza pagos y reservas al recibir dinero.</p>
 <button type="submit" class="secondary">Calcular porcentajes base</button></form>
 <div id="daily-rate-result" aria-live="polite"></div><button id="daily-rate-apply" type="button" hidden>Aplicar porcentajes a ingresos nuevos</button></details></details>
+<details id="dated-reserve-panel" class="module-secondary dated-reserve-panel" hidden>
+<summary>Reservas con fecha <span id="dated-reserve-count"></span></summary>
+<div id="dated-reserve-list"></div>
+<button type="button" id="dated-reserve-add" class="secondary">+ Preparar una reserva</button>
+<small id="dated-reserve-message" role="status" aria-live="polite"></small>
+</details>
 <div id="bucket-distribution"></div><div id="bucket-overview"></div>
 <section id="account-tools-card" aria-labelledby="account-tools-title"><h3 id="account-tools-title" class="group-heading">Administrar cuentas</h3><p class="muted" id="bank-accounts-help"><a href="#bank-connections">Ver bancos conectados <span aria-hidden="true">›</span></a></p>
 <details id="add-bucket-panel"><summary>+ Añadir bucket</summary><form aria-describedby="bank-accounts-help" aria-labelledby="balances-title" id="bank-account-form" autocomplete="off">
@@ -1192,15 +1216,7 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
   </div>
 </div>
 <p class="bill-payment-note muted">Marca un pago solo cuando ya lo hayas realizado. Se descontará una vez del saldo anotado en la app; si ya lo registraste, vincula el gasto existente.</p>
-<dialog id="bill-pay-dialog" class="goal-plan-modal" aria-labelledby="bill-pay-title">
-<form id="bill-pay-form"><h3 id="bill-pay-title">Confirmar pago</h3><p id="bill-pay-context"></p>
-<label>Fecha real del pago <input id="bill-pay-day" type="date" required></label>
-<label>Importe realmente pagado ($) <input id="bill-pay-amount" inputmode="decimal" required></label>
-<label id="bill-pay-adjustment" hidden><input type="checkbox" id="bill-pay-settle"> El importe real liquida todo este vencimiento (no queda saldo pendiente)</label>
-<label>¿Ya anotaste este pago en Mara Money? <select id="bill-pay-match" required></select></label>
-<p id="bill-pay-preview" role="status" aria-live="polite"></p>
-<div class="actions"><button type="submit">Confirmar pago</button><button type="button" id="bill-pay-cancel" class="secondary">Cancelar</button></div>
-<p id="bill-pay-error" role="alert"></p></form></dialog>
+
 <details id="bill-summary-details" class="spaced"><summary>Resumen mensual y reservas</summary>
 <ul id="bill-metrics" class="bill-metrics" aria-label="Resumen financiero del calendario">
   <li class="bill-metric"><span>Pendiente del mes · todas</span><strong id="bill-metric-pending">—</strong><small>Incluye vencidos anteriores</small></li>
@@ -1663,6 +1679,28 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <label class="backup-check"><input id="recovery-restricted" type="checkbox"> Existen restricciones legales o contractuales sobre el uso de mis fondos o pagos adicionales</label>
 <h3>Necesidades esenciales del calendario</h3><div id="recovery-bills"></div><p class="muted">Los demás compromisos permanecen en el presupuesto. Esta clasificación es solo para la simulación y no altera su orden legal o contractual.</p><button type="submit">Evaluar mi recuperación</button><button id="recovery-cancel" type="button" class="secondary">Cerrar</button></form>
 <div id="recovery-result" role="status" aria-live="polite"></div><p id="recovery-message" role="status"></p></dialog>
+<dialog id="bill-pay-dialog" class="goal-plan-modal" aria-labelledby="bill-pay-title">
+<form id="bill-pay-form"><h3 id="bill-pay-title">Confirmar pago</h3><p id="bill-pay-context"></p>
+<label>Fecha real del pago <input id="bill-pay-day" type="date" required></label>
+<label>Importe realmente pagado ($) <input id="bill-pay-amount" inputmode="decimal" required></label>
+<label id="bill-pay-adjustment" hidden><input type="checkbox" id="bill-pay-settle"> El importe real liquida todo este vencimiento (no queda saldo pendiente)</label>
+<label>¿Ya anotaste este pago en Mara Money? <select id="bill-pay-match" required></select></label>
+<p id="bill-pay-preview" role="status" aria-live="polite"></p>
+<div class="actions"><button type="submit">Confirmar pago</button><button type="button" id="bill-pay-cancel" class="secondary">Cancelar</button></div>
+<p id="bill-pay-error" role="alert"></p></form></dialog>
+<dialog id="dated-reserve-dialog" class="goal-plan-modal" aria-labelledby="dated-reserve-title">
+<form id="dated-reserve-form"><h2 id="dated-reserve-title">Preparar una reserva</h2>
+<p id="dated-reserve-context" class="muted"></p>
+<label>¿Para qué guardas?<input id="dated-reserve-name" maxlength="65" placeholder="Ej. Materiales" required></label>
+<label>Cuenta donde guardarás el dinero<select id="dated-reserve-account" required></select></label>
+<label>¿Cuánto necesitas? ($)<input id="dated-reserve-amount" inputmode="decimal" placeholder="0.00" required></label>
+<label>¿Para qué fecha?<input id="dated-reserve-due" type="date" min="2000-01-01" max="2199-12-31" required></label>
+<label>¿Con qué frecuencia?<select id="dated-reserve-cycle"><option value="once">Una sola vez</option><option value="two">Cada 2 meses</option></select></label>
+<label id="dated-reserve-retain-field" hidden>¿Cuánto quedó guardado del ciclo anterior? ($)<input id="dated-reserve-retain" inputmode="decimal" placeholder="0.00"></label>
+<div id="dated-reserve-preview"></div>
+<p id="dated-reserve-error" role="alert"></p><div class="actions"><button type="submit">Guardar plan</button><button type="button" id="dated-reserve-cancel" class="secondary">Cancelar</button></div>
+</form></dialog>
+<dialog id="dated-reserve-fund-dialog" class="goal-plan-modal" aria-labelledby="dated-reserve-fund-title"><form id="dated-reserve-fund-form"><h2 id="dated-reserve-fund-title">Apartar dinero</h2><p id="dated-reserve-fund-context"></p><label>¿Cuánto quieres apartar? ($)<input id="dated-reserve-fund-amount" inputmode="decimal" required></label><small>Es un apartado virtual. No es un pago ni una transferencia.</small><p id="dated-reserve-fund-error" role="alert"></p><div class="actions"><button type="submit">Confirmar apartado</button><button type="button" id="dated-reserve-fund-cancel" class="secondary">Cancelar</button></div></form></dialog>
 <dialog id="sub-modal" class="goal-plan-modal" aria-labelledby="sub-title"><div class="bucket-modal-header"><h2 id="sub-title">Mis apartados</h2><button id="sub-close" type="button" class="secondary" aria-label="Cerrar apartados">×</button></div>
 <label>Cuenta propia<select id="sub-account"></select></label><div id="sub-position"></div>
 <form id="sub-form"><h3>Crear o editar apartado</h3><label>Apartado<select id="sub-select"></select></label><label>Nombre<input id="sub-name" maxlength="65" required></label><label>Meta ($)<input id="sub-target" inputmode="decimal" value="0.00" required></label><label>Prioridad (0–100; mayor primero)<input id="sub-priority" type="number" min="0" max="100" step="1" value="50" required></label><label>Responsabilidad vinculada (opcional)<select id="sub-bill"></select></label><p class="muted">El vínculo evita contar dos veces el mismo compromiso dentro del horizonte. No dupliques una reserva protegida, un fondo de pareja ni otra obligación sin vínculo. La meta orienta el reparto de ingresos hacia la cuenta; solo el dinero confirmado puede apartarse.</p><button type="submit">Guardar apartado</button><button id="sub-delete" type="button" class="secondary">Eliminar apartado vacío</button></form>
@@ -3325,7 +3363,7 @@ function cloudLock() {
   resetLearningGuide();
   el('bank-balance-review').hidden=true;el('bank-balance-review').open=false;el('bank-balance-review-count').textContent='';el('bank-balance-review-list').replaceChildren();
   invalidateReportPreview();el('report-kind').value='summary';el('report-detail-options').open=false;el('expense-options').open=false;el('expense-preview').hidden=true;el('expense-preview').replaceChildren();el('reports-home-result').replaceChildren();
-  closeSimpleDialogs();clearBankIdentify();clearMaraAssistant();el('simple-info-title').textContent='';el('simple-info-content').replaceChildren();el('home-advice-label').textContent='Tu próximo paso';clearFinance101();el('daily-reserve-panel').open=false;
+  closeSimpleDialogs();clearBankIdentify();clearMaraAssistant();el('simple-info-title').textContent='';el('simple-info-content').replaceChildren();el('home-advice-label').textContent='Tu próximo paso';clearFinance101();el('daily-reserve-panel').open=false;resetDatedReserveDialogs();el('dated-reserve-panel').hidden=true;el('dated-reserve-panel').open=false;el('dated-reserve-list').replaceChildren();el('dated-reserve-count').textContent='';
   el('mobile-menu-sheet').close();el('finance-month').value='';el('report-horizon').value='30';for(const id of ['monthly-report-result','report-trend-result','report-category-result','report-forecast-result','projection-result'])el(id).replaceChildren();for(const id of ['report-trend','report-categories','report-account-detail'])el(id).open=false;el('quick-expense-list').replaceChildren();el('quick-expense-reuse').open=false;el('quick-expense-reuse').hidden=true;el('quick-income-account').hidden=true;el('quick-income-account').textContent='';el('record-pending-count').textContent='';el('home-alert-count').textContent='';el('home-alerts').open=false;
   bankAccess=null;bankAccessAttempt++;bankUnavailableBuckets=[];preventiveLastKey='';bankData={items:[]};bankPage=1;updateBankAccess();clearBankComparison();
   el('bank-review-scope').hidden=true;el('bank-review-scope-title').textContent='';el('bank-review-scope-description').textContent='';el('bank-filter-account').disabled=false;el('bank-filter-institution').disabled=false;el('bank-overview').replaceChildren();el('bank-connected-summary').replaceChildren();el('bank-result-count').textContent='';el('bank-page-label').textContent='';el('bank-filter-institution').replaceChildren(new Option('Todas',''));for(const id of ['bank-search','bank-filter-direction'])el(id).value='';el('bank-page-size').value='10';el('bank-filter-details').open=false;setBankView('summary');
@@ -4985,6 +5023,170 @@ function availableBucketLiquidityGuidance(data,day,bank,d=smartDashboard(data,da
 // one-time entry named "Reserva ..." or "Fondo ..." has a real target date.
 // Keep already reserved cash and this week's portion; within seven days the
 // entire remaining target is due. Never change or create user records here.
+const datedReserveSuffix=' · cada 2 meses';
+function datedReserveName(name){return String(name||'').replace(/\s*·\s*cada 2 meses$/i,'').replace(/^\s*(reserva|fondo|apartado|ahorro)\s+/i,'').trim();}
+function datedReserveCycle(b){return /\s*·\s*cada 2 meses$/i.test(b?.name||'')?'two':'once';}
+function datedReserveEligible(data,b){
+ return !!b&&b.frequency==='once'&&planningSuggestion(b)==='reserve'&&boundedInt(b.account,0,data.accounts.length-1)&&!data.removedAccounts?.includes(b.account)&&!isManaged(data,b.account)&&!isIvu(data,b.account);
+}
+function datedReserveMetrics(data,b,day){
+ const linked=(data.subBuckets||[]).find(s=>s.bill===b.id&&s.account===b.account);
+ const amount=billRemaining(b),held=Math.min(amount,linked?.reserved||0),remaining=Math.max(0,amount-held);
+ const days=b.due?Math.max(0,Math.round((Date.parse(b.due)-Date.parse(day))/86400000)):0;
+ return {amount,held,remaining,days,weekly:days>7?Math.ceil(remaining*7/days):remaining,linked};
+}
+function datedReserveNextDate(b){
+ return b.lastPaid&&datedReserveCycle(b)==='two'?shiftBillMonth(b.lastPaid.due,2,b.anchor):null;
+}
+function datedReserveSameName(a,b){
+ const first=billSearchKey(datedReserveName(a)),second=billSearchKey(datedReserveName(b));
+ return first===second||/\bmateriales\b/.test(first)&&/\bmateriales\b/.test(second);
+}
+// No income, expense or bank transfer is created by saving a dated reserve.
+function saveDatedReservePlan(data,request,day,id,subId){
+ if(!billDay(day)||!billDay(request.due)||request.due<day||!boundedInt(request.amount,1,maxIncome)||!['once','two'].includes(request.cycle))throw Error('Revisa el importe y escoge una fecha de hoy en adelante.');
+ const name=datedReserveName(request.name);
+ if(!name||name.length>65)throw Error('Escribe un nombre para la reserva.');
+ const old=request.id?data.bills.find(b=>b.id===request.id):null;
+ if(request.id&&!datedReserveEligible(data,old))throw Error('No encontramos esta reserva activa.');
+ const account=request.account;
+ if(!boundedInt(account,0,data.accounts.length-1)||data.removedAccounts?.includes(account)||isManaged(data,account)||isIvu(data,account))throw Error('Escoge una cuenta propia activa.');
+ if(old&&old.account!==account)throw Error('Cambia de cuenta desde la responsabilidad original, no desde esta reserva.');
+ if(old&&billPaidPart(old))throw Error('Primero revisa los abonos de esta reserva.');
+ const linked=old?(data.subBuckets||[]).find(s=>s.bill===old.id&&s.account===old.account):null;
+ if((data.bills||[]).some(b=>b.id!==old?.id&&b.account===account&&(b.due||datedReserveCycle(b)==='two')&&datedReserveSameName(b.name,name)))throw Error('Ya tienes una responsabilidad o reserva similar en esta cuenta. Revísala antes de crear otra.');
+ if((data.subBuckets||[]).some(s=>s.id!==linked?.id&&s.account===account&&datedReserveSameName(s.name,name)))throw Error('Ya existe un apartado similar en esta cuenta. Revísalo antes de crear otro.');
+ const renew=old&&!old.due;
+ if(renew&&(!datedReserveNextDate(old)||!data.billHistory.some(h=>h.id===old.id&&h.due===old.lastPaid?.due&&!h.installment)))throw Error('Primero confirma el pago del ciclo anterior.');
+ if(renew&&request.due<=old.lastPaid.due)throw Error('La fecha nueva debe ser posterior al ciclo anterior.');
+ const retained=renew?request.retained:linked?.reserved||0;
+ if(!boundedInt(retained,0,Math.min(request.amount,linked?.reserved||0)))throw Error('Indica cuánto del apartado anterior conservas; no puede superar lo apartado ni la meta.');
+ if(!renew&&linked&&linked.target>request.amount)throw Error('Ajusta primero el apartado vinculado que supera la nueva meta.');
+ const category=old?.category||(/\bmateriales\b/.test(billSearchKey(name))?'Negocio y materiales':/\b(viaje|viajes)\b/.test(billSearchKey(name))?'Viajes':'Otros');
+ const bill=preserveBillScheduleCutoff({id:old?.id||id,name:'Reserva '+name+(request.cycle==='two'?datedReserveSuffix:''),category,amount:request.amount,account,frequency:'once',due:request.due,anchor:old?.due===request.due?old.anchor:renew&&request.due===datedReserveNextDate(old)?old.anchor:Number(request.due.slice(8)),lastPaid:old?.lastPaid||null},old);
+ checkBillSchedule(bill,data.billHistory);
+ const sub=linked?{...linked,name,target:renew?retained:linked.target,reserved:retained}:{id:subId,name,account,priority:50,target:0,reserved:0,bill:bill.id};
+ return validate({...data,bills:old?data.bills.map(b=>b.id===bill.id?bill:b):[...data.bills,bill],subBuckets:linked?data.subBuckets.map(s=>s.id===sub.id?sub:s):[...data.subBuckets,sub]});
+}
+function fundDatedReserve(data,id,amount,day,bank,subId){
+ const bill=data.bills.find(b=>b.id===id);
+ if(!datedReserveEligible(data,bill)||!bill.due||!boundedInt(amount,1,maxIncome))throw Error('Revisa la reserva y el importe.');
+ const p=datedReserveMetrics(data,bill,day);
+ if(amount>p.remaining)throw Error('Ese aporte supera el dinero que falta.');
+ const pos=subBucketPosition(data,bill.account,day,undefined,bank);
+ if(pos.bankStatus!=='bank')throw Error('Actualiza y verifica el saldo de esta cuenta antes de apartar dinero.');
+ const linked=p.linked||{id:subId,account:bill.account,name:datedReserveName(bill.name),target:0,reserved:0,priority:50,bill:bill.id};
+ if(!p.linked&&(data.subBuckets||[]).some(s=>s.account===bill.account&&datedReserveSameName(s.name,linked.name)))throw Error('Ya hay un apartado similar. Vincúlalo antes de añadir otro.');
+ const sub={...linked,target:Math.max(linked.target,linked.reserved+amount)};
+ const prepared=validate({...data,subBuckets:p.linked?data.subBuckets.map(s=>s.id===linked.id?sub:s):[...data.subBuckets,sub]});
+ if(p.days<=7)return changeSubBucket(prepared,sub.id,amount,day,bank);
+ // For a future purchase, review only the money being saved today
+ // while protecting every other bill and existing reserve.
+ // The temporary review never changes the saved calendar.
+ const next=validate({...prepared,subBuckets:prepared.subBuckets.map(x=>x.id===sub.id?{...x,reserved:x.reserved+amount}:x)});
+ const review=subBucketPosition({...next,bills:next.bills.filter(b=>b.id!==bill.id)},bill.account,day,undefined,bank);
+ if(review.gap===null||review.bankStatus!=='bank')throw Error('Actualiza y verifica el saldo antes de apartar dinero.');
+ if(review.gap)throw Error('El saldo confirmado no cubre este aporte junto con los demás pagos y reservas.');
+ return next;
+}
+let datedReserveDraft=null,datedReserveFundDraft=null;
+function resetDatedReserveDialogs(){
+ datedReserveDraft=null;datedReserveFundDraft=null;
+ for(const id of ['dated-reserve-dialog','dated-reserve-fund-dialog'])if(el(id).open)el(id).close();
+ for(const id of ['dated-reserve-form','dated-reserve-fund-form'])el(id).reset();
+ for(const id of ['dated-reserve-context','dated-reserve-error','dated-reserve-preview','dated-reserve-fund-context','dated-reserve-fund-error','dated-reserve-message'])el(id).replaceChildren();
+ el('dated-reserve-account').replaceChildren();
+}
+function renderDatedReserves(data,day){
+ const panel=el('dated-reserve-panel'),out=el('dated-reserve-list');
+ if(!ready){panel.hidden=true;panel.open=false;out.replaceChildren();el('dated-reserve-count').textContent='';resetDatedReserveDialogs();return;}
+ panel.hidden=false;el('dated-reserve-add').disabled=!subEligible().length;
+ const rows=(data.bills||[]).filter(b=>datedReserveEligible(data,b)&&(b.due||datedReserveNextDate(b)||(b.lastPaid&&data.subBuckets.some(s=>s.bill===b.id&&s.reserved>0)))).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ el('dated-reserve-count').textContent=rows.length?' · '+rows.length:'';
+ const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
+ out.innerHTML=rows.length?rows.map(b=>{
+  const title=safe(datedReserveName(b.name)),account=safe(data.accounts[b.account]),next=datedReserveNextDate(b);
+  if(!b.due)return '<article class="dated-reserve-card"><div class="dated-reserve-heading"><strong>'+title+'</strong><small>'+account+' · Ciclo completado</small></div>'+(next?'<p>Próxima fecha sugerida: '+safe(next)+(next<day?' · elige una fecha nueva':'')+'</p><button type="button" data-dated-edit="'+safe(b.id)+'">Preparar siguiente ciclo</button>':'<p>Revisa el dinero que quedó apartado.</p>')+' <button type="button" class="secondary" data-dated-close="'+safe(b.id)+'">'+(next?'No repetir':'Cerrar apartado')+'</button></article>';
+  const p=datedReserveMetrics(data,b,day),percent=Math.floor(p.held*100/Math.max(1,p.amount));
+  return '<article class="dated-reserve-card"><div class="dated-reserve-heading"><strong>'+title+'</strong><small>'+account+' · '+(datedReserveCycle(b)==='two'?'Cada 2 meses':'Una fecha')+'</small></div><div class="dated-reserve-goal"><span>Meta para '+billDateMarkup(b.due)+'</span><strong>'+money(p.amount)+'</strong></div><progress max="100" value="'+percent+'" aria-label="Apartado anotado"></progress><div class="dated-reserve-grid">'+metric('Apartado anotado',money(p.held))+metric('Falta por reunir',money(p.remaining))+'</div><div class="dated-reserve-pace"><span>'+(!p.remaining?'Meta anotada completa':p.days<=7?'Falta antes de la fecha':'Guarda aprox. por semana')+'</span><strong>'+money(p.weekly)+'</strong></div><div class="actions">'+(p.remaining?'<button type="button" data-dated-fund="'+safe(b.id)+'">Apartar dinero</button>':'')+'<button type="button" class="secondary" data-dated-edit="'+safe(b.id)+'">Editar plan</button></div><button type="button" class="secondary dated-purchase-link" data-dated-pay="'+safe(b.id)+'">Ya hice la compra</button><small>Es un apartado virtual. No mueve dinero.</small></article>';
+ }).join(''):'<p class="muted">Prepara dinero para una compra futura, sin tener que reunirlo todo hoy.</p>';
+}
+function updateDatedReservePreview(){
+ const amount=units(el('dated-reserve-amount').value),due=el('dated-reserve-due').value,day=localDay(),out=el('dated-reserve-preview');
+ if(!boundedInt(amount,1,maxIncome)||!billDay(due)||due<day){out.replaceChildren();return;}
+ const draft=datedReserveDraft,old=draft?.bill,linked=old&&state.subBuckets.find(s=>s.bill===old.id&&s.account===old.account);
+ const held=old&&!old.due?units(el('dated-reserve-retain').value||'0'):linked?.reserved||0;
+ if(!boundedInt(held,0,amount)){out.replaceChildren();return;}
+ const days=Math.round((Date.parse(due)-Date.parse(day))/86400000),remaining=Math.max(0,amount-held),weekly=days>7?Math.ceil(remaining*7/days):remaining;
+ const account=el('dated-reserve-account').value;
+ const target=account===''?null:state.smartFinance?.rules.find(r=>r.account===Number(account))?.target;
+ out.innerHTML='<div class="dated-reserve-pace"><span>'+(days>7?'Guarda aprox. por semana':'Falta antes de la fecha')+'</span><strong>'+money(weekly)+'</strong></div>'+(target?'<small>Esta cuenta ya tiene una meta fija de '+money(target)+'. No la cambiamos; revisa si incluye la misma reserva.</small>':'');
+}
+function openDatedReserve(id=''){
+ if(!ready||!cloudUser)return;
+ const b=id?state.bills.find(b=>b.id===id):null;
+ if(id&&!datedReserveEligible(state,b))return;
+ const renew=b&&!b.due,linked=b&&state.subBuckets.find(s=>s.bill===b.id&&s.account===b.account);
+ datedReserveDraft={original:state,day:localDay(),owner:cloudUser.id,epoch:cloudEpoch,bill:b};
+ el('dated-reserve-title').textContent=renew?'Preparar siguiente ciclo':b?'Editar reserva':'Preparar una reserva';
+ el('dated-reserve-form').reset();el('dated-reserve-error').textContent='';
+ el('dated-reserve-context').textContent=renew?'El pago anterior se conserva. Este plan no anota otro gasto.':'Guarda poco a poco. Si eliges cada 2 meses, podrás confirmar el siguiente ciclo al anotar la compra.';
+ el('dated-reserve-name').value=b?datedReserveName(b.name):'';
+ el('dated-reserve-account').innerHTML='<option value="">Selecciona una cuenta</option>'+options(subEligible());
+ el('dated-reserve-account').value=b?String(b.account):'';el('dated-reserve-account').disabled=!!b;
+ el('dated-reserve-amount').value=b?amountText(b.amount):'';
+ el('dated-reserve-due').value=b?.due||datedReserveNextDate(b||{})||'';
+ el('dated-reserve-cycle').value=b?datedReserveCycle(b):'once';
+ el('dated-reserve-retain-field').hidden=!(renew&&linked?.reserved);
+ el('dated-reserve-retain').required=!!(renew&&linked?.reserved);
+ el('dated-reserve-retain').value='';
+ updateDatedReservePreview();el('dated-reserve-dialog').showModal();
+}
+el('dated-reserve-add').onclick=()=>openDatedReserve();
+el('dated-reserve-cancel').onclick=()=>{el('dated-reserve-dialog').close();datedReserveDraft=null;};
+el('dated-reserve-fund-cancel').onclick=()=>{el('dated-reserve-fund-dialog').close();datedReserveFundDraft=null;};
+el('dated-reserve-form').addEventListener('input',updateDatedReservePreview);
+el('dated-reserve-form').onsubmit=event=>{
+ event.preventDefault();const t=datedReserveDraft;
+ try{
+  if(!ready||!t||cloudUser?.id!==t.owner||cloudEpoch!==t.epoch||state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Vuelve a abrir el plan.');
+  const account=el('dated-reserve-account').value;
+  if(account==='')throw Error('Escoge una cuenta.');
+  const req={id:t.bill?.id,name:el('dated-reserve-name').value,account:Number(account),amount:units(el('dated-reserve-amount').value),due:el('dated-reserve-due').value,cycle:el('dated-reserve-cycle').value,retained:units(el('dated-reserve-retain').value||'0')};
+  const next=saveDatedReservePlan(state,req,t.day,syncId(),syncId());
+  if(!save(next))throw Error('No se pudo guardar el plan. Revisa la sincronización.');
+  el('dated-reserve-dialog').close();datedReserveDraft=null;render();el('dated-reserve-message').textContent='Plan guardado. No cambió tu saldo bancario.';
+ }catch(e){el('dated-reserve-error').textContent=e.message;}
+};
+el('dated-reserve-list').onclick=event=>{
+ const edit=event.target.closest('[data-dated-edit]'),fund=event.target.closest('[data-dated-fund]'),pay=event.target.closest('[data-dated-pay]'),close=event.target.closest('[data-dated-close]');
+ if(edit){openDatedReserve(edit.dataset.datedEdit);return;}
+ if(pay&&ready){const b=state.bills.find(b=>b.id===pay.dataset.datedPay);if(datedReserveEligible(state,b)&&b.due)openBillPay(b);return;}
+ if(close&&ready){
+  const b=state.bills.find(b=>b.id===close.dataset.datedClose);
+  if(!datedReserveEligible(state,b)||b.due||!b.lastPaid||!state.billHistory.some(h=>h.id===b.id&&h.due===b.lastPaid.due&&!h.installment))return;
+  if(!confirm('¿Cerrar este plan y liberar su apartado virtual? Se conserva la compra ya anotada y no cambia el saldo bancario.'))return;
+  const next=validate({...state,bills:state.bills.map(x=>x.id===b.id?{...x,name:'Reserva '+datedReserveName(x.name)}:x),subBuckets:state.subBuckets.map(s=>s.bill===b.id?{...s,target:0,reserved:0}:s)});
+  if(save(next)){render();el('dated-reserve-message').textContent='Apartado cerrado. Se conservó el historial.';}
+  return;
+ }
+ if(!ready||!cloudUser||!fund)return;
+ const b=state.bills.find(b=>b.id===fund.dataset.datedFund);
+ if(!b||!b.due)return;
+ const day=localDay(),p=datedReserveMetrics(state,b,day);
+ datedReserveFundDraft={original:state,day,owner:cloudUser.id,epoch:cloudEpoch,id:b.id};
+ el('dated-reserve-fund-context').textContent=datedReserveName(b.name)+' · Falta '+money(p.remaining);
+ el('dated-reserve-fund-amount').value=amountText(p.weekly);el('dated-reserve-fund-error').textContent='';el('dated-reserve-fund-dialog').showModal();
+};
+el('dated-reserve-fund-form').onsubmit=event=>{
+ event.preventDefault();const t=datedReserveFundDraft;
+ try{
+  if(!ready||!t||cloudUser?.id!==t.owner||cloudEpoch!==t.epoch||state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Prepara tu aporte nuevamente.');
+  const next=fundDatedReserve(state,t.id,units(el('dated-reserve-fund-amount').value),t.day,redistributionBankContext(),syncId());
+  if(!save(next))throw Error('No se pudo guardar el apartado. Revisa la sincronización.');
+  el('dated-reserve-fund-dialog').close();datedReserveFundDraft=null;render();el('dated-reserve-message').textContent='Dinero apartado virtualmente. No se hizo ninguna transferencia.';
+ }catch(e){el('dated-reserve-fund-error').textContent=e.message;}
+};
 function bankPacedReserveTargets(data,day,d,forecastRows){
  const result=[];
  for(const b of data.bills||[]){
@@ -4993,7 +5195,7 @@ function bankPacedReserveTargets(data,day,d,forecastRows){
   const linked=(data.subBuckets||[]).filter(x=>x.bill===b.id&&x.account===b.account);
   if(linked.length>1||linked.some(x=>x.target>amount||x.reserved>amount))continue;
   const held=linked[0]?.reserved||0,old=Math.max(forecastRows.find(r=>r.bill.id===b.id)?.required||0,linked[0]?.target||0,held);
-  const weekly=Math.ceil(Math.max(0,amount-held)*7/days),floor=Math.min(amount,held+weekly);
+  const weekly=datedReserveMetrics(data,b,day).weekly,floor=Math.min(amount,held+weekly);
   result.push({id:b.id,name:b.name,account:b.account,due:b.due,amount,held,weekly,floor,old});
  }
  return result;
@@ -5489,6 +5691,7 @@ function homeNeedsAttention(n,overview,day){
 // All amounts are integer cents; a missing provider value is unknown, not zero.
 function simpleMoneySnapshot(data,day,bank,d=smartDashboard(data,day)){
  const rows=billForecast(data.bills,data.opening,data.removedAccounts||[],day,d.horizon).rows;
+ const paced=bankPacedReserveTargets(data,day,d,rows);
  const coupled=coupleLedger(data.coupleFinances||[]).locations;
  const goals=new Map((data.goalPlan?.items||[]).map(g=>[g.account,g]));
  const personalRoles=new Set(['personal']);
@@ -5500,8 +5703,9 @@ function simpleMoneySnapshot(data,day,bank,d=smartDashboard(data,day)){
   // Pending holds are already in available; don't deduct current minus available again.
   const usable=fresh?Math.max(0,evidence.available):null;
   const goalFloor=goal?.kind==='goal'?goal.amount:goal?.kind==='recurring'?Math.ceil(goal.amount*(fundingPeriods[goal.cadence]||0)*d.horizon/365):0;
-  const reserve=Math.max(a.required+Math.max(0,(coupled.get(i)?.balance||0)-subBucketCoupleReserve(data,i))
-   +Math.max(0,subBucketExtra(data,i,rows,true)-subBucketExtra(data,i,rows)),rule?.target||0,goalFloor);
+  const pacedDelta=sum(paced.filter(p=>p.account===i).map(p=>p.floor-p.old));
+  const reserve=Math.max(0,a.required+Math.max(0,(coupled.get(i)?.balance||0)-subBucketCoupleReserve(data,i))
+   +Math.max(0,subBucketExtra(data,i,rows,true)-subBucketExtra(data,i,rows))+pacedDelta,rule?.target||0,goalFloor);
   const assigned=Math.max(0,reserve)+(a.pendingOut||0);
   // Income/business, savings, tax and other accounts aren't personal spending money.
   const personal=personalRoles.has(a.role)&&!goal;
@@ -5558,7 +5762,7 @@ function renderSmartDashboard(){
   renderDailyIncome();
   renderIncomePace();
   const ids=['home-money-section','home-payment-summary','home-bank-summary','home-details-section','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
-  if(!ready){renderCardBudget();clearMaraAssistant();clearFinance101();for(const id of ids)el(id).replaceChildren();el('home-today-card').hidden=true;el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();renderDailyReservePanel(state,localDay(),{accounts:[]},{moves:[]});clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
+  if(!ready){renderDatedReserves(state,localDay());renderCardBudget();clearMaraAssistant();clearFinance101();for(const id of ids)el(id).replaceChildren();el('home-today-card').hidden=true;el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();renderDailyReservePanel(state,localDay(),{accounts:[]},{moves:[]});clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const bank=redistributionBankContext();preventiveLastKey=preventiveFreshnessKey(day,bank);
   const conservative=smartRedistributionPlan(state,day,d,bank);
@@ -5566,6 +5770,7 @@ function renderSmartDashboard(){
   const liquidity=availableBucketLiquidityGuidance(state,day,bank,d);
   renderRedistribution(state,day,d,redistribution);
   renderDailyReservePanel(state,day,d,redistribution);
+  renderDatedReserves(state,day);
   const flow=renderPrePayday();
   renderSpendingProtection();
   const health=smartFinancialHealth(state,d,conservative,flow),diagnosis=health.diagnosis,taxPlanningLater=yearEndTaxPlanning(state,day);

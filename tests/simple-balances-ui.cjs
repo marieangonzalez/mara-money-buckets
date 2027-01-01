@@ -147,6 +147,70 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    await page.evaluate(()=>{const day=localDay(),due=shiftBillDay(day,56);state=validate({...state,smartFinance:{...state.smartFinance,rules:state.smartFinance.rules.map(r=>({...r,target:null}))},bills:[...state.bills,{id:'materials-fund',name:'Reserva materiales ejemplo',category:'Negocio y materiales',amount:40000,account:0,due,frequency:'once',anchor:Number(due.slice(8)),lastPaid:null}]});const doc=JSON.parse(JSON.stringify(bankData));doc.items[0].transactions=[];renderBank(doc);render();});
    const funds=todayCard.locator('details').filter({hasText:'Fondos para más adelante'});await funds.locator('summary').click();assert.match(await funds.innerText(),/400\.00.*50\.00 esta semana/);
    assert.match(await todayCard.locator('.plan-metric').filter({hasText:'Necesitas guardar'}).innerText(),/150\.00/);
+   // A two-month fund stays a planning record with the existing supported
+   // format; setup, virtual earmarks and renewal never transfer cash.
+   const fundFixture=await page.evaluate((width)=>{
+    const day=localDay(),due=shiftBillDay(day,width===390?35:28),rentDue=shiftBillDay(day,2);
+    const d=extendAccounts(initial(),['Negocio ejemplo','Personal ejemplo']);
+    d.rates=[7500,2500];d.opening=[20000,0];
+    d.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['income','personal'].map((role,account)=>({account,role,target:null,protected:0,priority:50})),overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
+    d.bills=[{id:'rent',name:'Renta del salón',category:'Vivienda y servicios',amount:10000,account:0,due:rentDue,frequency:'once',anchor:Number(rentDue.slice(8)),lastPaid:null}];
+    state=validate(d);const stamp=new Date(Date.now()-60000).toISOString();
+    renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:d.accounts.map((bucket,bucketIndex)=>({bucket:bucketIndex,bucketName:bucket,account_id:'acct'+bucketIndex,type:'depository',balances:{current:bucketIndex===0?200:0,available:bucketIndex===0?200:0,iso_currency_code:'USD'}})),transactions:[]}]});
+    history.replaceState(null,'','#account-balances');showView();render();el('daily-reserve-panel').open=false;
+    return {due,weekly:width===390?80:100,bank:JSON.stringify(bankData),financial:JSON.stringify([state.opening,state.entries,state.expenses,state.manualTransfers])};
+   },width);
+   const panel=page.locator('#dated-reserve-panel');
+   if(!(await panel.evaluate(e=>e.open)))await panel.locator('summary').click();
+   await page.locator('#dated-reserve-add').click();
+   await page.locator('#dated-reserve-name').fill('Materiales');
+   await page.locator('#dated-reserve-account').selectOption('0');
+   await page.locator('#dated-reserve-amount').fill('400');
+   await page.locator('#dated-reserve-due').fill(fundFixture.due);
+   await page.locator('#dated-reserve-cycle').selectOption('two');
+   assert.ok((await page.locator('#dated-reserve-preview').innerText()).includes(fundFixture.weekly.toFixed(2)));
+   await page.locator('#dated-reserve-form button[type=submit]').click();
+   await page.locator('#dated-reserve-dialog').waitFor({state:'hidden'});
+   const material=page.locator('#dated-reserve-list article').filter({hasText:'Materiales'});
+   assert.match(await material.innerText(),/Cada 2 meses/);
+   assert.match(await material.innerText(),/400\.00/);
+   assert.ok((await material.locator('.dated-reserve-pace').innerText()).includes(fundFixture.weekly.toFixed(2)));
+   const cashPlan=await page.evaluate(()=>simpleMoneySnapshot(state,localDay(),redistributionBankContext()).entries.find(a=>a.account===0));
+   assert.equal(cashPlan.assigned,10000+fundFixture.weekly*100,'near-term obligation includes rent plus paced reserve, not full future fund');
+   assert.equal(cashPlan.gap,0);
+   if(width===390&&process.env.DATED_PREVIEW)await page.screenshot({path:process.env.DATED_PREVIEW});
+   await page.locator('[data-dated-fund]').click();
+   await page.locator('#dated-reserve-fund-amount').fill('100');
+   await page.locator('#dated-reserve-fund-form button[type=submit]').click();
+   await page.locator('#dated-reserve-fund-dialog').waitFor({state:'hidden'});
+   assert.match(await material.locator('.dated-reserve-grid').innerText(),/100\.00/);
+   assert.match(await material.locator('.dated-reserve-grid').innerText(),/300\.00/);
+   const checks=await page.evaluate(()=>{
+    const day=localDay(),b=state.bills.find(c=>c.id!=='rent'),linked=state.subBuckets.find(s=>s.bill===b.id);
+    let duplicate=false,tooMuch=false,unverified=false;
+    try{saveDatedReservePlan(state,{name:'Materiales de uñas',account:0,amount:40000,due:b.due,cycle:'two'},day,'new','newsub')}catch{duplicate=true;}
+    try{fundDatedReserve(state,b.id,10000,day,redistributionBankContext(),'unused')}catch{tooMuch=true;}
+    try{fundDatedReserve(state,b.id,100,day,null,'unused')}catch{unverified=true;}
+    return {b,linked,duplicate,tooMuch,unverified,bank:JSON.stringify(bankData),financial:JSON.stringify([state.opening,state.entries,state.expenses,state.manualTransfers])};
+   });
+   assert.equal(checks.b.frequency,'once','no unsupported schema value is ever stored');
+   assert.equal(checks.linked.reserved,10000);assert.ok(checks.duplicate&&checks.tooMuch&&checks.unverified);
+   assert.equal(checks.financial,fundFixture.financial);assert.equal(checks.bank,fundFixture.bank);
+   await page.locator('[data-dated-pay]').click();
+   await page.locator('#bill-pay-dialog').waitFor({state:'visible',timeout:4000});
+   assert.match(await page.locator('#bill-pay-context').innerText(),/Materiales/);
+   await page.locator('#bill-pay-form button[type=submit]').click();
+   await page.locator('#bill-pay-dialog').waitFor({state:'hidden'});
+   const renewal=await page.evaluate(()=>({date:datedReserveNextDate(state.bills.find(x=>x.id!=='rent')),financial:JSON.stringify([state.opening,state.entries,state.expenses,state.manualTransfers,state.billHistory])}));
+   await page.evaluate(()=>{history.replaceState(null,'','#account-balances');showView();el('dated-reserve-panel').open=true;});
+   await page.locator('[data-dated-edit]').click();
+   assert.equal(await page.locator('#dated-reserve-due').inputValue(),renewal.date);
+   await page.locator('#dated-reserve-retain').fill('0');
+   await page.locator('#dated-reserve-form button[type=submit]').click();
+   await page.locator('#dated-reserve-dialog').waitFor({state:'hidden'});
+   const afterRenew=await page.evaluate(()=>({b:state.bills.find(c=>c.id!=='rent'),count:state.bills.length,held:state.subBuckets[0].reserved,financial:JSON.stringify([state.opening,state.entries,state.expenses,state.manualTransfers,state.billHistory])}));
+   assert.equal(afterRenew.b.id,checks.b.id);assert.equal(afterRenew.b.due,renewal.date);assert.equal(afterRenew.count,2);assert.equal(afterRenew.held,0);assert.equal(afterRenew.financial,renewal.financial,'renewal preserves expense and history without a second payment');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.equal(await page.evaluate(()=>window.bankRequests),0);
    assert.deepEqual(errors,[]);
    await page.close();console.log('PASS: '+width+'px initial dashboard, shortcuts, virtual reserve and stale/manual payment evidence');
