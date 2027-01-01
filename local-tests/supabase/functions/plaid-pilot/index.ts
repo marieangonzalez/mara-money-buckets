@@ -7,8 +7,10 @@ const base=env('SUPABASE_URL');
 const firstBankId='ins_123154';
 function pilotPolicy(){
  const popular=env('PLAID_PILOT_POPULAR_INSTITUTION_ID');
- const second=env('PLAID_PILOT_MAX_ITEMS')==='2'&&/^ins_[a-zA-Z0-9]+$/.test(popular)&&popular!==firstBankId;
- return {ids:second?[firstBankId,popular]:[firstBankId],max:second?2:1};
+ const cap=env('PLAID_PILOT_MAX_ITEMS'),second=['2','3'].includes(cap)&&/^ins_[a-zA-Z0-9]+$/.test(popular)&&popular!==firstBankId;
+ const credit=env('PLAID_PILOT_CREDIT_INSTITUTION_ID'),third=cap==='3'&&second&&/^ins_[a-zA-Z0-9]+$/.test(credit)&&![firstBankId,popular].includes(credit);
+ const ids=third?[firstBankId,popular,credit]:second?[firstBankId,popular]:[firstBankId];
+ return {ids,max:ids.length};
 }
 function assertPilotCapacity(doc:any,policy:ReturnType<typeof pilotPolicy>){
  if(doc.items.some((i:any)=>['reserved','verification_required'].includes(i.status)))throw Error('Resolve pending connections before opening Link');

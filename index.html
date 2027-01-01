@@ -1294,6 +1294,7 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <h3 id="cards-title">Mis tarjetas</h3>
 <div id="card-budget" class="card-budget-panel" aria-live="polite" hidden></div>
 <p id="card-summary" class="muted" aria-live="polite"></p>
+<details id="card-bank-panel" class="module-secondary" hidden><summary>Conectar tarjeta al banco</summary><div id="card-bank-status"></div><label>Tarjeta en Mara<select id="card-link-card"></select></label><label>Tarjeta conectada<select id="card-link-bank"></select></label><button id="card-link-save" type="button">Vincular tarjeta</button><p class="muted">Solo consulta saldo y compras. No es dinero en efectivo.</p><a href="#bank-connections" data-finance-link>Ir a Conexiones bancarias</a></details>
 <div id="card-activity" hidden>
 <h4>¿Qué hiciste con tu tarjeta?</h4>
 <div class="card-quick-actions"><button type="button" class="secondary" data-card-kind="purchase">Hice una compra</button><button type="button" class="secondary" data-card-kind="payment">Ya hice un pago</button></div>
@@ -1305,6 +1306,7 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <label id="card-kind-field">Tipo <select name="kind"></select></label>
 <label>Importe ($) <input name="amount" inputmode="decimal" required></label>
 <label>Concepto (opcional) <input name="note" maxlength="120"></label>
+<div id="card-repay-fields" hidden><label>¿De qué cuenta salió?<select id="card-repay-account"></select></label><label id="card-repay-bank-label" hidden>Movimiento del banco<select id="card-repay-bank"></select></label><label id="card-repay-expense-label" hidden>Salida ya anotada<select id="card-repay-expense"></select></label><label id="card-repay-move-label" hidden>Pago de tarjeta ya anotado<select id="card-repay-move"></select></label></div>
 <button type="submit">Guardar movimiento</button>
 <button type="button" class="secondary" id="card-move-cancel">Cancelar</button>
 </form>
@@ -1683,10 +1685,13 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <div id="recovery-result" role="status" aria-live="polite"></div><p id="recovery-message" role="status"></p></dialog>
 <dialog id="bill-pay-dialog" class="goal-plan-modal" aria-labelledby="bill-pay-title">
 <form id="bill-pay-form"><h3 id="bill-pay-title">Confirmar pago</h3><p id="bill-pay-context"></p>
-<label>Fecha real del pago <input id="bill-pay-day" type="date" required></label>
-<label>Importe realmente pagado ($) <input id="bill-pay-amount" inputmode="decimal" required></label>
+<label>Pagaste con<select id="bill-pay-source" required></select></label>
+<label id="bill-pay-funding-label" hidden>Dinero para saldarla<select id="bill-pay-funding"></select></label>
+<label>Fecha del pago <input id="bill-pay-day" type="date" required></label>
+<label>Importe ($) <input id="bill-pay-amount" inputmode="decimal" required></label>
 <label id="bill-pay-adjustment" hidden><input type="checkbox" id="bill-pay-settle"> El importe real liquida todo este vencimiento (no queda saldo pendiente)</label>
-<label>¿Ya anotaste este pago en Mara Money? <select id="bill-pay-match" required></select></label>
+<label id="bill-pay-bank-label" hidden>Movimiento del banco<select id="bill-pay-bank"></select></label><label id="bill-pay-card-transaction-label" hidden>Compra encontrada<select id="bill-pay-card-transaction"></select></label>
+<label id="bill-pay-match-label">¿Ya anotaste este pago en Mara Money? <select id="bill-pay-match" required></select></label>
 <p id="bill-pay-preview" role="status" aria-live="polite"></p>
 <div class="actions"><button type="submit">Confirmar pago</button><button type="button" id="bill-pay-cancel" class="secondary">Cancelar</button></div>
 <p id="bill-pay-error" role="alert"></p></form></dialog>
@@ -1785,6 +1790,7 @@ const cardKinds = new Map([
   ['purchase','Compra'], ['payment','Pago'], ['interest','Interés'],
   ['fee','Cargo'], ['refund','Devolución']
 ]);
+function validCardProviderId(v){return typeof v==='string'&&v.length>0&&v.length<=200&&!/[\u0000-\u001f]/.test(v);}
 function validateCards(cards) {
   if (!Array.isArray(cards) || cards.length > maxEntries) throw Error('La lista de tarjetas no es válida.');
   return cards.map(card => {
@@ -1803,10 +1809,16 @@ function validateCards(cards) {
           || !boundedInt(move.amount,1,maxIncome) || typeof move.note !== 'string' || move.note.length > 120) {
         throw Error('Revisa la fecha, el tipo y el importe del movimiento de tarjeta.');
       }
-      return {kind:move.kind,day:move.day,amount:move.amount,note:move.note};
+      const out={kind:move.kind,day:move.day,amount:move.amount,note:move.note};
+      if(move.billPayment!==undefined){const b=move.billPayment;if(move.kind!=='purchase'||!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||!billDay(b.due)||!['created','linked'].includes(b.origin)||!Number.isInteger(b.fundingAccount))throw Error('Referencia de compra de responsabilidad inválida.');out.billPayment={id:b.id,due:b.due,origin:b.origin,fundingAccount:b.fundingAccount};}
+      if(move.settlement!==undefined){const t=move.settlement;if(move.kind!=='payment'||!t||!installmentValid(t.id)||!Number.isInteger(t.account))throw Error('Referencia de pago de tarjeta inválida.');out.settlement={id:t.id,account:t.account};}
+      if(move.cardTransaction!==undefined){const t=move.cardTransaction;if(!t||!validCardProviderId(t.itemId)||!validCardProviderId(t.accountId)||!validCardProviderId(t.transactionId))throw Error('Movimiento bancario de tarjeta inválido.');out.cardTransaction={itemId:t.itemId,accountId:t.accountId,transactionId:t.transactionId};}
+      return out;
     });
+    const linked=card.bankLink;
+    if(linked!==undefined&&(!linked||!validCardProviderId(linked.itemId)||!validCardProviderId(linked.accountId)))throw Error('Vínculo de tarjeta inválido.');
     return {label:card.label,bank:card.bank,lastFour:card.lastFour,opening:card.opening,limit:card.limit,
-      apr:card.apr,minimum:card.minimum,due:card.due,movements};
+      apr:card.apr,minimum:card.minimum,due:card.due,movements,...(linked?{bankLink:{itemId:linked.itemId,accountId:linked.accountId}}:{})};
   });
 }
 const coupleKinds = new Map([
@@ -1983,13 +1995,13 @@ function validateBillHistory(value,count){
     if(!p||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(p.id)||keys.has(key)||
        typeof p.name!=='string'||!p.name.trim()||p.name.length>100||
        typeof p.category!=='string'||p.category.length>60||!boundedInt(p.amount,1,maxIncome)||
-       (p.installment!==undefined&&!installmentValid(p.installment))||
+       (p.installment!==undefined&&!installmentValid(p.installment))||(p.card!==undefined&&(p.card!==true||p.installment!==undefined||p.account===null))||
        !(p.account===null||boundedInt(p.account,0,count-1))||!billDay(p.due)||!billDay(p.day)||
        (schedule!==undefined&&(!schedule||!Object.hasOwn(billPeriods,schedule.frequency)||!boundedInt(schedule.anchor,1,31))))
        throw Error('Revisa el historial de responsabilidades.');
     keys.add(key);
     return {id:p.id,name:p.name.trim(),category:p.category.trim(),account:p.account,amount:p.amount,due:p.due,day:p.day,
-      ...(p.installment===undefined?{}:{installment:p.installment}),...(schedule===undefined?{}:{schedule:{frequency:schedule.frequency,anchor:schedule.anchor}})};
+      ...(p.installment===undefined?{}:{installment:p.installment}),...(p.card===true?{card:true}:{}),...(schedule===undefined?{}:{schedule:{frequency:schedule.frequency,anchor:schedule.anchor}})};
   });
 }
 function billPaymentRecord(b,day){
@@ -2083,9 +2095,55 @@ function confirmManualBillPayment(data,id,due,day,amount,selection,today,options
  }
  return {...data,paymentLedger:partial||data.paymentLedger===2?2:1,expenses,bills:data.bills.map(b=>b.id===id?(partial?{...b,paidTowardDue:billPaidPart(b)+amount}:payBill(b,receiptDay)):b),billHistory:[...data.billHistory,{...billPaymentRecord({...bill,amount},receiptDay),...(installment?{installment}:{})}]};
 }
+// A full bill charged to a credit card is paid, with no bank debit. The
+// original account remains the source of the money reserved for repayment.
+function confirmCardBillPayment(data,id,due,day,amount,cardIndex,fundingAccount,selection,today,options={}){
+ const bill=data.bills.find(b=>b.id===id),card=data.creditCards[cardIndex];
+ if(!bill||bill.due!==due||!bill.due||!card||bill.id.startsWith('payroll-')||bill.account===null||!activeCardFundingAccount(data,fundingAccount)||!billDay(day)||day>today||!boundedInt(amount,1,maxIncome))throw Error('Verifica la factura, tarjeta, fecha y cuenta para pagarla.');
+ if(billPaidPart(bill))throw Error('Termina o corrige los abonos antes de usar este flujo.');
+ if(amount!==billRemaining(bill)&&options.settleAdjusted!==true)throw Error('Confirma que el importe liquida la factura completa.');
+ checkBillSchedule(bill,data.billHistory);
+ if(data.billHistory.some(p=>p.id===id&&p.due===due))throw Error('Esta factura ya tiene un pago registrado.');
+ const candidates=cardBillCandidates(card,day,amount),ref={id,due,fundingAccount,origin:'created'},txn=options.cardTransaction;
+ if(txn&&(!card.bankLink||txn.itemId!==card.bankLink.itemId||txn.accountId!==card.bankLink.accountId))throw Error('La cuenta de crédito cambió.');
+ let moves,receiptDay=day;
+ if(selection==='new'||selection==='new-distinct'){
+  if(candidates.length&&selection!=='new-distinct')throw Error('Ya existe una compra similar. Elige esa compra si corresponde.');
+  moves=[...card.movements,{kind:'purchase',day,amount,note:bill.name.slice(0,120),billPayment:ref,...(txn?{cardTransaction:txn}:{})}];
+ }else{
+  const c=candidates.find(c=>String(c.index)===selection&&!c.move.billPayment);if(!c||c.move.day>today)throw Error('Elige una compra existente válida.');
+  receiptDay=c.move.day;if(txn&&receiptDay!==day)throw Error('El movimiento anotado tiene otra fecha. Revisa antes de vincular.');if(txn&&c.move.cardTransaction&&JSON.stringify(txn)!==JSON.stringify(c.move.cardTransaction))throw Error('La compra ya tiene otro vínculo.');moves=card.movements.map((m,i)=>i===c.index?{...m,billPayment:{...ref,origin:'linked'},...(txn?{cardTransaction:txn}:{})}:m);
+ }
+ return validate({...data,cardLedger:1,creditCards:data.creditCards.map((c,i)=>i===cardIndex?{...c,movements:moves}:c),bills:data.bills.map(b=>b.id===id?payBill(b,receiptDay):b),billHistory:[...data.billHistory,{...billPaymentRecord({...bill,amount,account:fundingAccount},receiptDay),card:true}]});
+}
+function activeCardFundingAccount(data,i){return boundedInt(i,0,data.accounts.length-1)&&!data.removedAccounts?.includes(i)&&!isManaged(data,i)&&!isIvu(data,i);}
+function cardBillCandidates(card,day,amount){return card.movements.flatMap((move,index)=>move.kind==='purchase'&&move.amount===amount&&Math.abs(Date.parse(move.day)-Date.parse(day))<=7*86400000?[{move,index}]:[]);}
+function cardSettlementCandidates(data,account,day,amount){return data.expenses.flatMap((expense,index)=>!expense.archived&&expense.account===account&&expense.day===day&&expense.amount===amount?[{expense,index,eligible:!expense.cardSettlement&&!expense.billPayment&&!expense.stock&&!expense.shared&&!expense.ivuPayment&&!expense.businessExpense&&!expense.budgetId}]:[]);}
+function recordCardSettlement(data,cardIndex,account,day,amount,expenseChoice,moveChoice,id,today){
+ const card=data.creditCards[cardIndex];if(!card||!activeCardFundingAccount(data,account)||!billDay(day)||day>today||!boundedInt(amount,1,maxIncome)||!installmentValid(id))throw Error('Verifica la tarjeta, cuenta, fecha e importe.');
+ const candidates=cardSettlementCandidates(data,account,day,amount),similar=card.movements.flatMap((m,i)=>m.kind==='payment'&&m.day===day&&m.amount===amount?[{m,i}]:[]);
+ let expenses,movements;
+ if(expenseChoice==='new'||expenseChoice==='new-distinct'){
+  if(candidates.length&&expenseChoice!=='new-distinct')throw Error('Hay una salida igual anotada. Selecciona la que corresponde.');
+  expenses=[...data.expenses,{day,account,amount,note:'Pago '+card.label,category:'Deudas y quiebra',cardSettlement:id}];
+ }else{const c=candidates.find(x=>String(x.index)===expenseChoice&&x.eligible);if(!c)throw Error('Elige una salida existente válida.');expenses=data.expenses.map((e,i)=>i===c.index?{...e,cardSettlement:id}:e);}
+ if(moveChoice==='new'||moveChoice==='new-distinct'){
+  if(similar.length&&moveChoice!=='new-distinct')throw Error('Ya anotaste un pago de tarjeta similar.');
+  movements=[...card.movements,{kind:'payment',day,amount,note:'Pago desde '+data.accounts[account],settlement:{id,account}}];
+ }else{const c=similar.find(x=>String(x.i)===moveChoice&&!x.m.settlement);if(!c)throw Error('Elige el pago de tarjeta existente.');movements=card.movements.map((m,i)=>i===c.i?{...m,settlement:{id,account}}:m);}
+ return validate({...data,cardLedger:1,expenses,creditCards:data.creditCards.map((c,i)=>i===cardIndex?{...c,movements}:c)});
+}
+function confirmBillFromAccount(data,id,due,day,amount,selection,today,account,options={}){
+ const bill=data.bills.find(b=>b.id===id);
+ if(!bill||!activeCardFundingAccount(data,account))throw Error('Elige la cuenta real de donde salió el pago.');
+ if(account!==bill.account&&amount<billRemaining(bill)&&options.settleAdjusted!==true)throw Error('Para abonos parciales conserva la cuenta programada.');
+ const temp={...data,bills:data.bills.map(b=>b.id===id?{...b,account}:b)};
+ const next=confirmManualBillPayment(temp,id,due,day,amount,selection,today,options);
+ return validate({...next,bills:next.bills.map(b=>b.id===id?{...b,account:bill.account}:b)});
+}
 function reconcileHistoricalBillPayment(data,id,due,selection,today){
  const receipt=data.billHistory.find(p=>p.id===id&&p.due===due&&!p.installment);
- if(!receipt||receipt.day>today||receipt.account===null||data.removedAccounts?.includes(receipt.account)||isManaged(data,receipt.account)||isIvu(data,receipt.account)||id.startsWith('payroll-'))throw Error('Este pago necesita revisión especializada.');
+ if(!receipt||receipt.card||receipt.day>today||receipt.account===null||data.removedAccounts?.includes(receipt.account)||isManaged(data,receipt.account)||isIvu(data,receipt.account)||id.startsWith('payroll-'))throw Error('Este pago necesita revisión especializada.');
  if(data.expenses.some(e=>billExpenseLink(e,id,due)))throw Error('Este pago ya tiene un gasto vinculado.');
  const candidates=billExpenseCandidates(data,receipt,receipt.day,receipt.amount);
  let expenses;
@@ -2136,6 +2194,7 @@ function correctBillPayment(data,id,due,changes=null,installment) {
   const history=data.billHistory??[],bills=data.bills??[];
   const original=history.find(p=>p.id===id&&p.due===due&&p.installment===installment);
   if(!original)throw Error('Este pago ya no existe. Actualiza el historial.');
+  if(original.card)throw Error('Este pago corresponde a una compra con tarjeta. Corrígelo junto con el movimiento de la tarjeta.');
   const bill=bills.find(b=>b.id===id);
   const remaining=history.filter(p=>p!==original);
   const latest=remaining.filter(p=>p.id===id&&!p.installment).sort((a,b)=>b.due.localeCompare(a.due))[0];
@@ -2444,6 +2503,39 @@ function linkedBucketEvidence(data,bucket,items,now){
 function recordedCardDebt(data,day){
  return sum((data.creditCards||[]).map(c=>Math.max(0,c.opening+sum(c.movements.filter(m=>m.day<=day).map(m=>['payment','refund'].includes(m.kind)?-m.amount:m.amount)))));
 }
+// Separate debts already earmarked in their original funding accounts from
+// older/unassigned card debt. Apply payments to that paying account first,
+// then oldest balances; do not release more than the recorded debt decreases.
+function cardBankEvidence(card,bank){
+ if(!card.bankLink)return null;
+ if(!bank)return {status:'review'};
+ const {itemId,accountId}=card.bankLink,links=bank.items.flatMap(item=>(item.accounts||[]).filter(a=>a.account_id===accountId).map(a=>({item,a})));
+ if(links.length!==1)return {status:'review'};
+ const {item,a}=links[0],stamp=bankBalanceStamp(item);
+ if(item.id!==itemId||item.status!=='connected'||a.type!=='credit'||a.balances?.iso_currency_code!=='USD'||!Number.isFinite(a.balances.current)||!bankStampFresh(stamp,bank.now)||bankConnectionStale(item))return {status:'review'};
+ return {status:'fresh',reported:Math.max(0,Math.round(a.balances.current*100)),item,a};
+}
+function linkedCardNeedsReview(data,day,bank){return (data.creditCards||[]).some(c=>{if(!c.bankLink)return false;const e=cardBankEvidence(c,bank),debt=Math.max(0,c.opening+sum(c.movements.filter(m=>m.day<=day).map(m=>['payment','refund'].includes(m.kind)?-m.amount:m.amount)));return e?.status!=='fresh'||e.reported!==debt;});}
+function cardFundingBreakdown(data,day){
+ const assigned=new Map();let unassigned=0;
+ for(const c of data.creditCards||[]){
+  const lots=[];let credit=0;
+  if(c.opening>0)lots.push({account:null,amount:c.opening});
+  const moves=c.movements.map((m,i)=>({m,i})).filter(x=>x.m.day<=day).sort((a,b)=>a.m.day.localeCompare(b.m.day)||a.i-b.i);
+  for(const {m} of moves){
+   if(['payment','refund'].includes(m.kind)){
+    let left=m.amount;
+    const ordered=m.settlement?[...lots.filter(l=>l.account===m.settlement.account),...lots.filter(l=>l.account!==m.settlement.account)]:[...lots.filter(l=>l.account===null),...lots.filter(l=>l.account!==null)];
+    for(const l of ordered){const paid=Math.min(l.amount,left);l.amount-=paid;left-=paid;if(!left)break;}
+    credit+=left;
+   }else{const offset=Math.min(credit,m.amount);credit-=offset;const amount=m.amount-offset;if(amount)lots.push({account:m.billPayment?.fundingAccount??null,amount});}
+  }
+  for(const l of lots){if(l.account===null)unassigned+=l.amount;else assigned.set(l.account,(assigned.get(l.account)||0)+l.amount);}
+ }
+ return {assigned,unassigned,total:unassigned+sum([...assigned.values()])};
+}
+function assignedCardReserve(data,account,day){return cardFundingBreakdown(data,day).assigned.get(account)||0;}
+function unassignedCardDebt(data,day){return cardFundingBreakdown(data,day).unassigned;}
 function cardReserveOverlap(data,rows,day){
  if(!recordedCardDebt(data,day))return false;
  const names=(data.creditCards||[]).map(c=>String(c.label).toLowerCase().trim()).filter(n=>n.length>=4);
@@ -2625,7 +2717,7 @@ function smartProposalInput(data,amount,day,config) {
     const r=plan.rules.find(r=>r.account===i);
     const managed=['managed','ivu'].includes(r?.role);
     const pendingOut=data.entries.reduce((n,e)=>e.archived||e.source!==i? n : n+e.parts.reduce((s,p,j)=>s+(j!==i&&!e.done[j]&&!e.cancelled?.includes(j)?p:0),0),0);
-    const protectedCash=(r?.protected||0)+subBucketCoupleReserve(data,i);
+    const protectedCash=(r?.protected||0)+subBucketCoupleReserve(data,i)+assignedCardReserve(data,i,day);
     const requiredFor=(forecast,goals)=>protectedCash+(forecast.accounts.find(g=>g.account===i)?.required||0)+subBucketExtra(data,i,forecast.rows,goals);
     const required=managed?0:requiredFor(bills,true);
     const urgentSchedule=upcoming.map(forecast=>managed?0:requiredFor(forecast,false));
@@ -2643,7 +2735,7 @@ function smartForecastInput(data,day,days,planIncome,newBill,stress=0){
   const outgoing=Array(data.accounts.length).fill(0);
   for(const e of data.entries)if(!e.archived)for(let i=0;i<e.parts.length;i++)if(i!==e.source&&!e.done[i]&&!e.cancelled?.includes(i))outgoing[e.source]+=e.parts[i];
   const subRows=billForecast(data.bills,posted,removed,day,days).rows;
-  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:(rule?.protected||0)+subBucketExtra(data,i,subRows)+subBucketCoupleReserve(data,i),managed:['managed','ivu'].includes(rule?.role)};});
+  const accounts=active.map(i=>{const rule=config.rules.find(r=>r.account===i);return {id:String(i),balance:posted[i]-outgoing[i],protected:(rule?.protected||0)+subBucketExtra(data,i,subRows)+subBucketCoupleReserve(data,i)+assignedCardReserve(data,i,day),managed:['managed','ivu'].includes(rule?.role)};});
   if(!accounts.some(a=>!a.managed))throw Error('Necesitas al menos una cuenta propia.');
   const events=[];
   function addBill(b){
@@ -2818,7 +2910,7 @@ function smartDashboard(data,day){
   const groups=new Map(bills.accounts.map(g=>[g.account,g]));
   const accounts=own.map(i=>{
     const r=cfg?.rules.find(r=>r.account===i),role=r?.role||'other',balance=posted[i],adjusted=balance-out[i];
-    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0)+subBucketExtra(data,i,bills.rows)+subBucketCoupleReserve(data,i);
+    const required=(groups.get(i)?.required||0)+(r?.protected||0)+(isIvu(data,i)?(ivuLedger(data).find(x=>x.account===i)?.outstanding||0):0)+subBucketExtra(data,i,bills.rows)+subBucketCoupleReserve(data,i)+assignedCardReserve(data,i,day);
     const target=r?.target??null;
     return {account:i,role,balance,adjusted,required,covered:Math.min(required,Math.max(0,adjusted)),shortfall:Math.max(0,required-adjusted),target,targetGap:target===null?null:Math.max(0,target-adjusted),pendingIn:incoming[i],pendingOut:out[i],remaining:Math.max(0,adjusted-required)};
   });
@@ -2994,7 +3086,7 @@ function recoverySnapshot(data,day,days,essentialIds=[]){
  const ivu=ivuLedger(data),accounts=data.accounts.map((name,i)=>{
   if(data.removedAccounts?.includes(i)||isManaged(data,i))return null;
   const rule=data.smartFinance?.rules.find(r=>r.account===i),adjusted=posted[i]-outgoing[i];
-  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0)+subBucketExtra(data,i,calendar.rows.map(r=>({bill:{id:r.id,account:r.account},required:r.amount})))+subBucketCoupleReserve(data,i);
+  const obligations=(groups.get(i)||0)+(rule?.protected||0)+(ivu.find(r=>r.account===i)?.outstanding||0)+subBucketExtra(data,i,calendar.rows.map(r=>({bill:{id:r.id,account:r.account},required:r.amount})))+subBucketCoupleReserve(data,i)+assignedCardReserve(data,i,day);
   return {account:i,name,adjusted,obligations,missing:Math.max(0,obligations-adjusted)};
  }).filter(Boolean);
  return {...calendar,accounts,currentGap:calendar.unassigned+sum(accounts.map(a=>a.missing)),ivuOutstanding:sum(ivu.map(r=>r.outstanding)),debt:debtSummary(data)};
@@ -3029,8 +3121,8 @@ function subBucketPosition(data,account,day,days=data.smartFinance?.horizon||30,
  const rows=billForecast(data.bills,posted,data.removedAccounts||[],day,days).rows;
  const personal=bank&&data.smartFinance?.rules.some(r=>r.account===account&&r.role==='personal');
  // Protect card debt when planning virtual reserves; never spend the same cash twice.
- const cardReserve=personal?recordedCardDebt(data,day):0;
- const cardReview=personal&&cardReserveOverlap(data,rows,day);
+ const cardReserve=assignedCardReserve(data,account,day)+(personal?unassignedCardDebt(data,day):0);
+ const cardReview=(personal&&cardReserveOverlap(data,rows,day))||linkedCardNeedsReview(data,day,bank);
  const recentCardPayment=personal&&evidence?.stamp&&(data.creditCards||[]).some(c=>c.movements.some(m=>m.kind==='payment'&&m.day<=day&&m.day>=evidence.stamp.slice(0,10)));
  const unknown=!!cardReview||!!recentCardPayment||!!evidence&&(!verified||bankOutflowUnconfirmed(data,account,day,bank,evidence));
  const basis=unknown?null:verified?Math.min(evidence.current,evidence.available):posted[account];
@@ -3138,6 +3230,7 @@ function validate(data) {
   if(Object.hasOwn(data,'smartSchema')&&![1,2,3].includes(data.smartSchema))throw Error('Este respaldo requiere una versión más reciente de Money Smart Buckets.');
   if(Object.hasOwn(data,'budgetSchema')&&data.budgetSchema!==1)throw Error('Este respaldo requiere una versión compatible con presupuestos.');
   if((Object.hasOwn(data,'budgets')||data.expenses?.some?.(e=>e?.budgetId!==undefined))&&data.budgetSchema!==1)throw Error('Falta el formato de presupuestos.');
+  if(Object.hasOwn(data,'cardLedger')&&data.cardLedger!==1)throw Error('Este respaldo requiere una versión compatible con pagos de tarjeta.');
   if(Object.hasOwn(data,'paymentLedger')&&![1,2].includes(data.paymentLedger))throw Error('Este respaldo requiere una versión compatible con pagos vinculados.');
   if (data.version === 2 && (!Array.isArray(data.bills) || !Array.isArray(data.billHistory))) {
     throw Error('El respaldo debe incluir las responsabilidades y el historial del calendario.');
@@ -3201,6 +3294,7 @@ function validate(data) {
     }
     if(expense.budgetId!==undefined){if(data.budgetSchema!==1||typeof expense.budgetId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(expense.budgetId)||expense.billPayment||expense.shared||expense.ivuPayment||expense.stock)throw Error('Referencia de presupuesto inválida.');result.budgetId=expense.budgetId;}
     if(expense.billPayment!==undefined){const b=expense.billPayment;if(!b||typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(b.id)||!billDay(b.due)||!['created','linked'].includes(b.origin)||(b.installment!==undefined&&(data.paymentLedger!==2||!installmentValid(b.installment)))||expense.shared||expense.stock||expense.ivuPayment)throw Error('Referencia de pago de responsabilidad inválida.');result.billPayment={id:b.id,due:b.due,origin:b.origin,...(b.installment?{installment:b.installment}:{})};}
+    if(expense.cardSettlement!==undefined){if(data.cardLedger!==1||!installmentValid(expense.cardSettlement)||expense.billPayment||expense.budgetId||expense.shared||expense.stock||expense.ivuPayment||expense.businessExpense||expense.archived)throw Error('Referencia de pago de tarjeta inválida.');result.cardSettlement=expense.cardSettlement;}
     if(expense.ivuPayment!==undefined){if(expense.ivuPayment!==true||expense.shared)throw Error('Pago de IVU inválido.');result.ivuPayment=true;}
     if(expense.businessExpense!==undefined){if(expense.businessExpense!==true||expense.stock||expense.shared||expense.ivuPayment)throw Error('Gasto comercial inválido.');result.businessExpense=true;}
     if(expense.stock!==undefined){const s=expense.stock;if(!s||expense.shared||expense.ivuPayment||typeof s.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(s.id)||typeof s.item!=='string'||!boundedInt(s.quantity,1,1000000)||typeof s.supplier!=='string'||s.supplier.length>100)throw Error('Compra de inventario inválida.');result.stock={id:s.id,item:s.item,quantity:s.quantity,supplier:s.supplier};}
@@ -3237,7 +3331,7 @@ function validate(data) {
   const bills = validateBills(data.bills,accounts.length);
   const billHistory = validateBillHistory(data.billHistory,accounts.length);
   const receiptMap=new Map(billHistory.map(p=>[billKey(p),p])),linkedPayments=new Set();
-  for(const e of checkedExpenses){if(!e.billPayment)continue;const key=billKey(e.billPayment),p=receiptMap.get(key);if(linkedPayments.has(key)||!p||p.account!==e.account||p.amount!==e.amount||p.day!==e.day)throw Error('Un pago de responsabilidad debe corresponder a un único gasto registrado.');linkedPayments.add(key);}
+  for(const e of checkedExpenses){if(!e.billPayment)continue;const key=billKey(e.billPayment),p=receiptMap.get(key);if(linkedPayments.has(key)||!p||p.card||p.account!==e.account||p.amount!==e.amount||p.day!==e.day)throw Error('Un pago de responsabilidad debe corresponder a un único gasto registrado.');linkedPayments.add(key);}
   for(const p of billHistory.filter(p=>p.installment)){
     if(data.paymentLedger!==2||!linkedPayments.has(billKey(p)))throw Error('Cada abono requiere su gasto vinculado.');
     const final=receiptMap.get(billKey({id:p.id,due:p.due}));
@@ -3250,12 +3344,21 @@ function validate(data) {
   }
   const subBuckets=validateSubBuckets(data.subBuckets,accounts.length),smartFinance=validateSmartConfig(data.smartFinance,accounts,removedAccounts);
   for(const s of subBuckets){if(removedAccounts.includes(s.account)||smartFinance?.rules.some(r=>r.account===s.account&&['managed','ivu'].includes(r.role)))throw Error('Los sub-buckets requieren cuentas propias activas, distintas de IVU.');if(s.bill!==null&&!bills.some(b=>b.id===s.bill&&b.account===s.account))throw Error('Desvincula el sub-bucket antes de eliminar o reasignar su responsabilidad.');}
+  const cards=validateCards(data.creditCards??[]),cardReceipts=new Set(),settlements=new Set(),cardLinks=new Set(),cardTxIds=new Set();
+  for(const c of cards)if(c.bankLink){const k=c.bankLink.accountId;if(data.cardLedger!==1||cardLinks.has(k))throw Error('Una cuenta de crédito solo puede vincularse a una tarjeta.');cardLinks.add(k);}
+  const ownCardAccount=i=>boundedInt(i,0,accounts.length-1)&&!removedAccounts.includes(i)&&!smartFinance?.rules.some(r=>r.account===i&&['managed','ivu'].includes(r.role));
+  for(const c of cards)for(const m of c.movements){
+    if(m.cardTransaction){const t=m.cardTransaction,k=t.itemId+':'+t.accountId+':'+t.transactionId;if(data.cardLedger!==1||cardTxIds.has(k)||!c.bankLink||t.accountId!==c.bankLink.accountId||t.itemId!==c.bankLink.itemId)throw Error('La compra bancaria de crédito ya está vinculada o cambió de tarjeta.');cardTxIds.add(k);}
+    if(m.billPayment){const b=m.billPayment,key=billKey(b),p=receiptMap.get(key);if(data.cardLedger!==1||cardReceipts.has(key)||!p?.card||p.account!==b.fundingAccount||!ownCardAccount(b.fundingAccount)||p.amount!==m.amount||p.day!==m.day)throw Error('La compra con tarjeta debe corresponder a un único pago del calendario.');cardReceipts.add(key);}
+    if(m.settlement){const t=m.settlement,es=checkedExpenses.filter(e=>e.cardSettlement===t.id);if(data.cardLedger!==1||settlements.has(t.id)||!ownCardAccount(t.account)||es.length!==1||es[0].account!==t.account||es[0].day!==m.day||es[0].amount!==m.amount)throw Error('El pago de tarjeta debe corresponder a una única salida de banco.');settlements.add(t.id);}
+  }
+  if(billHistory.some(p=>p.card&&!cardReceipts.has(billKey(p)))||checkedExpenses.some(e=>e.cardSettlement&&!settlements.has(e.cardSettlement)))throw Error('Falta el vínculo del pago con tarjeta.');
   const budgets=data.budgetSchema===1?validateBudgets(data.budgets,accounts,removedAccounts,smartFinance):[];
   const budgetMap=new Map(budgets.map(b=>[b.id,b]));
   for(const e of checkedExpenses){if(e.budgetId!==undefined){const b=budgetMap.get(e.budgetId);if(!b||e.account!==b.account||e.day<b.start)throw Error('El gasto debe corresponder a su presupuesto y cuenta.');}}
   const version = data.version === 2 || bills.length || billHistory.length ? 2 : 1;
-  return {version,...(data.budgetSchema===1?{budgetSchema:1,budgets}:{}),smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger===2?{paymentLedger:2}:data.paymentLedger===1||linkedPayments.size?{paymentLedger:1}:{}),accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
-    creditCards:validateCards(Object.hasOwn(data,'creditCards') ? data.creditCards : []),
+  return {version,...(data.cardLedger===1?{cardLedger:1}:{}),...(data.budgetSchema===1?{budgetSchema:1,budgets}:{}),smartSchema:data.smartSchema===3?3:2,...(data.paymentLedger===2?{paymentLedger:2}:data.paymentLedger===1||linkedPayments.size?{paymentLedger:1}:{}),accounts,...(removedAccounts.length ? {removedAccounts} : {}),provisional:data.provisional,nextRates,rates:data.rates,purposes:data.purposes,buckets:data.buckets,entries,expenses:checkedExpenses,opening,manualTransfers:checkedTransfers,
+    creditCards:cards,
     coupleFinances:validateCouple(Object.hasOwn(data,'coupleFinances') ? data.coupleFinances : [],accounts.length),
     coupleSavings:validateCoupleSavings(Object.hasOwn(data,'coupleSavings') ? data.coupleSavings : null,accounts.length),
     goalPlan:validateGoalPlan(data.goalPlan,accounts.length),bills,billHistory,business,debts:validateDebts(data.debts,accounts.length),subBuckets,smartFinance};
@@ -3813,7 +3916,7 @@ function renderExpenses() {
   const expenseKind=e=>e.billPayment?'responsibility':e.businessExpense||e.stock?'business':!e.ivuPayment&&!e.shared&&state.smartFinance?.rules.find(r=>r.account===e.account)?.role==='personal'?'personal':'review';
   const expenseRows = state.expenses.map((expense,index) => ({expense,index})).filter(({expense})=>view==='all'||expenseKind(expense)===view).reverse()
     .sort((a,b) => b.expense.day.localeCompare(a.expense.day)).map(({expense,index}) =>
-      expense.billPayment?row([safe(expense.day),safe(expense.note)+'<br><small>'+(expense.billPayment.installment?'Abono a responsabilidad':'Responsabilidad pagada')+'</small>',bucketLabel(expense.account),cash(expense.amount),safe(expense.category||'Sin categoría'),'<a href="#calendar-title" data-finance-link>Ver responsabilidad</a>']):!expenseEditing?row([safe(expense.day),safe(expense.note)+(expense.budgetId?'<br><small>Presupuesto: '+safe((state.budgets||[]).find(b=>b.id===expense.budgetId)?.name||'')+'</small>':''),bucketLabel(expense.account),cash(expense.amount),safe(expense.category||'Sin categoría'),'Consulta']):row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
+      expense.cardSettlement?row([safe(expense.day),safe(expense.note)+'<br><small>Pago de tarjeta · salida bancaria</small>',bucketLabel(expense.account),cash(expense.amount),safe(expense.category||''),'<a href="#credit-title" data-finance-link>Ver tarjeta</a>']):expense.billPayment?row([safe(expense.day),safe(expense.note)+'<br><small>'+(expense.billPayment.installment?'Abono a responsabilidad':'Responsabilidad pagada')+'</small>',bucketLabel(expense.account),cash(expense.amount),safe(expense.category||'Sin categoría'),'<a href="#calendar-title" data-finance-link>Ver responsabilidad</a>']):!expenseEditing?row([safe(expense.day),safe(expense.note)+(expense.budgetId?'<br><small>Presupuesto: '+safe((state.budgets||[]).find(b=>b.id===expense.budgetId)?.name||'')+'</small>':''),bucketLabel(expense.account),cash(expense.amount),safe(expense.category||'Sin categoría'),'Consulta']):row(['<form data-expense-index="'+index+'"><input type="date" id="expense-date-'+index+'" name="day" value="'+expense.day+
         '" aria-label="Fecha de '+safe(expense.note)+'" required> <button type="submit" class="secondary">Guardar fecha</button></form>',safe(expense.note)+(expense.budgetId?'<br><small>Presupuesto: '+safe((state.budgets||[]).find(b=>b.id===expense.budgetId)?.name||'')+'</small>':''),bucketLabel(expense.account),cash(expense.amount),
         '<select id="category-'+index+'" data-expense-index="'+index+'" aria-label="Categoría de '+safe(expense.note)+'">'+expenseOptions(expense.category)+'</select>',removeButton('expenses',index,'Eliminar gasto')]));
   if(!expenseRows.length)financialPage('expenses',[]);
@@ -4606,10 +4709,11 @@ function incomePaceProjection(data,day,pace,bank=null,engine=SmartFinance.foreca
  if([data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day)))return {status:'future'};
  const days=14,input=smartForecastInput(data,day,days,null,null,0),own=input.accounts.filter(a=>!a.managed),dashboard=smartDashboard(data,day),coupled=coupleLedger(data.coupleFinances||[]).locations;
  const uncertain=[],manual=[];
- const cardDebt=recordedCardDebt(data,day),cardAccounts=own.filter(a=>data.smartFinance.rules.some(r=>r.account===Number(a.id)&&r.role==='personal'));
+ const cardDebt=unassignedCardDebt(data,day),cardAccounts=own.filter(a=>data.smartFinance.rules.some(r=>r.account===Number(a.id)&&r.role==='personal'));
  const rows=billForecast(data.bills,data.opening,data.removedAccounts||[],day,data.smartFinance.horizon).rows;
  const futureCard=(data.creditCards||[]).some(c=>c.movements.some(m=>m.day>day));
  if(futureCard)return {status:'future'};
+ if(linkedCardNeedsReview(data,day,bank))return {status:'cardReview'};
  if(cardDebt&&(cardAccounts.length!==1||cardReserveOverlap(data,rows,day)))return {status:'cardReview'};
  for(const a of own){
   const id=Number(a.id),account=dashboard.accounts.find(x=>x.account===id);
@@ -4835,6 +4939,7 @@ function smartRedistributionPlan(data,day,d=smartDashboard(data,day),bank=null){
  if([data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day)))return {...result,status:'future'};
  const goalAccounts=new Set((data.goalPlan?.items||[]).filter(item=>item.amount>0||item.funded>0).map(item=>item.account));
  const bankNotes=[];
+ if(linkedCardNeedsReview(data,day,bank))return {...result,status:'cardReview'};
  const cardNeedsReview=(data.creditCards||[]).length&&(recordedCardDebt(data,day)>0||(data.creditCards||[]).some(c=>c.movements.some(m=>m.kind==='payment'&&m.day>=day||m.day>day)));
  const donors=d.accounts.filter(a=>{
   const rule=rules.get(a.account);
@@ -4942,7 +5047,7 @@ function bankDirectedTransferPlan(data,day,d,bank){
  if(cardPlan.status==='review')return {...result,status:'cardReview'};
  // Unknown accounts with actual payments take precedence over optional goals.
  // Do not move funds if a higher-priority bill account cannot be verified.
- if(rows.some(row=>d.accounts.some(a=>a.account===row.bill.account)&&!isIvu(data,row.bill.account)&&!details.has(row.bill.account)))return {...result,status:'verify'};
+ if([...cardFundingBreakdown(data,day).assigned].some(([account,amount])=>amount>0&&!details.has(account))||rows.some(row=>d.accounts.some(a=>a.account===row.bill.account)&&!isIvu(data,row.bill.account)&&!details.has(row.bill.account)))return {...result,status:'verify'};
  // A bank debit close to a still-pending responsibility may already be its payment.
  // Do not recommend extra funding until the user reviews it; no match is proof.
  const paymentCandidates=[];
@@ -5023,14 +5128,15 @@ function bankDirectedTransferPlan(data,day,d,bank){
 function bankCardReserveGuidance(data,day,d,bank,rows,guidance,goals){
  const cards=data.creditCards||[];
  if(!cards.length)return {status:'none',debt:0};
- const debt=recordedCardDebt(data,day);
+ if(linkedCardNeedsReview(data,day,bank))return {status:'review',reason:'linked',debt:recordedCardDebt(data,day)};
+ const debt=unassignedCardDebt(data,day);
  const future=cards.some(c=>c.movements.some(m=>m.day>day));
  if(future)return {status:'review',reason:'future',debt};
  const stamp=bank.items.filter(item=>item.status==='connected'&&item.accounts?.some(a=>d.accounts.some(x=>x.account===a.bucket))).map(bankBalanceStamp).filter(s=>typeof s==='string'&&Number.isFinite(Date.parse(s))).sort()[0];
  const recent=cards.some(c=>c.movements.some(m=>m.kind==='payment'&&m.day<=day&&(!stamp?m.day===day:m.day>=stamp.slice(0,10))));
  if(recent)return {status:'review',reason:'recent',debt};
- if(!debt)return {status:'none',debt:0};
  if(cardReserveOverlap(data,rows,day))return {status:'review',reason:'duplicate',debt};
+ if(!debt)return {status:'none',debt:0};
  const personal=d.accounts.filter(a=>a.role==='personal'&&!goals.has(a.account));
  if(personal.length!==1)return {status:'review',reason:'account',debt};
  const account=personal[0].account,evidence=guidance.find(g=>g.account===account);
@@ -5055,6 +5161,7 @@ function cardTransferAmounts(plan){
 function cardPlanReviewCopy(plan){
  const reason=plan?.cardPlan?.reason;
  return ({
+ linked:['El saldo de la tarjeta conectada no coincide con lo anotado o no está actualizado. Revísalo antes de mover dinero.','#credit-title','Revisar tarjeta'],
  duplicate:['Ya existe una factura o apartado de tarjeta. Revísalo para no separar el mismo dinero dos veces.','#credit-title','Revisar tarjetas'],
  account:['Identifica una sola cuenta para gastos personales antes de recomendar dinero para la tarjeta.','#smart-setup-section','Revisar cuenta de gastos'],
  bank:['Actualiza el saldo de tu cuenta personal para saber cuánto falta para la tarjeta.','#bank-connections','Revisar banco'],
@@ -5415,7 +5522,7 @@ function dailyTransferCoverage(data,doc,moves,day,today,now){
  const forecast=billForecast(data.bills,posted,data.removedAccounts||[],today,Math.min(billSoonDays,cfg?.horizon||billSoonDays));
  const coupled=coupleLedger(data.coupleFinances||[]).locations;
  const unassigned=forecast.accounts.some(g=>g.inactive&&g.required>0)||(coupled.get(null)?.balance||0)>0;
- const cardDebt=recordedCardDebt(data,today);
+ const cardDebt=unassignedCardDebt(data,today);
  const personal=(cfg?.rules||[]).filter(r=>r.role==='personal'&&!data.removedAccounts?.includes(r.account));
  const cardOverlap=cardDebt>0&&cardReserveOverlap(data,billForecast(data.bills,posted,data.removedAccounts||[],today,cfg?.horizon||30).rows,today);
  const futureCard=(data.creditCards||[]).some(c=>c.movements.some(m=>m.day>today));
@@ -5431,7 +5538,7 @@ function dailyTransferCoverage(data,doc,moves,day,today,now){
   const l=linked(m.source),target=linked(m.destination),rule=cfg?.rules.find(r=>r.account===m.source);
   const goal=(data.goalPlan?.items||[]).some(g=>g.account===m.source&&(g.amount>0||g.funded>0));
   let status='check';
-  if(future||unassigned||!cfg)status='review';
+  if(future||unassigned||!cfg||linkedCardNeedsReview(data,today,{items,now}))status='review';
   else if(!['income','responsibilities','personal'].includes(rule?.role)||goal)status='protected';
   else if(src.kind!=='bank'||dst.kind!=='bank')status=src.kind!=='bank'?src.kind:dst.kind;
   else if(rule?.role==='personal'&&(futureCard||(cardDebt>0&&(personal.length!==1||cardOverlap))||(data.creditCards||[]).some(c=>c.movements.some(m=>m.kind==='payment'&&m.day<=today&&m.day>=String(bankBalanceStamp(l[0].item)).slice(0,10)))))status='review';
@@ -5449,7 +5556,7 @@ function dailyTransferCoverage(data,doc,moves,day,today,now){
   const group=rows.filter(r=>r.source===source),rule=cfg?.rules.find(r=>r.account===source);
   if(!group.some(r=>r.status==='check'))continue;
   const evidence=redistributionBankLimit(data,source,items,now);
-  const floor=Math.max(rule?.target||0,(rule?.protected||0)+(forecast.accounts.find(g=>g.account===source)?.required||0)+subBucketExtra(data,source,forecast.rows)+(coupled.get(source)?.balance||0))+(rule?.role==='personal'&&personal.length===1&&!cardOverlap?cardDebt:0);
+  const floor=Math.max(rule?.target||0,(rule?.protected||0)+(forecast.accounts.find(g=>g.account===source)?.required||0)+subBucketExtra(data,source,forecast.rows)+(coupled.get(source)?.balance||0)+assignedCardReserve(data,source,today))+(rule?.role==='personal'&&personal.length===1&&!cardOverlap?cardDebt:0);
   // Other days, excluded allocations (including IVU), and possible already
   // executed routes retain their commitments before these rows are evaluated.
   const other=Math.max(0,allOut[source]-sum(group.filter(r=>r.status==='check').map(r=>r.pending)));
@@ -5698,7 +5805,7 @@ function paymentCoverage(data,day,days,bank,d=smartDashboard(data,day),reserveDa
   if(!a||g.inactive||isIvu(data,g.account))return {...g,source:'unassigned',cash:0,covered:0,gap:g.required,unverified:0};
   const e=bank?availableBankLimit(data,g.account,bank.items,bank.now):{kind:'manual'};
   if(future||!['manual','bank'].includes(e.kind))return {...g,source:'unverified',cash:null,covered:0,gap:null,unverified:g.required};
-  const reserves=(data.smartFinance?.rules.find(r=>r.account===a.account)?.protected||0)+subBucketExtra(data,a.account,reserveRows)+subBucketCoupleReserve(data,a.account)+Math.max(0,(coupled.get(a.account)?.balance||0)-subBucketCoupleReserve(data,a.account));
+  const reserves=(data.smartFinance?.rules.find(r=>r.account===a.account)?.protected||0)+assignedCardReserve(data,a.account,day)+subBucketExtra(data,a.account,reserveRows)+subBucketCoupleReserve(data,a.account)+Math.max(0,(coupled.get(a.account)?.balance||0)-subBucketCoupleReserve(data,a.account));
   const cash=Math.max(0,(e.kind==='bank'?e.limit-a.pendingOut:a.adjusted)-reserves);
   const covered=Math.min(g.required,cash);
   return {...g,source:e.kind,cash,covered,gap:g.required-covered,unverified:0};
@@ -5766,15 +5873,15 @@ function simpleMoneySnapshot(data,day,bank,d=smartDashboard(data,day)){
   const personal=personalRoles.has(a.role)&&!goal;
   const allocated=usable===null?null:personal?Math.min(usable,assigned):usable;
   const gap=usable===null?null:Math.max(0,assigned-usable);
-  return {account:i,role:a.role,status:fresh?'verified':evidence?.status||'manual',reported,usable,assigned,allocated,gap,personal,stamp:fresh?evidence.stamp:null};
+  return {account:i,role:a.role,cardReserve:assignedCardReserve(data,i,day),status:fresh?'verified':evidence?.status||'manual',reported,usable,assigned,allocated,gap,personal,stamp:fresh?evidence.stamp:null};
  });
  const verified=entries.filter(a=>a.reported!==null),missing=entries.length-verified.length;
  const total=verified.length?sum(verified.map(a=>a.reported)):null;
  const oldest=verified.map(a=>a.stamp).sort()[0]||null;
  const personal=entries.filter(a=>a.personal);
- const cardDebt=recordedCardDebt(data,day);
+ const cardDebt=recordedCardDebt(data,day),unassignedDebt=unassignedCardDebt(data,day);
  // Without a card/bill relation, a matching name may mean two descriptions of one obligation.
- const overlaps=cardReserveOverlap(data,rows,day);
+ const overlaps=cardReserveOverlap(data,rows,day)||linkedCardNeedsReview(data,day,bank);
  const unresolved=(d.unassigned||0)>0||(d.taxNeeded||0)>0||(coupled.get(null)?.balance||0)>0||entries.some(a=>a.gap>0);
  const future=[data.entries||[],data.expenses||[],data.manualTransfers||[]].some(list=>list.some(e=>!e.archived&&e.day>day));
  const futureCard=(data.creditCards||[]).some(c=>c.movements.some(m=>m.day>day));
@@ -5784,10 +5891,10 @@ function simpleMoneySnapshot(data,day,bank,d=smartDashboard(data,day)){
  const recentManual=recentCardPayment||entries.some(a=>a.reported!==null&&bankOutflowUnconfirmed(data,a.account,day,bank,linkedBucketEvidence(data,a.account,bank.items,bank.now)));
  const margin=personal.length?sum(personal.filter(a=>a.reported!==null).map(a=>Math.max(0,a.usable-a.assigned))):0;
  const complete=entries.length>0&&missing===0;
- const free=complete&&d.configured&&personal.length&&!unresolved&&!future&&!futureCard&&!recentManual&&!overlaps?Math.max(0,margin-cardDebt):null;
- const allocated=complete&&!overlaps?sum(entries.map(a=>a.allocated))+Math.min(margin,cardDebt):null;
+ const free=complete&&d.configured&&personal.length&&!unresolved&&!future&&!futureCard&&!recentManual&&!overlaps?Math.max(0,margin-unassignedDebt):null;
+ const allocated=complete&&!overlaps?sum(entries.map(a=>a.allocated))+Math.min(margin,unassignedDebt):null;
  const status=!complete?'balances':!d.configured||!personal.length?'setup':overlaps?'cardReview':recentManual?'paymentReview':future||futureCard?'future':unresolved?'commitments':'ready';
- return {total,missing,verified:verified.length,complete,allocated,free,cardDebt,cardOverlaps:overlaps,status,entries,oldest};
+ return {total,missing,verified:verified.length,complete,allocated,free,cardDebt,unassignedDebt,cardOverlaps:overlaps,status,entries,oldest};
 }
 // Learn from four completed seven-day periods. A conservative weekly estimate
 // is information only, never spendable cash or an automatic allocation.
@@ -6059,13 +6166,13 @@ function renderBillHistory() {
   const linkedReceipts=new Map(state.expenses.filter(e=>e.billPayment).map(e=>[billKey(e.billPayment),e]));
   el('bill-history-total').textContent='Total pagado: '+money(sum(payments.map(payment=>payment.amount)));
   el('bill-history-rows').innerHTML=payments.length?payments.map(payment=>`<tr>
-    <th scope="row">${safe(payment.name)}<small class="bill-last-paid">${payment.installment?'Abono parcial · ':''}${linkedReceipts.has(billKey(payment))?'Gasto vinculado':'Sin vínculo de gasto explícito'}</small></th>
+    <th scope="row">${safe(payment.name)}<small class="bill-last-paid">${payment.card?'Pagado con tarjeta':(payment.installment?'Abono parcial · ':'')+(linkedReceipts.has(billKey(payment))?'Gasto vinculado':'Sin vínculo de gasto explícito')}</small></th>
     <td>${safe(payment.category||'Sin categoría')}</td>
     <td>${safe(billAccountName(payment.account))}</td>
     <td>${billDateMarkup(payment.due)}</td>
     <td>${billDateMarkup(payment.day)}</td>
     <td class="bill-amount">${money(payment.amount)}</td>
-    <td><div class="bill-actions">${!linkedReceipts.has(billKey(payment))&&!payment.installment&&payment.account!==null?`<button type="button" class="secondary" data-history-reconcile="${safe(payment.id)}" data-history-due="${safe(payment.due)}">Vincular gasto</button>`:''}<button type="button" class="secondary" data-history-edit="${safe(payment.id)}" data-history-due="${safe(payment.due)}" data-history-installment="${safe(payment.installment||'')}" aria-label="Editar pago de ${safe(payment.name)} con vencimiento ${safe(payment.due)}">Editar</button><button type="button" class="secondary" data-history-remove="${safe(payment.id)}" data-history-due="${safe(payment.due)}" data-history-installment="${safe(payment.installment||'')}" aria-label="Eliminar pago de ${safe(payment.name)} con vencimiento ${safe(payment.due)}">Eliminar</button></div></td>
+    <td><div class="bill-actions">${!payment.card&&!linkedReceipts.has(billKey(payment))&&!payment.installment&&payment.account!==null?`<button type="button" class="secondary" data-history-reconcile="${safe(payment.id)}" data-history-due="${safe(payment.due)}">Vincular gasto</button>`:''}<button type="button" class="secondary" data-history-edit="${safe(payment.id)}" data-history-due="${safe(payment.due)}" data-history-installment="${safe(payment.installment||'')}" aria-label="Editar pago de ${safe(payment.name)} con vencimiento ${safe(payment.due)}">Editar</button><button type="button" class="secondary" data-history-remove="${safe(payment.id)}" data-history-due="${safe(payment.due)}" data-history-installment="${safe(payment.installment||'')}" aria-label="Eliminar pago de ${safe(payment.name)} con vencimiento ${safe(payment.due)}">Eliminar</button></div></td>
   </tr>`).join(''):'<tr><td colspan="7" class="bill-empty">No hay pagos registrados para este período.</td></tr>';
 }
 function clearBillHistoryEditor(){
@@ -6439,37 +6546,85 @@ el('bill-form').addEventListener('submit',event=>{
     else el('bill-status').textContent=el('status').textContent;
   }catch(error){el('bill-status').textContent=error.message;}
 });
+function paymentBankCandidates(data,account,day,amount,bank){
+ if(!bank||!activeCardFundingAccount(data,account)||!billDay(day)||!boundedInt(amount,1,maxIncome))return [];
+ const links=bank.items.flatMap(item=>(item.accounts||[]).filter(a=>a.bucket===account).map(a=>({item,a})));
+ if(links.length!==1)return [];
+ const {item,a}=links[0];if(item.status!=='connected'||bankConnectionStale(item)||!bankStampFresh(bankTransactionStamp(item),bank.now)||a.type!=='depository'||a.bucketName!==data.accounts[account]||a.balances?.iso_currency_code!=='USD'||duplicateBankAccountLink(a,bank.items))return [];
+ return (item.transactions||[]).filter(t=>t.account_id===a.account_id&&!t.pending&&!t.removed&&!t.recorded&&!t.reconciliation&&!['existing','ignore','changed','recorded','linked'].includes(t.decision)&&t.iso_currency_code==='USD'&&Math.round(t.amount*100)===amount&&billDay(t.date)&&Math.abs(Date.parse(t.date)-Date.parse(day))<=3*86400000).map(t=>({item,t,account})).sort((x,y)=>x.t.date.localeCompare(y.t.date));
+}
+const paymentBankChoices=new Map();
+function refreshPaymentBankOptions(prefix,account,day,amount){
+ const select=el(prefix+'-bank'),label=el(prefix+'-bank-label'),prev=select.value;
+ const choices=account===null||!bankCanReview()?[]:paymentBankCandidates(state,account,day,amount,redistributionBankContext()).filter(c=>c.t.date<=localDay());
+ paymentBankChoices.set(prefix,choices);select.replaceChildren(new Option('No lo encontré / vincular después',''));
+ for(const [i,c] of choices.entries())select.append(new Option(bankDate(c.t.date)+' · '+(c.t.merchant_name||c.t.name||'Movimiento')+' · '+money(amount),String(i)));
+ // Preserve only an identical observed transaction, not a reused numeric index.
+ const old=select.dataset.selectedTransaction;const current=choices.findIndex(c=>c.t.transaction_id===old);select.value=current>=0?String(current):'';label.hidden=!choices.length;select.disabled=!choices.length;
+}
+function paymentBankChoice(prefix){const s=el(prefix+'-bank'),c=s.value===''?null:paymentBankChoices.get(prefix)?.[Number(s.value)];s.dataset.selectedTransaction=c?.t.transaction_id||'';return c;}
+async function preparePaymentBankLink(chosen,next){
+ if(!bankCanReview()||bankBusy||!ready||!cloudUser)throw Error('La conexión bancaria cambió. Revisa antes de guardar.');
+ const helpers=await import('./bank-reconciliation-draft.mjs'),item=bankData.items.find(i=>i.id===chosen.item.id),draft=helpers.bankDraft(item,chosen.t.transaction_id,state);
+ if(draft.account!==chosen.account||draft.day!==chosen.t.date||draft.direction!=='outflow'||!bankStampFresh(bankTransactionStamp(item))||bankConnectionStale(item))throw Error('El movimiento bancario cambió. Vuelve a revisar.');
+ const matches=helpers.bankMatches(draft,next);if(matches.length!==1||matches[0].kind!=='expense')throw Error('Hay varias coincidencias o no encontramos una salida exacta. Revisa el movimiento.');
+ return {owner:cloudUser.id,epoch:cloudEpoch,draft,bankMatches:helpers.bankMatches};
+}
+async function completePaymentBankLink(ticket){
+ // Recording and linking are two existing operations. Never repeat the
+ // financial write just because the bank link could not be saved.
+ const waiting=()=>cloudWriting||cloudPending||cloudInFlight;
+ for(let i=0;i<48&&waiting()&&!cloudFailed&&ready&&cloudUser?.id===ticket.owner&&cloudEpoch===ticket.epoch;i++)await new Promise(resolve=>setTimeout(resolve,250));
+ if(!ready||cloudUser?.id!==ticket.owner||cloudEpoch!==ticket.epoch||waiting()||cloudFailed||cloudConflict||!bankCanReview()||bankBusy)return;
+ const matches=ticket.bankMatches(ticket.draft,state);if(matches.length!==1||matches[0].kind!=='expense')return;
+ void bankTask(async()=>{bankReviewWriting=true;try{const result=await bankRequest({action:'review',kind:'link_existing',item_id:ticket.draft.itemId,transaction_id:ticket.draft.transactionId,money_revision:cloudRevision,match:matches[0]});if(!result.money_changed)throw Error('Vínculo no confirmado');if(ready&&cloudUser?.id===ticket.owner){await cloudLoad(cloudUser,null);if(ready&&cloudUser?.id===ticket.owner){bankDraftTicket=null;refreshBankDraft();renderBank(result);say('Pago vinculado al movimiento del banco.');}}}catch(e){if(ready&&cloudUser?.id===ticket.owner){await cloudLoad(cloudUser,null);if(ready&&cloudUser?.id===ticket.owner){bankDraftTicket={...ticket,epoch:cloudEpoch};refreshBankDraft();say('Pago conservado; revisa el vínculo en Banca.',true);}}}finally{bankReviewWriting=false;refreshBankDraft();}});
+}
+function cardPurchaseCandidates(card,data,bank,day,amount){
+ if(!card||!billDay(day)||!boundedInt(amount,1,maxIncome))return [];
+ const e=cardBankEvidence(card,bank);if(e?.status!=='fresh'||!bankStampFresh(bankTransactionStamp(e.item),bank.now))return [];
+ const used=new Set((data.creditCards||[]).flatMap(c=>c.movements.map(m=>m.cardTransaction?.transactionId).filter(Boolean)));
+ return (e.item.transactions||[]).filter(t=>t.account_id===e.a.account_id&&!used.has(t.transaction_id)&&!t.pending&&!t.removed&&t.iso_currency_code==='USD'&&Math.round(t.amount*100)===amount&&billDay(t.date)&&Math.abs(Date.parse(t.date)-Date.parse(day))<=3*86400000);
+}
+let billCardTransactions=[];
+function refreshBillCardTransactions(card,day,amount){const select=el('bill-pay-card-transaction'),prev=select.dataset.tx;billCardTransactions=cardPurchaseCandidates(card,state,redistributionBankContext(),day,amount).filter(t=>t.date<=localDay());select.replaceChildren(new Option('Aún no apareció / anotar manualmente',''));for(const [i,t] of billCardTransactions.entries())select.append(new Option(bankDate(t.date)+' · '+(t.merchant_name||t.name||'Compra')+' · '+money(amount),String(i)));const idx=billCardTransactions.findIndex(t=>t.transaction_id===prev);select.value=idx<0?'':String(idx);el('bill-pay-card-transaction-label').hidden=!billCardTransactions.length;select.disabled=!billCardTransactions.length;}
+function billCardTransactionChoice(){const select=el('bill-pay-card-transaction'),t=select.value===''?null:billCardTransactions[Number(select.value)];select.dataset.tx=t?.transaction_id||'';return t;}
 let billPayDraft=null;
 function closeBillPay(){el('bill-pay-dialog').close();billPayDraft=null;}
 function updateBillPayOptions(){
  if(!billPayDraft)return;
- const {bill,historical}=billPayDraft,day=el('bill-pay-day').value,amount=units(el('bill-pay-amount').value),select=el('bill-pay-match');
- const prev=select.value,candidates=billExpenseCandidates(state,bill,day,amount);
+ const {bill,historical}=billPayDraft,day=el('bill-pay-day').value,amount=units(el('bill-pay-amount').value),select=el('bill-pay-match'),source=el('bill-pay-source').value;
+ const cardSource=source.startsWith('card:'),index=Number(source.split(':')[1]),account=cardSource?Number(el('bill-pay-funding').value):index;
+ el('bill-pay-funding-label').hidden=!cardSource;el('bill-pay-funding').required=cardSource;
+ const prev=select.value,candidates=cardSource?cardBillCandidates(state.creditCards[index],day,amount).map(c=>({index:c.index,expense:c.move,eligible:!c.move.billPayment})):billExpenseCandidates(state,{...bill,account},day,amount);
+ refreshPaymentBankOptions('bill-pay',cardSource||historical?null:account,day,amount);refreshBillCardTransactions(cardSource?state.creditCards[index]:null,day,amount);
  select.replaceChildren();
  const add=(v,t,disabled=false)=>{const o=document.createElement('option');o.value=v;o.textContent=t;o.disabled=disabled;select.append(o);};
  add('','Selecciona…',true);
- if(!candidates.length)add('new','No · anotar el pago y descontar '+money(amount||0));
+ if(!candidates.length)add('new',cardSource?'No · anotar la compra en la tarjeta':'No · anotar el pago y descontar '+money(amount||0));
  else add('new-distinct','Es otro pago distinto — registrar una nueva salida');
  for(const c of candidates){const eligible=c.eligible&&(!historical||c.expense.day===bill.day);add(String(c.index),c.expense.day+' · '+c.expense.note+' · '+money(c.expense.amount)+(eligible?' (ya anotado)':' (no disponible para vincular)'),!eligible);}
- select.value=[...select.options].some(o=>o.value===prev&&!o.disabled)?prev:!candidates.length?'new':'';
+ select.value=[...select.options].some(o=>o.value===prev&&!o.disabled)?prev:!candidates.length?'new':'';el('bill-pay-match-label').hidden=!candidates.length;
  const remaining=billRemaining(bill),adjust=el('bill-pay-settle');
  el('bill-pay-adjustment').hidden=historical||amount===remaining||!(amount>0);
  if(el('bill-pay-adjustment').hidden)adjust.checked=false;
  const result=historical?'No cambia el calendario. ':amount<remaining&&!adjust.checked&&amount>0?'Abono: quedarán '+money(remaining-amount)+' pendientes para '+bill.due+'. ':amount>remaining&&!adjust.checked?'Confirma si el importe real liquida este vencimiento. ':amount!==remaining&&adjust.checked?'El importe real liquidará este vencimiento. ':'';
- const impact=select.value.startsWith('new')?'Se anotará una salida de '+money(amount||0)+' en '+state.accounts[bill.account]+' y se liberará el compromiso pagado.':select.value?'Se vinculará el gasto existente. No se descontará nuevamente.':'Hay gastos similares. Selecciona el pago que ya anotaste para evitar un descuento duplicado.';
- el('bill-pay-preview').textContent=result+impact+' No se moverá dinero real ni se modificará el saldo informado por tu banco.';
+ const impact=cardSource?'Reserva '+money(amount||0)+' en '+(state.accounts[account]||'la cuenta elegida')+' para saldar la tarjeta. Sin salida bancaria hoy.':select.value.startsWith('new')?'Se anotará una salida de '+money(amount||0)+' en '+(state.accounts[account]||'la cuenta elegida')+'.':select.value?'Se vinculará el gasto existente. No se descontará nuevamente.':'Hay gastos similares. Selecciona el pago que ya anotaste para evitar un descuento duplicado.';
+ el('bill-pay-preview').textContent=result+impact+(cardSource?'':' No se moverá dinero real.');
 }
 function openBillPay(bill,historical=false){
  if(bill.account===null||state.removedAccounts?.includes(bill.account)||isManaged(state,bill.account)||isIvu(state,bill.account)){el('bill-status').textContent='Asigna una cuenta propia activa a esta responsabilidad antes de pagar.';return;}
- billPayDraft={bill,original:state,historical};el('bill-pay-title').textContent=historical?'Vincular pago registrado':'Confirmar pago';el('bill-pay-settle').checked=false;el('bill-pay-context').textContent=bill.name+' · '+state.accounts[bill.account]+' · vence '+bill.due;
+ billPayDraft={bill,original:state,historical};const source=el('bill-pay-source');source.replaceChildren();for(const i of state.accounts.keys())if(activeCardFundingAccount(state,i))source.append(new Option(state.accounts[i],'bank:'+i));if(!historical&&!billPaidPart(bill))for(const [i,c] of state.creditCards.entries())source.append(new Option(c.label+' · Tarjeta de crédito','card:'+i));source.value='bank:'+bill.account;source.disabled=historical;el('bill-pay-funding').innerHTML=options(state.accounts.map((_,i)=>i).filter(i=>activeCardFundingAccount(state,i)));el('bill-pay-funding').value=String(bill.account);el('bill-pay-bank').replaceChildren();el('bill-pay-bank').dataset.selectedTransaction='';el('bill-pay-card-transaction').replaceChildren();el('bill-pay-card-transaction').dataset.tx='';el('bill-pay-title').textContent=historical?'Vincular pago registrado':'Confirmar pago';el('bill-pay-settle').checked=false;el('bill-pay-context').textContent=bill.name+' · '+state.accounts[bill.account]+' · vence '+bill.due;
  el('bill-pay-day').value=historical?bill.day:localDay();el('bill-pay-day').max=localDay();el('bill-pay-amount').value=((historical?bill.amount:billRemaining(bill))/100).toFixed(2);el('bill-pay-day').readOnly=historical;el('bill-pay-amount').readOnly=historical;
  el('bill-pay-match').replaceChildren();el('bill-pay-error').textContent='';updateBillPayOptions();el('bill-pay-dialog').showModal();
 }
 el('bill-pay-match').addEventListener('change',updateBillPayOptions);
+for(const id of ['bill-pay-source','bill-pay-funding'])el(id).addEventListener('change',()=>{el('bill-pay-match').replaceChildren();el('bill-pay-bank').replaceChildren();updateBillPayOptions();});
+el('bill-pay-bank').addEventListener('change',()=>{const tx=paymentBankChoice('bill-pay');if(tx){el('bill-pay-day').value=tx.t.date;updateBillPayOptions();}});
+el('bill-pay-card-transaction').addEventListener('change',()=>{const tx=billCardTransactionChoice();if(tx){el('bill-pay-day').value=tx.date;updateBillPayOptions();}});
 el('bill-pay-cancel').onclick=closeBillPay;
 el('bill-pay-dialog').addEventListener('close',()=>{billPayDraft=null;});
 for(const id of ['bill-pay-day','bill-pay-amount','bill-pay-settle'])el(id).addEventListener('input',()=>{if(id==='bill-pay-amount')el('bill-pay-settle').checked=false;updateBillPayOptions();});
-el('bill-pay-form').addEventListener('submit',event=>{
+el('bill-pay-form').addEventListener('submit',async event=>{
  event.preventDefault();if(!ready||!billPayDraft)return;
  try{
   if(state!==billPayDraft.original)throw Error('Los datos cambiaron. Cierra el pago y vuelve a abrirlo.');
@@ -6477,9 +6632,15 @@ el('bill-pay-form').addEventListener('submit',event=>{
   if(selection==='new-distinct'&&!confirm('¿Confirmas que ninguno de los gastos mostrados corresponde a este pago? Se descontará un nuevo importe del saldo anotado.'))return;
   const amount=units(el('bill-pay-amount').value),settleAdjusted=el('bill-pay-settle').checked;
   if(historical&&selection.startsWith('new')&&!confirm('Confirma que el pago histórico no está incluido en tus gastos ni en el saldo inicial. Se anotará una nueva salida de '+money(bill.amount)+'.'))return;
-  const next=historical?reconcileHistoricalBillPayment(state,bill.id,bill.due,selection,localDay()):confirmManualBillPayment(state,bill.id,bill.due,el('bill-pay-day').value,amount,selection,localDay(),{settleAdjusted,installmentId:syncId()});
+  const source=el('bill-pay-source').value,cardSource=source.startsWith('card:'),index=Number(source.split(':')[1]),day=el('bill-pay-day').value;
+  const chosen=cardSource||historical?null:paymentBankChoice('bill-pay');
+  const cardTx=cardSource?billCardTransactionChoice():null;
+  if(cardTx&&(cardTx.date!==day||Math.round(cardTx.amount*100)!==amount))throw Error('La compra detectada tiene otra fecha o cantidad.');
+  const next=historical?reconcileHistoricalBillPayment(state,bill.id,bill.due,selection,localDay()):cardSource?confirmCardBillPayment(state,bill.id,bill.due,day,amount,index,Number(el('bill-pay-funding').value),selection,localDay(),{settleAdjusted,...(cardTx?{cardTransaction:{...state.creditCards[index].bankLink,transactionId:cardTx.transaction_id}}:{})}):confirmBillFromAccount(state,bill.id,bill.due,day,amount,selection,localDay(),index,{settleAdjusted,installmentId:syncId()});
+  const ticket=chosen?await preparePaymentBankLink(chosen,next):null;
+  if(state!==billPayDraft?.original)throw Error('Los datos cambiaron. Vuelve a revisar.');
   if(!save(next))throw Error('No se pudo guardar. Revisa la sincronización.');
-  closeBillPay();render();el('bill-status').textContent=historical?'Pago histórico conciliado. No se modificó el vencimiento.':amount<billRemaining(bill)&&!settleAdjusted?'Abono registrado. Resta '+money(billRemaining(bill)-amount)+'.':selection.startsWith('new')?'Pago registrado. Tu saldo bancario sigue siendo el informado por el banco.':'Pago vinculado al gasto existente; no se descontó nuevamente.';if(historical)el('bill-history-status').textContent='Pago histórico vinculado.';
+  closeBillPay();render();if(ticket){bankDraftTicket=ticket;refreshBankDraft();void completePaymentBankLink(ticket);}el('bill-status').textContent=cardSource?'Factura pagada con tarjeta. El dinero queda reservado en la cuenta elegida.':historical?'Pago histórico conciliado. No se modificó el vencimiento.':amount<billRemaining(bill)&&!settleAdjusted?'Abono registrado. Resta '+money(billRemaining(bill)-amount)+'.':selection.startsWith('new')?'Pago registrado. Tu saldo bancario sigue siendo el informado por el banco.':'Pago vinculado al gasto existente; no se descontó nuevamente.';if(historical)el('bill-history-status').textContent='Pago histórico vinculado.';
  }catch(e){el('bill-pay-error').textContent=e.message;}
 });
 el('bill-rows').addEventListener('click',event=>{
@@ -6571,7 +6732,8 @@ function cardPaymentBudget(snapshot){
  const debt=snapshot.cardDebt;
  if(snapshot.status!=='ready')return {debt,covered:null,gap:null,free:null,status:snapshot.status};
  const margin=sum(snapshot.entries.filter(a=>a.personal&&a.usable!==null).map(a=>Math.max(0,a.usable-a.assigned)));
- return {debt,covered:Math.min(margin,debt),gap:Math.max(0,debt-margin),free:snapshot.free,status:'ready'};
+ const covered=sum(snapshot.entries.map(a=>Math.max(0,(a.cardReserve||0)-(a.gap||0))))+Math.min(margin,snapshot.unassignedDebt??debt);
+ return {debt,covered:Math.min(debt,covered),gap:Math.max(0,debt-covered),free:snapshot.free,status:'ready'};
 }
 function renderCardBudget(snapshot=null){
  const panel=el('card-budget');
@@ -6581,8 +6743,8 @@ function renderCardBudget(snapshot=null){
  const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
  const note=plan.status==='ready'
  ?(plan.gap?'No hay suficiente para saldar la deuda registrada.':'Puedes cubrir la deuda registrada según tus datos.')
- :({cardReview:'Revisa si ya tienes una factura o reserva de tarjeta para no contarla dos veces.',paymentReview:'Actualiza tus cuentas después de un pago reciente.',future:'Hay movimientos con fecha futura. Revísalos antes de calcular.',balances:'Actualiza los saldos bancarios para calcular cuánto puedes separar.',commitments:'Primero revisa los pagos y reservas que faltan.',setup:'Identifica tu cuenta para gastos personales.'}[plan.status]||'Revisa tus datos antes de separar dinero.');
- panel.innerHTML='<h4>Dinero para pagar '+(state.creditCards.length===1?safe(state.creditCards[0].label):'tus tarjetas')+'</h4><div class="card-budget-main"><span>Debes según tus registros</span><strong id="card-budget-debt">'+money(plan.debt)+'</strong></div><div class="card-budget-grid">'+metric('Puedes apartar',plan.covered===null?'Por verificar':money(plan.covered))+metric('Te falta',plan.gap===null?'Por verificar':money(plan.gap))+'</div><p class="card-budget-note">'+safe(note)+'</p><small>Mara ya considera esta deuda en Inicio. No mueve dinero.</small>'+(state.creditCards.length===1?(state.creditCards[0].due?'<p class="card-budget-note">Vence: '+safe(state.creditCards[0].due)+'</p>':''):'<div class="card-budget-list">'+state.creditCards.map(c=>{
+ :({cardReview:'Revisa el saldo de tu tarjeta conectada o una reserva que pueda duplicarse.',paymentReview:'Actualiza tus cuentas después de un pago reciente.',future:'Hay movimientos con fecha futura. Revísalos antes de calcular.',balances:'Actualiza los saldos bancarios para calcular cuánto puedes separar.',commitments:'Primero revisa los pagos y reservas que faltan.',setup:'Identifica tu cuenta para gastos personales.'}[plan.status]||'Revisa tus datos antes de separar dinero.');
+ panel.innerHTML='<h4>Dinero para pagar '+(state.creditCards.length===1?safe(state.creditCards[0].label):'tus tarjetas')+'</h4><div class="card-budget-main"><span>Debes según tus registros</span><strong id="card-budget-debt">'+money(plan.debt)+'</strong></div><div class="card-budget-grid">'+metric('Puedes apartar',plan.covered===null?'Por verificar':money(plan.covered))+metric('Te falta',plan.gap===null?'Por verificar':money(plan.gap))+'</div><p class="card-budget-note">'+safe(note)+'</p><small>Mara ya considera esta deuda en Inicio. No mueve dinero.</small>'+(snapshot.entries.some(a=>a.cardReserve>0)?'<div class="card-budget-list">'+snapshot.entries.filter(a=>a.cardReserve>0).map(a=>'<div><span>Guardar en '+safe(state.accounts[a.account])+'</span><strong>'+money(a.cardReserve)+'</strong></div>').join('')+'</div>':'')+''+(state.creditCards.length===1?(state.creditCards[0].due?'<p class="card-budget-note">Vence: '+safe(state.creditCards[0].due)+'</p>':''):'<div class="card-budget-list">'+state.creditCards.map(c=>{
  const balance=c.opening+sum(c.movements.filter(m=>m.day<=day).map(m=>['payment','refund'].includes(m.kind)?-m.amount:m.amount));
  return '<div><span>'+safe(c.label)+(c.due?'<small>Vence: '+safe(c.due)+'</small>':'')+'</span><strong>'+money(Math.max(0,balance))+'</strong></div>';
  }).join('')+'</div>');
@@ -6599,7 +6761,7 @@ function resetCardForms() {
   el('card-balances').textContent = '';
   el('card-summary').textContent = '';
   el('card-budget').replaceChildren();el('card-budget').hidden=true;
-  el('card-credit-details').hidden=true;el('card-credit-details').open=false;
+  el('card-credit-details').hidden=true;el('card-credit-details').open=false;el('card-bank-panel').hidden=true;el('card-bank-panel').open=false;el('card-bank-status').replaceChildren();el('card-link-card').replaceChildren();el('card-link-bank').replaceChildren();cardConnectionChoices=[];paymentBankChoices.clear();billCardTransactions=[];
   el('card-history-details').open=false;
   movementForm.hidden=true;el('card-kind-help').hidden=true;el('card-kind-help').textContent='';el('card-kind-field').hidden=false;
 }
@@ -6620,10 +6782,21 @@ function renderCardHistory() {
   const rows = (card?.movements ?? []).map((move,index) => ({move,index}))
     .sort((a,b) => b.move.day.localeCompare(a.move.day) || b.index-a.index)
     .map(({move,index}) => row([move.day,cardKinds.get(move.kind),cash(move.amount),safe(move.note),
-      '<button type="button" class="secondary" data-remove-movement="'+index+'" aria-label="Eliminar movimiento del '+move.day+'">Eliminar</button>']));
+      move.billPayment||move.settlement?'Vinculado':'<button type="button" class="secondary" data-remove-movement="'+index+'" aria-label="Eliminar movimiento del '+move.day+'">Eliminar</button>']));
   el('card-history').innerHTML = rows.length ? table(['Fecha','Tipo','Importe','Concepto','Acción'],rows)
     : '<p class="muted">Todavía no hay movimientos para esta tarjeta.</p>';
 }
+let cardConnectionChoices=[];
+function renderCardConnections(){
+ const panel=el('card-bank-panel'),cards=state.creditCards||[],cs=el('card-link-card'),bs=el('card-link-bank'),pv=cs.value,bank=redistributionBankContext();panel.hidden=!cards.length;
+ cs.replaceChildren(...cards.map((c,i)=>new Option(cardName(c),String(i))));cs.value=pv!==''&&cards[Number(pv)]?pv:'0';
+ cardConnectionChoices=(bank?.items||[]).flatMap(item=>(item.accounts||[]).filter(a=>item.status==='connected'&&a.type==='credit'&&a.balances?.iso_currency_code==='USD'&&!duplicateBankAccountLink(a,bank.items)).map(a=>({item,a})));
+ bs.replaceChildren(new Option('Elige tarjeta conectada',''));for(const [i,{item,a}] of cardConnectionChoices.entries())bs.append(new Option((item.institution_name||'Banco')+' · '+bankAccountDisplay(a),String(i)));
+ const current=cards[Number(cs.value)],existing=current?.bankLink?cardConnectionChoices.findIndex(x=>x.item.id===current.bankLink.itemId&&x.a.account_id===current.bankLink.accountId):-1;bs.value=existing<0?'':String(existing);el('card-link-save').disabled=!cardConnectionChoices.length||!cards.length;
+ el('card-bank-status').innerHTML=cards.map(c=>{const e=cardBankEvidence(c,bank);return '<div class="simple-bank-card"><strong>'+safe(c.label)+'</strong><p>'+(e?.status==='fresh'?'Según el emisor: '+money(e.reported)+' · Anotado: '+money(Math.max(0,cardBalance(c))):c.bankLink?'Saldo de tarjeta por actualizar':'Aún no vinculada')+'</p>'+(e?.status==='fresh'&&bankStampFresh(bankTransactionStamp(e.item),bank.now)?'<details><summary>Compras y pagos detectados</summary>'+e.item.transactions.filter(t=>t.account_id===e.a.account_id&&!t.removed&&t.iso_currency_code==='USD').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12).map(t=>'<div class="card-budget-list"><div><span>'+safe(t.merchant_name||t.name||'Movimiento')+'<small>'+safe(bankDate(t.date))+(t.pending?' · Pendiente':'')+'</small></span><strong>'+money(Math.round(t.amount*100))+'</strong></div></div>').join('')+'</details>':'')+'</div>';}).join('');
+}
+el('card-link-card').addEventListener('change',renderCardConnections);
+el('card-link-save').addEventListener('click',()=>{if(!ready)return;const index=Number(el('card-link-card').value),value=el('card-link-bank').value,chosen=value===''?null:cardConnectionChoices[Number(value)],card=state.creditCards[index];if(!card||!chosen)return;const bank=redistributionBankContext();if(!bank?.items.includes(chosen.item)||chosen.a.type!=='credit')return;if(card.bankLink&&card.movements.some(m=>m.cardTransaction)&&(card.bankLink.itemId!==chosen.item.id||card.bankLink.accountId!==chosen.a.account_id)){say('Esta tarjeta ya tiene movimientos vinculados. Revisa antes de cambiar su conexión.',true);return;}if(!confirm('¿Vincular '+card.label+' a '+bankAccountDisplay(chosen.a)+'? No se añadirá deuda ni efectivo de nuevo.'))return;const next={...state,cardLedger:1,creditCards:state.creditCards.map((c,i)=>i===index?{...c,bankLink:{itemId:chosen.item.id,accountId:chosen.a.account_id}}:c)};if(save(next)){render();say('Tarjeta vinculada. Revisa saldo anotado y saldo informado por el emisor.');}});
 function renderCards() {
   const cards = state.creditCards;
   const editing = selectedCard(cardFields.card);
@@ -6636,7 +6809,7 @@ function renderCards() {
   el('card-activity').hidden = cards.length === 0;
   el('card-credit-details').hidden = cards.length === 0;
   const balances = cards.map(cardBalance);
-  el('card-summary').textContent = cards.length ? 'Saldo manual; tarjeta no conectada.' : 'Todavía no tienes tarjetas registradas.';
+  el('card-summary').textContent = cards.length ? (cards.some(c=>c.bankLink)?'Saldo anotado y saldo de la tarjeta conectada se muestran por separado.':'Saldo manual; tarjeta no conectada.') : 'Todavía no tienes tarjetas registradas.';renderCardConnections();
   el('card-balances').innerHTML = cards.length ? table(
     ['Tarjeta','Saldo con todos los movimientos','Límite','Crédito disponible','Uso','APR','Pago mínimo','Vencimiento'],
     cards.map((card,index) => {
@@ -6656,8 +6829,23 @@ function saveCards(creditCards,message) {
 }
 movementFields.kind.innerHTML = [...cardKinds].map(([kind,label]) => '<option value="'+kind+'">'+label+'</option>').join('');
 function renderCardKindHelp(){
+ renderCardRepayFields();
  el('card-kind-help').textContent=movementFields.kind.value==='payment'?'Registra un pago que ya hiciste. Actualiza tu banco para verificar el dinero disponible.':movementFields.kind.value==='purchase'?'Anota únicamente una compra nueva. Mara tendrá en cuenta la deuda en tu dinero disponible.':'Anota solo lo que todavía no está incluido en tu saldo.';
 }
+function renderCardRepayFields(){
+ const payment=movementFields.kind.value==='payment',panel=el('card-repay-fields'),account=el('card-repay-account');panel.hidden=!payment;account.required=payment;
+ if(!payment){for(const id of ['card-repay-bank','card-repay-expense','card-repay-move']){el(id).required=false;el(id).disabled=true;}return;}for(const id of ['card-repay-expense','card-repay-move'])el(id).disabled=false;
+ const previous=account.value;account.innerHTML='<option value="">Elige cuenta</option>'+options(state.accounts.map((_,i)=>i).filter(i=>activeCardFundingAccount(state,i)));account.value=[...account.options].some(o=>o.value===previous)?previous:'';
+ const card=state.creditCards[selectedCard(movementFields.card)],day=movementFields.day.value,amount=units(movementFields.amount.value),i=account.value===''?null:Number(account.value);
+ refreshPaymentBankOptions('card-repay',i,day,amount);
+ const e=el('card-repay-expense'),m=el('card-repay-move'),existing=i===null?[]:cardSettlementCandidates(state,i,day,amount),payments=card?.movements.flatMap((x,j)=>x.kind==='payment'&&x.day===day&&x.amount===amount?[{move:x,index:j}]:[])||[];
+ const fill=(select,rows,display,enabled)=>{const prev=select.value;select.replaceChildren();if(rows.length){const placeholder=new Option('Selecciona…','');placeholder.disabled=true;select.append(placeholder);}select.append(new Option(rows.length?'Es otro movimiento distinto':'Anotar ahora',rows.length?'new-distinct':'new'));for(const r of rows){const opt=new Option(display(r),String(r.index));opt.disabled=!enabled(r);select.append(opt);}select.value=[...select.options].some(o=>o.value===prev&&!o.disabled)?prev:rows.length?'':'new';select.required=rows.length>0;};
+ fill(e,existing,x=>x.expense.note+' · '+money(x.expense.amount),x=>x.eligible);fill(m,payments,x=>x.move.note+' · '+money(x.move.amount),x=>!x.move.settlement);
+ el('card-repay-expense-label').hidden=!existing.length;el('card-repay-move-label').hidden=!payments.length;
+}
+for(const field of [movementFields.card,movementFields.day,movementFields.amount,el('card-repay-account')])field.addEventListener('change',renderCardRepayFields);
+movementFields.amount.addEventListener('input',renderCardRepayFields);
+el('card-repay-bank').addEventListener('change',()=>{const tx=paymentBankChoice('card-repay');if(tx){movementFields.day.value=tx.t.date;renderCardRepayFields();}});
 movementFields.kind.addEventListener('change',renderCardKindHelp);
 for(const button of document.querySelectorAll('[data-card-kind]'))button.addEventListener('click',()=>{
  if(!ready)return;
@@ -6680,7 +6868,7 @@ cardForm.addEventListener('submit',event => {
     label:cardFields.label.value.trim(), bank:cardFields.bank.value.trim(), lastFour:cardFields.lastFour.value.trim(),
     opening:units(cardFields.opening.value), limit:units(cardFields.limit.value),
     apr:optionalAmount(cardFields.apr), minimum:optionalAmount(cardFields.minimum), due:cardFields.due.value,
-    movements:creditCards[index]?.movements ?? []
+    movements:creditCards[index]?.movements ?? [],...(creditCards[index]?.bankLink?{bankLink:creditCards[index].bankLink}:{})
   };
   const target = index === -1 ? creditCards.length : index;
   creditCards[target] = card;
@@ -6693,7 +6881,7 @@ cardForm.addEventListener('submit',event => {
 });
 el('remove-card').addEventListener('click',() => {
   const index = selectedCard(cardFields.card);
-  if (!ready || !state.creditCards[index] || !confirm('¿Eliminar esta tarjeta y todo su historial?')) return;
+  if (!ready || !state.creditCards[index])return;if(state.creditCards[index].movements.some(m=>m.billPayment||m.settlement)){say('Esta tarjeta tiene pagos vinculados; no se puede eliminar sin revisar esos registros.',true);return;}if(!confirm('¿Eliminar esta tarjeta y todo su historial?')) return;
   if (saveCards(state.creditCards.filter((_,i) => i !== index),'Tarjeta eliminada.')) {
     cardFields.card.value = '';
     movementFields.card.selectedIndex = state.creditCards.length ? 0 : -1;
@@ -6701,13 +6889,20 @@ el('remove-card').addEventListener('click',() => {
     renderCardHistory();
   }
 });
-movementForm.addEventListener('submit',event => {
+movementForm.addEventListener('submit',async event => {
   event.preventDefault();
   const index = selectedCard(movementFields.card);
   const card = state.creditCards[index];
   if (!card) return;
   const movement = {kind:movementFields.kind.value,day:movementFields.day.value,
     amount:units(movementFields.amount.value),note:movementFields.note.value.trim()};
+  if(movement.kind==='payment'){
+   try{const original=state,account=el('card-repay-account').value;if(account==='')throw Error('Elige de qué cuenta salió el pago.');const e=el('card-repay-expense').value,m=el('card-repay-move').value;
+    if((e==='new-distinct'||m==='new-distinct')&&!confirm('¿Confirmas que no es ninguno de los pagos similares?'))return;
+    const chosen=paymentBankChoice('card-repay'),next=recordCardSettlement(state,index,Number(account),movement.day,movement.amount,e,m,syncId(),localDay()),ticket=chosen?await preparePaymentBankLink(chosen,next):null;
+    if(state!==original)throw Error('Los datos cambiaron. Vuelve a revisar.');if(!save(next))return;render();if(ticket){bankDraftTicket=ticket;refreshBankDraft();void completePaymentBankLink(ticket);}say('Pago de tarjeta anotado una sola vez.');movementForm.hidden=true;movementFields.amount.value='';movementFields.note.value='';return;
+   }catch(error){say(error.message,true);return;}
+  }
   const creditCards = state.creditCards.map((item,i) => i === index
     ? {...card,movements:[...card.movements,movement]} : item);
   if (saveCards(creditCards,'Movimiento de tarjeta registrado.')) {
@@ -6722,7 +6917,7 @@ el('card-history').addEventListener('click',event => {
   const index = selectedCard(movementFields.card);
   const card = state.creditCards[index];
   const movement = Number(button.dataset.removeMovement);
-  if (!card?.movements[movement] || !confirm('¿Eliminar este movimiento y recalcular el saldo?')) return;
+  if (!card?.movements[movement])return;if(card.movements[movement].billPayment||card.movements[movement].settlement){say('Este movimiento está vinculado a una factura o pago bancario.',true);return;}if(!confirm('¿Eliminar este movimiento y recalcular el saldo?')) return;
   const creditCards = state.creditCards.map((item,i) => i === index
     ? {...card,movements:card.movements.filter((_,j) => j !== movement)} : item);
   saveCards(creditCards,'Movimiento de tarjeta eliminado.');
@@ -7224,6 +7419,7 @@ for (const section of ['transfers','history','expenses','manual-history']) {
     const record = state[collection][index];
     const part = button.hasAttribute('data-part') ? Number(button.dataset.part) : undefined;
     if (!record || recordTouchesRemoved(collection,index,part)) return;
+    if(collection==='expenses'&&record.cardSettlement){say('Este pago de tarjeta está vinculado y se debe corregir junto con el historial de la tarjeta.',true);return;}
     if(collection==='expenses'&&record.billPayment){say('Corrige este pago desde el historial de responsabilidades.',true);return;}
     if(collection==='expenses'&&record.stock){say('Las compras de inventario requieren un ajuste vinculado. No se eliminan desde gastos.',true);return;}
     if(collection==='entries'&&record.ivu&&(part===undefined||part===record.ivu.account)){say('Este registro de IVU requiere conciliación antes de corregirse.',true);return;}
@@ -7426,15 +7622,16 @@ const bankLinkSessionAllowed=session=>session?.update_mode===true?bankCanReconne
 const bankCanMap=()=>bankLocal()||bankProductionEnabled||(bankPilotEnabled&&bankAuthorized()&&bankAccess.map===true);
 const bankMappedBucket=a=>Number.isInteger(a.bucket)&&activeIndices().includes(a.bucket)&&state.accounts[a.bucket]===a.bucketName?a.bucket:null;
 function updateBankAccess(){
- const pilotMax=bankAuthorized()&&bankAccess.maxItems===2?2:1;
+ const pilotMax=bankAuthorized()&&[2,3].includes(bankAccess.maxItems)?bankAccess.maxItems:1;
  const pilotFull=!bankLocal()&&bankPilotEnabled&&bankData.items.length>=pilotMax;
  const pilotPending=!bankLocal()&&bankPilotEnabled&&bankData.items.some(i=>['reserved','verification_required'].includes(i.status));
  el('bank-connect').textContent=bankLocal()?'+ Conectar banco ficticio':'+ Conectar banco';
  el('bank-connect').disabled=!bankCanConnect()||pilotFull||pilotPending;
- el('bank-connect').hidden=pilotFull||pilotPending;
+ el('bank-connect').hidden=false;
+ el('bank-connect').title=pilotFull?'Límite de conexiones alcanzado':pilotPending?'Revisa la conexión pendiente':'';
  el('bank-refresh').disabled=!bankCanRead();
  el('bank-retry-access').hidden=!(ready&&cloudUser&&bankCanonical()&&!bankCanRead());
- el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotPending?'Hay una conexión pendiente de revisión.':pilotFull?'Límite del piloto alcanzado. Tus bancos se administran en Mis bancos.':bankCanConnect()?'Conexión bancaria disponible · '+pilotMax+' institución(es) autorizadas.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
+ el('bank-access-note').textContent=bankLocal()?'Entorno de prueba.':bankCanRead()?(pilotPending?'Hay una conexión pendiente de revisión.':pilotFull?'Ya usaste los '+pilotMax+' espacios de conexión. No desconectes tus bancos para añadir otro sin ampliar el permiso.':bankCanConnect()?'Conexión bancaria disponible · '+pilotMax+' institución(es) autorizadas.':'Modo consulta; nuevas conexiones deshabilitadas.'):'Conexión bancaria no habilitada para esta sesión.';
  updateBankStatusButton();
 }
 function clearUnavailableBankData(){
@@ -7453,7 +7650,7 @@ async function bankCheckAccess(){
   const {data,error}=await cloudClient.functions.invoke('plaid-production',{body:{action:'list'}});
   if(attempt!==bankAccessAttempt||epoch!==cloudEpoch||cloudUser?.id!==user||!ready)return;
   if(error||!Array.isArray(data?.items)||!(data.pilot_read_only===true||data.pilot_connect===true))return;
-  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,reconnect:data.pilot_reconnect===true,maxItems:data.pilot_max_items===2?2:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true&&data.pilot_payment_ledger===true,transferAtomic:data.pilot_transfer_atomic===true};
+  bankAccess={epoch,user,connect:data.pilot_connect===true&&data.pilot_read_only!==true,reconnect:data.pilot_reconnect===true,maxItems:[2,3].includes(data.pilot_max_items)?data.pilot_max_items:1,map:data.pilot_map===true,review:data.pilot_review===true,quick:data.pilot_quick_review===true,rules:data.pilot_merchant_rules===true,calendarAtomic:data.pilot_calendar_atomic===true&&data.pilot_payment_ledger===true,transferAtomic:data.pilot_transfer_atomic===true};
   updateBankAccess();
   renderBank(data);
   if(bankCanConnect()||bankCanReconnect())resumeBankReturn();
@@ -8088,12 +8285,12 @@ function renderBank(data){
    const mapped=bankMappedBucket(a),currency=a.balances.iso_currency_code||'USD',debit=['credit','loan'].includes(a.type);
    const label=debit?'Saldo informado':recent?'Disponible':'Último saldo disponible',value=debit?a.balances.current:a.balances.available;
    const mapAllowed=item.status==='connected'&&bankCanMap()&&(bankLocal()||(a.type==='depository'&&a.balances?.iso_currency_code==='USD')||a.bucket!=null);
-   const description=a.bucket!=null&&mapped===null?'Vínculo por revisar':mapped!==null?'Bucket: '+state.accounts[mapped]:'Sin bucket vinculado';
-   return '<article class="bank-account-card"><h4>'+safe(bankAccountDisplay(a))+'</h4><div class="simple-bank-balance"><span>'+label+'</span><strong>'+bankAmount(value,currency,debit)+'</strong></div><p class="simple-bank-bucket">'+safe(description)+'</p><details class="simple-bank-account-details" data-bank-detail-key="'+safe(detailKey(item,a))+'"'+openedAttr(item,a)+'><summary>Ver detalles de cuenta</summary><p>Actual: '+bankAmount(a.balances.current,currency,debit)+' · Disponible: '+bankAmount(a.balances.available,currency,debit)+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(mapAllowed?'':'disabled')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&mapped===null?'Vínculo anterior requiere revisión.':mapped!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></details></article>';
+   const description=a.type==='credit'?'Tarjeta de crédito · no es efectivo':a.bucket!=null&&mapped===null?'Vínculo por revisar':mapped!==null?'Bucket: '+state.accounts[mapped]:'Sin bucket vinculado';
+   return '<article class="bank-account-card"><h4>'+safe(bankAccountDisplay(a))+'</h4><div class="simple-bank-balance"><span>'+label+'</span><strong>'+bankAmount(value,currency,debit)+'</strong></div><p class="simple-bank-bucket">'+safe(description)+'</p>'+(a.type==='credit'?'<a href="#credit-title" data-finance-link>Vincular a mi tarjeta →</a>':'')+'<details class="simple-bank-account-details" data-bank-detail-key="'+safe(detailKey(item,a))+'"'+openedAttr(item,a)+'><summary>Ver detalles de cuenta</summary><p>Actual: '+bankAmount(a.balances.current,currency,debit)+' · Disponible: '+bankAmount(a.balances.available,currency,debit)+'</p><label>Bucket <select data-bank-map="'+safe(a.account_id)+'" data-item="'+safe(item.id)+'" '+(mapAllowed?'':'disabled')+'>'+options(item,a)+'</select></label><small>'+(a.bucket!=null&&mapped===null?'Vínculo anterior requiere revisión.':mapped!==null?'Vínculo guardado: '+safe(a.bucketName):'Vincular no modifica saldos ni registra movimientos.')+'</small></details></article>';
   }).join('');
   return '<section class="bank-institution">'+heading+controls+accounts+'</section>';
  }).join('')||'<p>Aún no hay conexiones.</p>';
- renderBankOverview(data);renderBankTransactions();refreshBankComparison();renderBucketBankEvidence();if(ready){renderSmartDashboard();renderBills();renderSubBuckets();}
+ renderBankOverview(data);renderBankTransactions();refreshBankComparison();renderBucketBankEvidence();if(ready){renderSmartDashboard();renderBills();renderSubBuckets();renderCardConnections();}
 }
 async function bankTask(work,statusId=null) {
  if(!ready||!cloudUser)return;
@@ -8632,14 +8829,14 @@ function bankPaidMerchant(tx,p){
 }
 function bankPaidChoices(data,draft,txn,today){
  if(draft.direction!=='outflow')return [];
- return data.billHistory.filter(p=>p.day<=today&&Math.abs(Date.parse(p.day)-Date.parse(draft.day))<=7*86400000&&bankManualOwn(data,p.account))
+ return data.billHistory.filter(p=>!p.card&&p.day<=today&&Math.abs(Date.parse(p.day)-Date.parse(draft.day))<=7*86400000&&bankManualOwn(data,p.account))
   .map(p=>({p,key:'paid:'+billKey(p),merchant:bankPaidMerchant(txn,p),exact:p.account===draft.account&&p.amount===draft.amount}))
   .sort((a,b)=>Number(b.merchant)-Number(a.merchant)||Number(b.exact)-Number(a.exact)||b.p.day.localeCompare(a.p.day));
 }
 function bankPaidRelated(choices){return choices.filter(c=>c.merchant||c.exact);}
 function bankHistoricalPaymentPlan(data,draft,helpers,item,choice,today){
  const p=choice.p;
- if(!data.billHistory.includes(p)||draft.direction!=='outflow'||!bankManualOwn(data,draft.account)||draft.day>today)throw Error('El pago anterior cambió. Vuelve a abrirlo.');
+ if(p.card||!data.billHistory.includes(p)||draft.direction!=='outflow'||!bankManualOwn(data,draft.account)||draft.day>today)throw Error('El pago anterior cambió. Vuelve a abrirlo.');
  const linked=data.expenses.filter(e=>billExpenseLink(e,p.id,p.due,p.installment));
  const matches=helpers.bankMatches(draft,data);
  if(linked.length>1)throw Error('Hay varios gastos relacionados. Revisa el historial.');

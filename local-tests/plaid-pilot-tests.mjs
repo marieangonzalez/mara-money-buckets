@@ -345,3 +345,13 @@ assert.equal((await call({action:'disconnect',item_id:done.data.items[1].id})).s
 assert.equal((await call({action:'link'})).status,400,'Revocation does not restore capacity');
 assert.equal((await call({action:'list'})).data.items[0].status,'connected');
 console.log('PASS: two-bank pilot, update-mode identity and cancellation, preserved reconciliation, atomic financial writes, no slot reuse');
+
+// Extra credit institution needs a distinct ID and explicit cap. Never free or recreate a bank item to add it.
+env.PLAID_PILOT_MAX_ITEMS='3';assert.equal((await call({action:'list'})).data.pilot_max_items,2);
+env.PLAID_PILOT_CREDIT_INSTITUTION_ID=second;assert.equal((await call({action:'list'})).data.pilot_max_items,2);
+assert.equal((await call({action:'link'})).status,400);
+const credit='ins_fixture_credit';env.PLAID_PILOT_CREDIT_INSTITUTION_ID=credit;
+assert.equal((await call({action:'list'})).data.pilot_max_items,3);
+const creditLink=await call({action:'link'});assert.equal(creditLink.status,200);
+assert.equal((await exchange('ins_other',creditLink.data.session_id)).status,400);assert.equal(exchanges,2);
+fixtureItemId='item-3';const creditDone=await exchange(credit,creditLink.data.session_id);assert.equal(creditDone.status,200,JSON.stringify(creditDone.data));assert.equal(exchanges,3);assert.equal(creditDone.data.items.length,3);assert.deepEqual(creditDone.data.items.map(i=>i.institution_id),[first,second,credit]);assert.equal((await call({action:'link'})).status,400);console.log('PASS: explicitly authorized third institution, rejects other providers and preserves first two items');
