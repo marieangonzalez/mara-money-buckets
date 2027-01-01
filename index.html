@@ -433,6 +433,26 @@ body.cloud-locked #home-overview { display:none; }
   .bank-inbox-group .bank-transaction{margin:.3rem 0;}
   .home-bank-compact{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;}
 
+
+.card-budget-panel{border:1px solid #dddcd3;border-radius:16px;background:#fff;padding:14px;margin:8px 0;color:#24372f}
+.card-budget-panel[hidden]{display:none}
+.card-budget-panel h4{margin:0 0 8px;font-size:1rem;color:#304e40!important}
+.card-budget-main{display:grid;gap:3px;margin-bottom:12px}
+.card-budget-main strong{font-size:1.85rem;line-height:1.15}
+.card-budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card-budget-grid>div{background:#eef1eb;border-radius:12px;padding:10px;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.card-budget-grid span,.card-budget-main span{font-size:.83rem;color:#4e5f55}
+.card-budget-grid strong{font-size:1.1rem}
+.card-budget-note{margin:8px 0 4px;font-size:.9rem}
+.card-budget-panel small{font-size:.8rem;color:#55645a}
+.card-budget-list{display:grid;gap:8px;margin-top:12px}
+.card-budget-list>div{border-top:1px solid #e4e2d9;padding-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.card-budget-list span{overflow-wrap:anywhere}
+.card-budget-list small{display:block}
+.card-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card-quick-actions button{white-space:normal}
+.card-other-action{margin:6px 0 10px;width:100%;border-color:transparent!important;background:transparent!important;color:#315646!important}
+#card-movement-form[hidden],#card-kind-field[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="academic.css">
 <link rel="stylesheet" href="smart-dashboard.css">
@@ -1243,10 +1263,26 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 </div>
 </section>
 <section class="workspace-group" aria-labelledby="credit-title"><h2 id="credit-title">Gestión de crédito</h2><p class="workspace-back"><a href="#tracking-title">Volver a reportes</a></p><div class="workspace-grid"><section id="credit-cards" aria-labelledby="cards-title">
-<h3 id="cards-title">Tarjetas de crédito</h3>
-<p class="muted">Registra el saldo que ya debes y añade solo los movimientos que aún no estén incluidos en ese saldo. Los pagos se registran por separado de los gastos bancarios.</p>
-<p id="card-summary" aria-live="polite"></p>
-<div id="card-balances"></div>
+<h3 id="cards-title">Mis tarjetas</h3>
+<div id="card-budget" class="card-budget-panel" aria-live="polite" hidden></div>
+<p id="card-summary" class="muted" aria-live="polite"></p>
+<div id="card-activity" hidden>
+<h4>¿Qué hiciste con tu tarjeta?</h4>
+<div class="card-quick-actions"><button type="button" class="secondary" data-card-kind="purchase">Hice una compra</button><button type="button" class="secondary" data-card-kind="payment">Ya hice un pago</button></div>
+<button type="button" class="secondary card-other-action" data-card-kind="other">Otro movimiento</button>
+<p id="card-kind-help" class="muted" hidden></p>
+<form id="card-movement-form" autocomplete="off" hidden>
+<label>Tarjeta <select name="card" required></select></label>
+<label>Fecha <input name="day" type="date" required></label>
+<label id="card-kind-field">Tipo <select name="kind"></select></label>
+<label>Importe ($) <input name="amount" inputmode="decimal" required></label>
+<label>Concepto (opcional) <input name="note" maxlength="120"></label>
+<button type="submit">Guardar movimiento</button>
+<button type="button" class="secondary" id="card-move-cancel">Cancelar</button>
+</form>
+<details id="card-history-details" class="module-secondary"><summary>Ver historial de la tarjeta</summary><div id="card-history"></div></details>
+</div>
+<details id="card-credit-details" class="module-secondary" hidden><summary>Ver límite, intereses y otros datos</summary><div id="card-balances"></div></details>
 <details id="card-editor" class="spaced">
 <summary>Añadir o editar una tarjeta</summary>
 <form id="card-form" autocomplete="off">
@@ -1263,19 +1299,7 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <button type="button" id="remove-card" class="secondary" hidden>Eliminar tarjeta</button>
 </form>
 </details>
-<div id="card-activity" hidden>
-<h4>Registrar movimiento</h4>
-<form id="card-movement-form" autocomplete="off">
-<label>Tarjeta <select name="card" required></select></label>
-<label>Fecha <input name="day" type="date" required></label>
-<label>Tipo <select name="kind"></select></label>
-<label>Importe ($) <input name="amount" inputmode="decimal" required></label>
-<label>Concepto (opcional) <input name="note" maxlength="120"></label>
-<button type="submit">Registrar movimiento</button>
-</form>
-<h4>Historial de la tarjeta seleccionada</h4>
-<div id="card-history"></div>
-</div>
+
 </section>
 </div></section>
 <section class="workspace-group" aria-labelledby="tracking-title">
@@ -5464,7 +5488,7 @@ function renderSmartDashboard(){
   renderDailyIncome();
   renderIncomePace();
   const ids=['home-money-section','home-payment-summary','home-bank-summary','home-details-section','smart-home-insights','smart-home-next','smart-home-goals','smart-home-date','home-alert-count'];
-  if(!ready){clearMaraAssistant();clearFinance101();for(const id of ids)el(id).replaceChildren();el('home-today-card').hidden=true;el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();renderDailyReservePanel(state,localDay(),{accounts:[]},{moves:[]});clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
+  if(!ready){renderCardBudget();clearMaraAssistant();clearFinance101();for(const id of ids)el(id).replaceChildren();el('home-today-card').hidden=true;el('home-next-action').hidden=true;el('home-next-action').removeAttribute('data-tone');el('home-next-action-content').replaceChildren();renderDailyReservePanel(state,localDay(),{accounts:[]},{moves:[]});clearRedistribution();clearPrePayday();clearSpendingProtection();return;}
   const day=localDay(),d=smartDashboard(state,day),s=d.summary;
   const bank=redistributionBankContext();preventiveLastKey=preventiveFreshnessKey(day,bank);
   const conservative=smartRedistributionPlan(state,day,d,bank);
@@ -5505,6 +5529,7 @@ function renderSmartDashboard(){
   const todayNote=overview.todayTotal?'<div class="home-reserve-today" data-urgent="'+(overview.todayConfirmedGap>0)+'"><strong>Vencidos o para hoy</strong><span>'+amt(overview.todayTotal)+' · '+todayStatus+'</span></div>':'';
   const bankFirst=redistribution.mode==='bank-first';
   const simple=simpleMoneySnapshot(state,day,bank,d);
+  renderCardBudget(simple);
   const learnedWarning=learnedWeek.status==='estimate'&&simple.complete&&!overview.unverified&&overview.confirmedGap>learnedWeek.amount?overview.confirmedGap-learnedWeek.amount:0;
   const primaryLabel=simple.complete?'Disponible en el banco':simple.verified?'Dinero en el banco (faltan cuentas)':'Disponible en el banco';
   const primaryValue=simple.total===null?'Por verificar':amt(simple.total);
@@ -5520,7 +5545,7 @@ function renderSmartDashboard(){
     '<p class="simple-reserve-status" data-tone="'+(overview.confirmedGap||overview.unverified?'warning':'good')+'">'+safe(status)+'</p>'+
     (overview.todayTotal&&overview.todayConfirmedGap?'<p class="simple-reserve-status" data-tone="warning">'+amt(overview.todayConfirmedGap)+' por cubrir hoy o vencidos</p>':'')+
     '<a href="#calendar-title" data-finance-link aria-label="Ver pagos" class="calm-payment-link">Ver pagos <span aria-hidden="true">›</span></a></section>';
-  el('home-details-section').innerHTML='<details class="smart-panel home-details simple-home-more"'+(expanded?' open':'')+'><summary>Ver detalles</summary><small id="simple-bank-note">'+(simple.verified?simple.verified+' '+(simple.verified===1?'cuenta al día':'cuentas al día')+'; '+simple.missing+' por revisar. Dato más antiguo: '+safe(bankDate(simple.oldest))+'.':'No tengo saldos recientes del banco. Puedes ver lo que has anotado en Mis cuentas.')+'</small>'+(simple.cardDebt?'<small id="simple-card-debt">Tarjetas: '+amt(simple.cardDebt)+' que debes según tus registros.</small>':'')+'<div class="simple-home-row"><a href="#account-balances" data-finance-link>Ver mis cuentas</a><a href="#smart-subbuckets" data-finance-link>Apartar dinero</a></div><div class="simple-week-learning" id="simple-week-learning"><p><b>Lo que Mara aprende de ti</b></p>'+(learnedWeek.status==='estimate'?'<strong id="simple-week-estimate">'+amt(learnedWeek.amount)+'</strong><p>Esto es lo que podrías cobrar en los próximos 7 días, si sigues tu ritmo reciente.</p><small>Me baso en las últimas 4 semanas que anotaste. Es un estimado, no dinero que tengas hoy.</small>'+(learnedWarning?'<p id="simple-week-warning" class="simple-reserve-status" data-tone="warning">Aunque recibas ese dinero, todavía te faltarían al menos '+amt(learnedWarning)+' para los pagos anotados.</p>':''):'<small>Todavía necesito más cobros anotados para decirte cuánto podrías recibir esta semana.</small>')+'</div>'+ '<div class="home-money-grid">'+tile(redistribution.mode==='bank-first'?'Saldo bancario para organizar':'Tu dinero registrado',redistribution.mode==='bank-first'?(redistribution.details.size?amt(sum([...redistribution.details.values()].map(r=>r.balance))):'Por verificar'):amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile(redistribution.mode==='bank-first'?'Transferencias sugeridas':'Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed||redistribution.status==='none'?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
+  el('home-details-section').innerHTML='<details class="smart-panel home-details simple-home-more"'+(expanded?' open':'')+'><summary>Ver detalles</summary><small id="simple-bank-note">'+(simple.verified?simple.verified+' '+(simple.verified===1?'cuenta al día':'cuentas al día')+'; '+simple.missing+' por revisar. Dato más antiguo: '+safe(bankDate(simple.oldest))+'.':'No tengo saldos recientes del banco. Puedes ver lo que has anotado en Mis cuentas.')+'</small>'+(simple.cardDebt?'<small id="simple-card-debt">Tarjetas: '+amt(simple.cardDebt)+' que debes según tus registros. <a href="#credit-title" data-finance-link>Ver dinero para pagar</a></small>':'')+'<div class="simple-home-row"><a href="#account-balances" data-finance-link>Ver mis cuentas</a><a href="#smart-subbuckets" data-finance-link>Apartar dinero</a></div><div class="simple-week-learning" id="simple-week-learning"><p><b>Lo que Mara aprende de ti</b></p>'+(learnedWeek.status==='estimate'?'<strong id="simple-week-estimate">'+amt(learnedWeek.amount)+'</strong><p>Esto es lo que podrías cobrar en los próximos 7 días, si sigues tu ritmo reciente.</p><small>Me baso en las últimas 4 semanas que anotaste. Es un estimado, no dinero que tengas hoy.</small>'+(learnedWarning?'<p id="simple-week-warning" class="simple-reserve-status" data-tone="warning">Aunque recibas ese dinero, todavía te faltarían al menos '+amt(learnedWarning)+' para los pagos anotados.</p>':''):'<small>Todavía necesito más cobros anotados para decirte cuánto podrías recibir esta semana.</small>')+'</div>'+ '<div class="home-money-grid">'+tile(redistribution.mode==='bank-first'?'Saldo bancario para organizar':'Tu dinero registrado',redistribution.mode==='bank-first'?(redistribution.details.size?amt(sum([...redistribution.details.values()].map(r=>r.balance))):'Por verificar'):amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile(redistribution.mode==='bank-first'?'Transferencias sugeridas':'Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed||redistribution.status==='none'?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
     '<p class="home-money-caption">'+(redistribution.mode==='bank-first'?'Solo cuentas propias con saldo bancario verificado, descontando transferencias pendientes; las sugerencias protegen tus reservas.':'Estimaciones después de las reservas registradas de '+d.horizon+' días. Sin ingresos futuros ni dinero de otras personas.')+'</p>'+
     '<div id="home-diagnosis" class="home-diagnosis" data-status="'+(periodOnly?'review':diagnosis.status)+'"><strong>'+safe(diagnosisTitle)+'</strong><p>'+safe(diagnosisDetail)+'</p></div>'+
 '<div class="simple-detail-date">'+safe(dateLabel(day))+'</div><p class="smart-muted">Pagos vencidos y de los próximos 7 días: '+amt(overview.total)+' · hasta '+safe(dateLabel(overview.until))+'. Cubierto '+amt(overview.confirmedCovered)+' · falta '+amt(overview.confirmedGap)+(overview.unverified?' · por verificar '+amt(overview.unverified):'')+'.</p>'+todayNote+'<p class="smart-muted">El dinero registrado puede diferir del saldo bancario. No cuenta dinero ajeno, pero incluye el IVU reservado. Las estimaciones no autorizan gastar.</p><div class="smart-coverage"><div><strong>Pagos y reservas hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress></div><div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall),'No todo vence hoy')+tile('Dinero de otras personas',amt(s.managedBalance))+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile(taxPlanningLater?'Estimación contributiva anual':'Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),taxPlanningLater?'Revisar planificación en enero. No cambia tus obligaciones.':'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
@@ -6211,6 +6236,27 @@ const selectedCard = field => field.value === '' ? -1 : Number(field.value);
 const amountText = amount => amount === null ? '' : (amount/100).toFixed(2);
 const optionalAmount = field => field.value.trim() === '' ? null : units(field.value);
 
+// Read-only estimate: Home already deducts card debt from personal spending.
+function cardPaymentBudget(snapshot){
+ const debt=snapshot.cardDebt;
+ if(snapshot.status!=='ready')return {debt,covered:null,gap:null,free:null,status:snapshot.status};
+ const margin=sum(snapshot.entries.filter(a=>a.personal&&a.usable!==null).map(a=>Math.max(0,a.usable-a.assigned)));
+ return {debt,covered:Math.min(margin,debt),gap:Math.max(0,debt-margin),free:snapshot.free,status:'ready'};
+}
+function renderCardBudget(snapshot=null){
+ const panel=el('card-budget');
+ if(!ready||!state.creditCards.length||!snapshot){panel.hidden=true;panel.replaceChildren();return;}
+ const plan=cardPaymentBudget(snapshot),day=localDay();
+ panel.hidden=false;
+ const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
+ const note=plan.status==='ready'
+ ?(plan.gap?'No hay suficiente para saldar la deuda registrada.':'Puedes cubrir la deuda registrada según tus datos.')
+ :({cardReview:'Revisa si ya tienes una factura o reserva de tarjeta para no contarla dos veces.',paymentReview:'Actualiza tus cuentas después de un pago reciente.',future:'Hay movimientos con fecha futura. Revísalos antes de calcular.',balances:'Actualiza los saldos bancarios para calcular cuánto puedes separar.',commitments:'Primero revisa los pagos y reservas que faltan.',setup:'Identifica tu cuenta para gastos personales.'}[plan.status]||'Revisa tus datos antes de separar dinero.');
+ panel.innerHTML='<h4>Dinero para pagar '+(state.creditCards.length===1?safe(state.creditCards[0].label):'tus tarjetas')+'</h4><div class="card-budget-main"><span>Debes según tus registros</span><strong id="card-budget-debt">'+money(plan.debt)+'</strong></div><div class="card-budget-grid">'+metric('Puedes apartar',plan.covered===null?'Por verificar':money(plan.covered))+metric('Te falta',plan.gap===null?'Por verificar':money(plan.gap))+'</div><p class="card-budget-note">'+safe(note)+'</p><small>Mara ya considera esta deuda en Inicio. No mueve dinero.</small>'+(state.creditCards.length===1?(state.creditCards[0].due?'<p class="card-budget-note">Vence: '+safe(state.creditCards[0].due)+'</p>':''):'<div class="card-budget-list">'+state.creditCards.map(c=>{
+ const balance=c.opening+sum(c.movements.filter(m=>m.day<=day).map(m=>['payment','refund'].includes(m.kind)?-m.amount:m.amount));
+ return '<div><span>'+safe(c.label)+(c.due?'<small>Vence: '+safe(c.due)+'</small>':'')+'</span><strong>'+money(Math.max(0,balance))+'</strong></div>';
+ }).join('')+'</div>');
+}
 function resetCardForms() {
   cardForm.reset();
   cardFields.card.value = '';
@@ -6222,6 +6268,10 @@ function resetCardForms() {
   el('card-history').textContent = '';
   el('card-balances').textContent = '';
   el('card-summary').textContent = '';
+  el('card-budget').replaceChildren();el('card-budget').hidden=true;
+  el('card-credit-details').hidden=true;el('card-credit-details').open=false;
+  el('card-history-details').open=false;
+  movementForm.hidden=true;el('card-kind-help').hidden=true;el('card-kind-help').textContent='';el('card-kind-field').hidden=false;
 }
 function fillCardForm() {
   const card = state.creditCards[selectedCard(cardFields.card)];
@@ -6254,13 +6304,11 @@ function renderCards() {
   movementFields.card.innerHTML = choices;
   movementFields.card.value = cards[activity] ? String(activity) : cards.length ? '0' : '';
   el('card-activity').hidden = cards.length === 0;
+  el('card-credit-details').hidden = cards.length === 0;
   const balances = cards.map(cardBalance);
-  const debt = sum(balances.map(balance => Math.max(0,balance)));
-  const paid = sum(cards.map(card => sum(card.movements.filter(move => move.kind === 'payment').map(move => move.amount))));
-  el('card-summary').textContent = cards.length ? 'Deuda total '+money(debt)+' · Pagos registrados '+money(paid)
-    : 'Todavía no tienes tarjetas registradas.';
+  el('card-summary').textContent = cards.length ? 'Saldo manual; tarjeta no conectada.' : 'Todavía no tienes tarjetas registradas.';
   el('card-balances').innerHTML = cards.length ? table(
-    ['Tarjeta','Saldo actual','Límite','Crédito disponible','Uso','APR','Pago mínimo','Vencimiento'],
+    ['Tarjeta','Saldo con todos los movimientos','Límite','Crédito disponible','Uso','APR','Pago mínimo','Vencimiento'],
     cards.map((card,index) => {
       const balance = balances[index];
       return row([safe(cardName(card)),balance < 0 ? cash(-balance)+' a favor' : cash(balance),
@@ -6277,6 +6325,21 @@ function saveCards(creditCards,message) {
   return true;
 }
 movementFields.kind.innerHTML = [...cardKinds].map(([kind,label]) => '<option value="'+kind+'">'+label+'</option>').join('');
+function renderCardKindHelp(){
+ el('card-kind-help').textContent=movementFields.kind.value==='payment'?'Registra un pago que ya hiciste. Actualiza tu banco para verificar el dinero disponible.':movementFields.kind.value==='purchase'?'Anota únicamente una compra nueva. Mara tendrá en cuenta la deuda en tu dinero disponible.':'Anota solo lo que todavía no está incluido en tu saldo.';
+}
+movementFields.kind.addEventListener('change',renderCardKindHelp);
+for(const button of document.querySelectorAll('[data-card-kind]'))button.addEventListener('click',()=>{
+ if(!ready)return;
+ const wasHidden=movementForm.hidden,kind=button.dataset.cardKind;
+ movementForm.hidden=false;el('card-kind-help').hidden=false;el('card-kind-field').hidden=kind!=='other';
+ if(wasHidden)movementFields.day.value=localDay();
+ if(kind!=='other')movementFields.kind.value=kind;
+ renderCardKindHelp();(kind==='other'?movementFields.kind:movementFields.amount).focus();
+});
+el('card-move-cancel').addEventListener('click',()=>{
+ movementForm.hidden=true;el('card-kind-help').hidden=true;movementFields.amount.value='';movementFields.note.value='';el('card-kind-field').hidden=false;
+});
 cardFields.card.addEventListener('change',fillCardForm);
 movementFields.card.addEventListener('change',renderCardHistory);
 cardForm.addEventListener('submit',event => {
@@ -6318,6 +6381,7 @@ movementForm.addEventListener('submit',event => {
   const creditCards = state.creditCards.map((item,i) => i === index
     ? {...card,movements:[...card.movements,movement]} : item);
   if (saveCards(creditCards,'Movimiento de tarjeta registrado.')) {
+    movementForm.hidden=true;el('card-kind-help').hidden=true;
     movementFields.amount.value = '';
     movementFields.note.value = '';
   }

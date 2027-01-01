@@ -208,13 +208,14 @@ const financialData=({syncWriteId,...data})=>data;
    await synced();
    assert.equal((await read(a)).data.creditCards[0].limit,50000);checks++;
    for(const [kind,amount] of [['purchase','30'],['payment','25']]){
-     await page.locator('#card-movement-form select[name=kind]').selectOption(kind);
+     await page.locator('[data-card-kind='+kind+']').click();
+     assert.equal(await page.locator('#card-movement-form select[name=kind]').inputValue(),kind);
      await page.locator('#card-movement-form input[name=amount]').fill(amount);
      await page.locator('#card-movement-form button[type=submit]').click();
      await synced();
    }
    assert.deepEqual((await read(a)).data.creditCards[0].movements.map(({kind,amount})=>[kind,amount]),[['purchase',3000],['payment',2500]]);
-   assert.match(await page.locator('#card-summary').innerText(),/\$105\.00/);checks++;
+   assert.match(await page.locator('#card-budget-debt').innerText(),/\$105\.00/);checks++;
    assert.match(await page.locator('#projection-result').innerText(),/Bucket ficticio/);
    assert.match(await page.locator('#expenses').innerText(),/Compra ficticia/);
    await page.locator('#report-scope').selectOption('active');
