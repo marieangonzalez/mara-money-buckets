@@ -37,6 +37,7 @@ jobs:
           node --test tests/reserve-regressions.test.cjs
           node smart-simple-balances-tests.cjs
           node smart-card-bill-payment-tests.cjs
+          node smart-card-lifecycle-tests.cjs
 
   mobile-browser:
     runs-on: ubuntu-latest
@@ -49,7 +50,9 @@ jobs:
       - run: npm ci --prefix local-tests
       - run: npx --prefix local-tests playwright install --with-deps chromium webkit
       - name: Test card-funded bill payments and bank-source selection
-        run: node tests/card-bill-payment-ui.cjs
+        run: |
+          node tests/card-bill-payment-ui.cjs
+          node tests/card-payment-lifecycle-ui.cjs
       - name: Test simplified balances and one-review virtual allocation
         run: node tests/simple-balances-ui.cjs
       - name: Test recent bank inbox and grouped review without live data

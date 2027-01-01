@@ -1310,7 +1310,7 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <button type="submit">Guardar movimiento</button>
 <button type="button" class="secondary" id="card-move-cancel">Cancelar</button>
 </form>
-<details id="card-history-details" class="module-secondary"><summary>Ver historial de la tarjeta</summary><div id="card-history"></div></details>
+<details id="card-history-details" class="module-secondary"><summary>Ver historial de la tarjeta</summary><label id="card-history-choice-label" hidden>Tarjeta<select id="card-history-choice"></select></label><div id="card-history"></div></details>
 </div>
 <details id="card-credit-details" class="module-secondary" hidden><summary>Ver límite, intereses y otros datos</summary><div id="card-balances"></div></details>
 <details id="card-editor" class="spaced">
@@ -6596,6 +6596,15 @@ function cardPurchaseCandidates(card,data,bank,day,amount){
  const used=new Set((data.creditCards||[]).flatMap(c=>c.movements.map(m=>m.cardTransaction?.transactionId).filter(Boolean)));
  return (e.item.transactions||[]).filter(t=>t.account_id===e.a.account_id&&!used.has(t.transaction_id)&&!t.pending&&!t.removed&&t.iso_currency_code==='USD'&&Math.round(t.amount*100)===amount&&billDay(t.date)&&Math.abs(Date.parse(t.date)-Date.parse(day))<=3*86400000);
 }
+// Link a previously recorded purchase to its now-posted provider movement.
+// This only adds evidence; the amount, bill receipt, reserve and cash stay unchanged.
+function linkRecordedCardPurchase(data,cardIndex,movementIndex,transactionId,bank,today){
+ const card=data.creditCards[cardIndex],move=card?.movements[movementIndex];
+ if(!card?.bankLink||!move||move.kind!=='purchase'||move.cardTransaction||move.day>today)throw Error('Esta compra ya cambió. Vuelve a revisar.');
+ const t=cardPurchaseCandidates(card,data,bank,move.day,move.amount).find(t=>t.transaction_id===transactionId&&t.date<=today);
+ if(!t)throw Error('La compra bancaria cambió o ya está vinculada. Actualiza y vuelve a revisar.');
+ return validate({...data,cardLedger:1,creditCards:data.creditCards.map((c,i)=>i===cardIndex?{...c,movements:c.movements.map((m,j)=>j===movementIndex?{...m,cardTransaction:{...c.bankLink,transactionId:t.transaction_id}}:m)}:c)});
+}
 let billCardTransactions=[];
 function refreshBillCardTransactions(card,day,amount){const select=el('bill-pay-card-transaction'),prev=select.dataset.tx;billCardTransactions=cardPurchaseCandidates(card,state,redistributionBankContext(),day,amount).filter(t=>t.date<=localDay());select.replaceChildren(new Option('Aún no apareció / anotar manualmente',''));for(const [i,t] of billCardTransactions.entries())select.append(new Option(bankDate(t.date)+' · '+(t.merchant_name||t.name||'Compra')+' · '+money(amount),String(i)));const idx=billCardTransactions.findIndex(t=>t.transaction_id===prev);select.value=idx<0?'':String(idx);el('bill-pay-card-transaction-label').hidden=!billCardTransactions.length;select.disabled=!billCardTransactions.length;}
 function billCardTransactionChoice(){const select=el('bill-pay-card-transaction'),t=select.value===''?null:billCardTransactions[Number(select.value)];select.dataset.tx=t?.transaction_id||'';return t;}
@@ -6768,7 +6777,7 @@ function resetCardForms() {
   movementForm.reset();
   movementFields.card.value = '';
   movementFields.day.value = localDay();
-  el('card-history').textContent = '';
+  el('card-history').textContent = '';el('card-history-choice').replaceChildren();el('card-history-choice-label').hidden=true;
   el('card-balances').textContent = '';
   el('card-summary').textContent = '';
   el('card-budget').replaceChildren();el('card-budget').hidden=true;
@@ -6789,11 +6798,19 @@ function fillCardForm() {
   el('remove-card').hidden = !card;
 }
 function renderCardHistory() {
-  const card = state.creditCards[selectedCard(movementFields.card)];
+  const choice=el('card-history-choice'),cards=state.creditCards,previous=choice.value;
+  choice.replaceChildren(...cards.map((c,i)=>new Option(cardName(c),String(i))));
+  choice.value=previous!==''&&cards[Number(previous)]?previous:cards.length?'0':'';el('card-history-choice-label').hidden=cards.length<2;
+  const cardIndex=selectedCard(choice),card=cards[cardIndex],bank=redistributionBankContext(),today=localDay();
   const rows = (card?.movements ?? []).map((move,index) => ({move,index}))
     .sort((a,b) => b.move.day.localeCompare(a.move.day) || b.index-a.index)
-    .map(({move,index}) => row([move.day,cardKinds.get(move.kind),cash(move.amount),safe(move.note),
-      move.billPayment||move.settlement?'Vinculado':'<button type="button" class="secondary" data-remove-movement="'+index+'" aria-label="Eliminar movimiento del '+move.day+'">Eliminar</button>']));
+    .map(({move,index}) => {
+      const candidates=move.kind==='purchase'&&!move.cardTransaction?cardPurchaseCandidates(card,state,bank,move.day,move.amount).filter(t=>t.date<=today):[];
+      const evidence=move.cardTransaction?' · Banco confirmado':'';
+      const action=move.billPayment||move.settlement||move.cardTransaction?'Vinculado'+evidence:'<button type="button" class="secondary" data-remove-movement="'+index+'" aria-label="Eliminar movimiento del '+move.day+'">Eliminar</button>';
+      const review=candidates.length?'<div class="simple-bank-card"><label>Compra detectada<select data-card-purchase-select="'+index+'"><option value="">Elige la compra</option>'+candidates.map(t=>'<option value="'+safe(t.transaction_id)+'">'+safe(t.merchant_name||t.name||'Compra')+' · '+safe(bankDate(t.date))+' · '+money(move.amount)+'</option>').join('')+'</select></label><button class="secondary" type="button" data-link-card-purchase="'+index+'">Vincular sin duplicar</button></div>':'';
+      return row([move.day,cardKinds.get(move.kind),cash(move.amount),safe(move.note),action+review]);
+    });
   el('card-history').innerHTML = rows.length ? table(['Fecha','Tipo','Importe','Concepto','Acción'],rows)
     : '<p class="muted">Todavía no hay movimientos para esta tarjeta.</p>';
 }
@@ -6870,7 +6887,8 @@ el('card-move-cancel').addEventListener('click',()=>{
  movementForm.hidden=true;el('card-kind-help').hidden=true;movementFields.amount.value='';movementFields.note.value='';el('card-kind-field').hidden=false;
 });
 cardFields.card.addEventListener('change',fillCardForm);
-movementFields.card.addEventListener('change',renderCardHistory);
+movementFields.card.addEventListener('change',()=>{el('card-history-choice').value=movementFields.card.value;renderCardHistory();});
+el('card-history-choice').addEventListener('change',renderCardHistory);
 cardForm.addEventListener('submit',event => {
   event.preventDefault();
   const creditCards = [...state.creditCards];
@@ -6923,12 +6941,25 @@ movementForm.addEventListener('submit',async event => {
   }
 });
 el('card-history').addEventListener('click',event => {
+  const linkButton=event.target.closest('button[data-link-card-purchase]');
+  if(linkButton&&ready){
+    const index=selectedCard(el('card-history-choice')),movement=Number(linkButton.dataset.linkCardPurchase),card=state.creditCards[index],move=card?.movements[movement];
+    const input=el('card-history').querySelector('select[data-card-purchase-select="'+movement+'"]'),id=input?.value,bank=redistributionBankContext();
+    try{
+     if(!id||!move)throw Error('Elige la compra detectada antes de vincular.');
+     const next=linkRecordedCardPurchase(state,index,movement,id,bank,localDay());
+     const t=cardPurchaseCandidates(card,state,bank,move.day,move.amount).find(t=>t.transaction_id===id);
+     if(!t||!confirm('¿Vincular '+(t.merchant_name||t.name||'esta compra')+' con '+(move.note||'la compra anotada')+' por '+money(move.amount)+'? No se añade deuda ni se descuenta dinero.'))return;
+     if(save(next)){render();say('Compra vinculada sin duplicar el importe.');}
+    }catch(error){say(error.message,true);}
+    return;
+  }
   const button = event.target.closest('button[data-remove-movement]');
   if (!button || !ready) return;
-  const index = selectedCard(movementFields.card);
+  const index = selectedCard(el('card-history-choice'));
   const card = state.creditCards[index];
   const movement = Number(button.dataset.removeMovement);
-  if (!card?.movements[movement])return;if(card.movements[movement].billPayment||card.movements[movement].settlement){say('Este movimiento está vinculado a una factura o pago bancario.',true);return;}if(!confirm('¿Eliminar este movimiento y recalcular el saldo?')) return;
+  if (!card?.movements[movement])return;if(card.movements[movement].billPayment||card.movements[movement].settlement||card.movements[movement].cardTransaction){say('Este movimiento está vinculado a una factura o pago bancario.',true);return;}if(!confirm('¿Eliminar este movimiento y recalcular el saldo?')) return;
   const creditCards = state.creditCards.map((item,i) => i === index
     ? {...card,movements:card.movements.filter((_,j) => j !== movement)} : item);
   saveCards(creditCards,'Movimiento de tarjeta eliminado.');
@@ -8301,7 +8332,7 @@ function renderBank(data){
   }).join('');
   return '<section class="bank-institution">'+heading+controls+accounts+'</section>';
  }).join('')||'<p>Aún no hay conexiones.</p>';
- renderBankOverview(data);renderBankTransactions();refreshBankComparison();renderBucketBankEvidence();if(ready){renderSmartDashboard();renderBills();renderSubBuckets();renderCardConnections();}
+ renderBankOverview(data);renderBankTransactions();refreshBankComparison();renderBucketBankEvidence();if(ready){renderSmartDashboard();renderBills();renderSubBuckets();renderCardConnections();renderCardHistory();}
 }
 async function bankTask(work,statusId=null) {
  if(!ready||!cloudUser)return;
