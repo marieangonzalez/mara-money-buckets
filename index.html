@@ -2133,25 +2133,6 @@ function recordCardSettlement(data,cardIndex,account,day,amount,expenseChoice,mo
  }else{const c=similar.find(x=>String(x.i)===moveChoice&&!x.m.settlement);if(!c)throw Error('Elige el pago de tarjeta existente.');movements=card.movements.map((m,i)=>i===c.i?{...m,settlement:{id,account}}:m);}
  return validate({...data,cardLedger:1,expenses,creditCards:data.creditCards.map((c,i)=>i===cardIndex?{...c,movements}:c)});
 }
-function bankCardSettlementPlan(data,draft,matches,cardIndex,today,id){
- const card=data.creditCards[cardIndex],{account,day,amount,direction}=draft;
- if(!card||direction!=='outflow'||!activeCardFundingAccount(data,account)||!billDay(day)||day>today||!boundedInt(amount,1,maxIncome))throw Error('Elige la tarjeta y verifica el pago.');
- if(matches.length>1||matches.length===1&&matches[0].kind!=='expense')throw Error('Hay registros parecidos. Revisa el historial antes de anotar el pago.');
- const expense=matches.length===1?data.expenses[matches[0].index]:null;
- if(expense?.bankMovementId)throw Error('Este registro ya está vinculado a otro movimiento bancario. Revísalo.');
- const near=(m)=>m.kind==='payment'&&m.amount===amount&&Math.abs(Date.parse(m.day)-Date.parse(day))<=3*86400000;
- const all=data.creditCards.flatMap((c,i)=>c.movements.flatMap((m,j)=>near(m)?[{m,i,j}]:[]));
- if(all.some(x=>x.i!==cardIndex)||all.some(x=>x.m.day!==day)||all.length>1)throw Error('Hay un pago de tarjeta parecido. Comprueba el historial; no se anotará otro automáticamente.');
- const existing=all[0],settlement=existing?.m.settlement;
- if(settlement){
-  if(settlement.account!==account||!expense||expense.cardSettlement!==settlement.id)throw Error('El pago anotado corresponde a otra cuenta o fecha. Revísalo.');
-  return {next:null,expense,existing:true,payment:existing.m};
- }
- if(expense&&!cardSettlementCandidates(data,account,day,amount).some(c=>c.index===matches[0].index&&c.eligible))throw Error('Esta salida ya está vinculada a otra responsabilidad. Revísala.');
- if(!expense&&draft.possibleDuplicate)throw Error('Hay una salida o transferencia parecida. Revísala antes de anotar otro pago.');
- const next=recordCardSettlement(data,cardIndex,account,day,amount,expense?String(matches[0].index):'new',existing?String(existing.j):'new',id,today);
- return {next,expense,existing:false,payment:existing?.m||null};
-}
 function confirmBillFromAccount(data,id,due,day,amount,selection,today,account,options={}){
  const bill=data.bills.find(b=>b.id===id);
  if(!bill||!activeCardFundingAccount(data,account))throw Error('Elige la cuenta real de donde salió el pago.');
@@ -8889,6 +8870,25 @@ function bankManualOwn(data,index){
 function bankManualBills(data,day){
  return data.bills.filter(b=>b.due&&(b.account===null||bankManualOwn(data,b.account))&&!b.id.startsWith('payroll-')&&!['Contribuciones','Deudas y quiebra','Negocio y materiales'].includes(b.category)&&!data.billHistory.some(p=>p.id===b.id&&p.due===b.due&&!p.installment))
   .sort((a,b)=>a.due.localeCompare(b.due));
+}
+function bankCardSettlementPlan(data,draft,matches,cardIndex,today,id){
+ const card=data.creditCards[cardIndex],{account,day,amount,direction}=draft;
+ if(!card||direction!=='outflow'||!activeCardFundingAccount(data,account)||!billDay(day)||day>today||!boundedInt(amount,1,maxIncome))throw Error('Elige la tarjeta y verifica el pago.');
+ if(matches.length>1||matches.length===1&&matches[0].kind!=='expense')throw Error('Hay registros parecidos. Revisa el historial antes de anotar el pago.');
+ const expense=matches.length===1?data.expenses[matches[0].index]:null;
+ if(expense?.bankMovementId)throw Error('Este registro ya está vinculado a otro movimiento bancario. Revísalo.');
+ const near=(m)=>m.kind==='payment'&&m.amount===amount&&Math.abs(Date.parse(m.day)-Date.parse(day))<=3*86400000;
+ const all=data.creditCards.flatMap((c,i)=>c.movements.flatMap((m,j)=>near(m)?[{m,i,j}]:[]));
+ if(all.some(x=>x.i!==cardIndex)||all.some(x=>x.m.day!==day)||all.length>1)throw Error('Hay un pago de tarjeta parecido. Comprueba el historial; no se anotará otro automáticamente.');
+ const existing=all[0],settlement=existing?.m.settlement;
+ if(settlement){
+  if(settlement.account!==account||!expense||expense.cardSettlement!==settlement.id)throw Error('El pago anotado corresponde a otra cuenta o fecha. Revísalo.');
+  return {next:null,expense,existing:true,payment:existing.m};
+ }
+ if(expense&&!cardSettlementCandidates(data,account,day,amount).some(c=>c.index===matches[0].index&&c.eligible))throw Error('Esta salida ya está vinculada a otra responsabilidad. Revísala.');
+ if(!expense&&draft.possibleDuplicate)throw Error('Hay una salida o transferencia parecida. Revísala antes de anotar otro pago.');
+ const next=recordCardSettlement(data,cardIndex,account,day,amount,expense?String(matches[0].index):'new',existing?String(existing.j):'new',id,today);
+ return {next,expense,existing:false,payment:existing?.m||null};
 }
 function bankMerchantTokens(value){return String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
 function bankMerchantEvidence(tx){
