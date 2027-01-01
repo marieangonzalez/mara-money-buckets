@@ -5130,23 +5130,32 @@ function saveDatedReservePlan(data,request,day,id,subId){
  const sub=linked?{...linked,name,target:renew?retained:linked.target,reserved:retained}:{id:subId,name,account,priority:50,target:0,reserved:0,bill:bill.id};
  return validate({...data,bills:old?data.bills.map(b=>b.id===bill.id?bill:b):[...data.bills,bill],subBuckets:linked?data.subBuckets.map(s=>s.id===sub.id?sub:s):[...data.subBuckets,sub]});
 }
+// Use the same verified available bank balance as Cuentas for dated reserve
+// contributions. Keep reconciliation, card and stale-data guards intact.
+function datedReserveFundingPosition(data,account,day,bank){
+ const pos=subBucketPosition(data,account,day,undefined,bank);
+ if(pos.bankStatus!=='bank')return pos;
+ const e=availableBankLimit(data,account,bank.items,bank.now);
+ if(e.kind!=='bank')return {...pos,bankStatus:'unknown',basis:null,adjusted:null,gap:null,free:null};
+ const adjusted=e.limit-pos.outgoing;
+ return {...pos,basis:e.limit,adjusted,gap:Math.max(0,pos.required-adjusted),free:Math.max(0,adjusted-pos.required)};
+}
 function fundDatedReserve(data,id,amount,day,bank,subId){
  const bill=data.bills.find(b=>b.id===id);
  if(!datedReserveEligible(data,bill)||!bill.due||!boundedInt(amount,1,maxIncome))throw Error('Revisa la reserva y el importe.');
  const p=datedReserveMetrics(data,bill,day);
  if(amount>p.remaining)throw Error('Ese aporte supera el dinero que falta.');
- const pos=subBucketPosition(data,bill.account,day,undefined,bank);
+ const pos=datedReserveFundingPosition(data,bill.account,day,bank);
  if(pos.bankStatus!=='bank')throw Error('Actualiza y verifica el saldo de esta cuenta antes de apartar dinero.');
  const linked=p.linked||{id:subId,account:bill.account,name:datedReserveName(bill.name),target:0,reserved:0,priority:50,bill:bill.id};
  if(!p.linked&&(data.subBuckets||[]).some(s=>s.account===bill.account&&datedReserveSameName(s.name,linked.name)))throw Error('Ya hay un apartado similar. Vincúlalo antes de añadir otro.');
  const sub={...linked,target:Math.max(linked.target,linked.reserved+amount)};
  const prepared=validate({...data,subBuckets:p.linked?data.subBuckets.map(s=>s.id===linked.id?sub:s):[...data.subBuckets,sub]});
- if(p.days<=7)return changeSubBucket(prepared,sub.id,amount,day,bank);
  // For a future purchase, review only the money being saved today
  // while protecting every other bill and existing reserve.
  // The temporary review never changes the saved calendar.
  const next=validate({...prepared,subBuckets:prepared.subBuckets.map(x=>x.id===sub.id?{...x,reserved:x.reserved+amount}:x)});
- const review=subBucketPosition({...next,bills:next.bills.filter(b=>b.id!==bill.id)},bill.account,day,undefined,bank);
+ const review=datedReserveFundingPosition(p.days<=7?next:{...next,bills:next.bills.filter(b=>b.id!==bill.id)},bill.account,day,bank);
  if(review.gap===null||review.bankStatus!=='bank')throw Error('Actualiza y verifica el saldo antes de apartar dinero.');
  if(review.gap)throw Error('El saldo confirmado no cubre este aporte junto con los demás pagos y reservas.');
  return next;

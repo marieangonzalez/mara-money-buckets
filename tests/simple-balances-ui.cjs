@@ -156,7 +156,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     d.smartFinance={version:1,profiles:['independent'],jurisdiction:'PR',horizon:30,rules:['income','personal'].map((role,account)=>({account,role,target:null,protected:0,priority:50})),overflow:null,tax:{year:2026,income:0,social:0,medicare:0,paid:0,reserved:0,periods:12}};
     d.bills=[{id:'rent',name:'Renta del salón',category:'Vivienda y servicios',amount:10000,account:0,due:rentDue,frequency:'once',anchor:Number(rentDue.slice(8)),lastPaid:null}];
     state=validate(d);const stamp=new Date(Date.now()-60000).toISOString();
-    renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:d.accounts.map((bucket,bucketIndex)=>({bucket:bucketIndex,bucketName:bucket,account_id:'acct'+bucketIndex,type:'depository',balances:{current:bucketIndex===0?200:0,available:bucketIndex===0?200:0,iso_currency_code:'USD'}})),transactions:[]}]});
+    renderBank({items:[{id:'bank',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:d.accounts.map((bucket,bucketIndex)=>({bucket:bucketIndex,bucketName:bucket,account_id:'acct'+bucketIndex,type:'depository',balances:{current:bucketIndex===0?50:0,available:bucketIndex===0?200:0,iso_currency_code:'USD'}})),transactions:[]}]});
     history.replaceState(null,'','#account-balances');showView();render();el('daily-reserve-panel').open=false;
     return {due,weekly:width===390?80:100,bank:JSON.stringify(bankData),financial:JSON.stringify([state.opening,state.entries,state.expenses,state.manualTransfers])};
    },width);
@@ -178,12 +178,15 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    const cashPlan=await page.evaluate(()=>simpleMoneySnapshot(state,localDay(),redistributionBankContext()).entries.find(a=>a.account===0));
    assert.equal(cashPlan.assigned,10000+fundFixture.weekly*100,'near-term obligation includes rent plus paced reserve, not full future fund');
    assert.equal(cashPlan.gap,0);
+   const fixed=await page.evaluate(()=>{const day=localDay(),bank=redistributionBankContext(),d=validate({...state,smartFinance:{...state.smartFinance,rules:state.smartFinance.rules.map(r=>r.account===0?{...r,target:50000}:r)}});const snapshot=simpleMoneySnapshot(d,day,bank),plan=bankDirectedTransferPlan(d,day,smartDashboard(d,day),bank);return {assigned:snapshot.entries.find(a=>a.account===0).assigned,plan:plan.details.get(0).required};});
+   assert.deepEqual(fixed,{assigned:50000,plan:50000},'fixed account target is a floor, never added to the same dated reserve');
    if(width===390&&process.env.DATED_PREVIEW)await page.screenshot({path:process.env.DATED_PREVIEW});
    await page.locator('[data-dated-fund]').click();
    await page.locator('#dated-reserve-fund-amount').fill('100');
    await page.locator('#dated-reserve-fund-form button[type=submit]').click();
    await page.locator('#dated-reserve-fund-dialog').waitFor({state:'hidden'});
    assert.match(await material.locator('.dated-reserve-grid').innerText(),/100\.00/);
+   assert.equal(await page.evaluate(()=>datedReserveFundingPosition(state,0,localDay(),redistributionBankContext()).basis),20000,'dated funding uses $200 available rather than $50 current');
    assert.match(await material.locator('.dated-reserve-grid').innerText(),/300\.00/);
    const checks=await page.evaluate(()=>{
     const day=localDay(),b=state.bills.find(c=>c.id!=='rent'),linked=state.subBuckets.find(s=>s.bill===b.id);
@@ -196,6 +199,15 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    assert.equal(checks.b.frequency,'once','no unsupported schema value is ever stored');
    assert.equal(checks.linked.reserved,10000);assert.ok(checks.duplicate&&checks.tooMuch&&checks.unverified);
    assert.equal(checks.financial,fundFixture.financial);assert.equal(checks.bank,fundFixture.bank);
+   const safety=await page.evaluate(()=>{
+    const day=localDay(),due=shiftBillDay(day,4),b=state.bills.find(c=>c.id!=='rent'),bank=redistributionBankContext();
+    const base=validate({...state,bills:state.bills.map(x=>x.id===b.id?{...x,amount:10000,due,anchor:Number(due.slice(8))}:x),subBuckets:state.subBuckets.map(x=>x.bill===b.id?{...x,target:0,reserved:0}:x)});
+    const exact=fundDatedReserve(base,b.id,10000,day,bank,'unused');
+    const low={...bank,items:bank.items.map(item=>({...item,accounts:item.accounts.map(a=>a.bucket===0?{...a,balances:{...a.balances,available:199}}:a)}))};
+    let rejected=false;try{fundDatedReserve(base,b.id,10000,day,low,'unused')}catch{rejected=true;}
+    return {reserved:exact.subBuckets.find(x=>x.bill===b.id).reserved,rejected};
+   });
+   assert.deepEqual(safety,{reserved:10000,rejected:true},'near-date reserve uses the available balance but still protects the full due amount and rent');
    await page.locator('[data-dated-pay]').click();
    await page.locator('#bill-pay-dialog').waitFor({state:'visible',timeout:4000});
    assert.match(await page.locator('#bill-pay-context').innerText(),/Materiales/);
