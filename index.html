@@ -5142,51 +5142,6 @@ function openDatedReserve(id=''){
  el('dated-reserve-retain').value='';
  updateDatedReservePreview();el('dated-reserve-dialog').showModal();
 }
-el('dated-reserve-add').onclick=()=>openDatedReserve();
-el('dated-reserve-cancel').onclick=()=>{el('dated-reserve-dialog').close();datedReserveDraft=null;};
-el('dated-reserve-fund-cancel').onclick=()=>{el('dated-reserve-fund-dialog').close();datedReserveFundDraft=null;};
-el('dated-reserve-form').addEventListener('input',updateDatedReservePreview);
-el('dated-reserve-form').onsubmit=event=>{
- event.preventDefault();const t=datedReserveDraft;
- try{
-  if(!ready||!t||cloudUser?.id!==t.owner||cloudEpoch!==t.epoch||state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Vuelve a abrir el plan.');
-  const account=el('dated-reserve-account').value;
-  if(account==='')throw Error('Escoge una cuenta.');
-  const req={id:t.bill?.id,name:el('dated-reserve-name').value,account:Number(account),amount:units(el('dated-reserve-amount').value),due:el('dated-reserve-due').value,cycle:el('dated-reserve-cycle').value,retained:units(el('dated-reserve-retain').value||'0')};
-  const next=saveDatedReservePlan(state,req,t.day,syncId(),syncId());
-  if(!save(next))throw Error('No se pudo guardar el plan. Revisa la sincronización.');
-  el('dated-reserve-dialog').close();datedReserveDraft=null;render();el('dated-reserve-message').textContent='Plan guardado. No cambió tu saldo bancario.';
- }catch(e){el('dated-reserve-error').textContent=e.message;}
-};
-el('dated-reserve-list').onclick=event=>{
- const edit=event.target.closest('[data-dated-edit]'),fund=event.target.closest('[data-dated-fund]'),pay=event.target.closest('[data-dated-pay]'),close=event.target.closest('[data-dated-close]');
- if(edit){openDatedReserve(edit.dataset.datedEdit);return;}
- if(pay&&ready){const b=state.bills.find(b=>b.id===pay.dataset.datedPay);if(datedReserveEligible(state,b)&&b.due)openBillPay(b);return;}
- if(close&&ready){
-  const b=state.bills.find(b=>b.id===close.dataset.datedClose);
-  if(!datedReserveEligible(state,b)||b.due||!b.lastPaid||!state.billHistory.some(h=>h.id===b.id&&h.due===b.lastPaid.due&&!h.installment))return;
-  if(!confirm('¿Cerrar este plan y liberar su apartado virtual? Se conserva la compra ya anotada y no cambia el saldo bancario.'))return;
-  const next=validate({...state,bills:state.bills.map(x=>x.id===b.id?{...x,name:'Reserva '+datedReserveName(x.name)}:x),subBuckets:state.subBuckets.map(s=>s.bill===b.id?{...s,target:0,reserved:0}:s)});
-  if(save(next)){render();el('dated-reserve-message').textContent='Apartado cerrado. Se conservó el historial.';}
-  return;
- }
- if(!ready||!cloudUser||!fund)return;
- const b=state.bills.find(b=>b.id===fund.dataset.datedFund);
- if(!b||!b.due)return;
- const day=localDay(),p=datedReserveMetrics(state,b,day);
- datedReserveFundDraft={original:state,day,owner:cloudUser.id,epoch:cloudEpoch,id:b.id};
- el('dated-reserve-fund-context').textContent=datedReserveName(b.name)+' · Falta '+money(p.remaining);
- el('dated-reserve-fund-amount').value=amountText(p.weekly);el('dated-reserve-fund-error').textContent='';el('dated-reserve-fund-dialog').showModal();
-};
-el('dated-reserve-fund-form').onsubmit=event=>{
- event.preventDefault();const t=datedReserveFundDraft;
- try{
-  if(!ready||!t||cloudUser?.id!==t.owner||cloudEpoch!==t.epoch||state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Prepara tu aporte nuevamente.');
-  const next=fundDatedReserve(state,t.id,units(el('dated-reserve-fund-amount').value),t.day,redistributionBankContext(),syncId());
-  if(!save(next))throw Error('No se pudo guardar el apartado. Revisa la sincronización.');
-  el('dated-reserve-fund-dialog').close();datedReserveFundDraft=null;render();el('dated-reserve-message').textContent='Dinero apartado virtualmente. No se hizo ninguna transferencia.';
- }catch(e){el('dated-reserve-fund-error').textContent=e.message;}
-};
 function bankPacedReserveTargets(data,day,d,forecastRows){
  const result=[];
  for(const b of data.bills||[]){
@@ -10589,6 +10544,51 @@ function subRefresh(id=''){
 function subSave(next,id,message){
  if(save(next)){render();subRefresh(id);el('sub-message').textContent=message;}else el('sub-message').textContent=el('status').textContent;
 }
+el('dated-reserve-add').onclick=()=>openDatedReserve();
+el('dated-reserve-cancel').onclick=()=>{el('dated-reserve-dialog').close();datedReserveDraft=null;};
+el('dated-reserve-fund-cancel').onclick=()=>{el('dated-reserve-fund-dialog').close();datedReserveFundDraft=null;};
+el('dated-reserve-form').addEventListener('input',updateDatedReservePreview);
+el('dated-reserve-form').onsubmit=event=>{
+ event.preventDefault();const t=datedReserveDraft;
+ try{
+  if(!ready||!t||cloudUser?.id!==t.owner||cloudEpoch!==t.epoch||state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Vuelve a abrir el plan.');
+  const account=el('dated-reserve-account').value;
+  if(account==='')throw Error('Escoge una cuenta.');
+  const req={id:t.bill?.id,name:el('dated-reserve-name').value,account:Number(account),amount:units(el('dated-reserve-amount').value),due:el('dated-reserve-due').value,cycle:el('dated-reserve-cycle').value,retained:units(el('dated-reserve-retain').value||'0')};
+  const next=saveDatedReservePlan(state,req,t.day,syncId(),syncId());
+  if(!save(next))throw Error('No se pudo guardar el plan. Revisa la sincronización.');
+  el('dated-reserve-dialog').close();datedReserveDraft=null;render();el('dated-reserve-message').textContent='Plan guardado. No cambió tu saldo bancario.';
+ }catch(e){el('dated-reserve-error').textContent=e.message;}
+};
+el('dated-reserve-list').onclick=event=>{
+ const edit=event.target.closest('[data-dated-edit]'),fund=event.target.closest('[data-dated-fund]'),pay=event.target.closest('[data-dated-pay]'),close=event.target.closest('[data-dated-close]');
+ if(edit){openDatedReserve(edit.dataset.datedEdit);return;}
+ if(pay&&ready){const b=state.bills.find(b=>b.id===pay.dataset.datedPay);if(datedReserveEligible(state,b)&&b.due)openBillPay(b);return;}
+ if(close&&ready){
+  const b=state.bills.find(b=>b.id===close.dataset.datedClose);
+  if(!datedReserveEligible(state,b)||b.due||!b.lastPaid||!state.billHistory.some(h=>h.id===b.id&&h.due===b.lastPaid.due&&!h.installment))return;
+  if(!confirm('¿Cerrar este plan y liberar su apartado virtual? Se conserva la compra ya anotada y no cambia el saldo bancario.'))return;
+  const next=validate({...state,bills:state.bills.map(x=>x.id===b.id?{...x,name:'Reserva '+datedReserveName(x.name)}:x),subBuckets:state.subBuckets.map(s=>s.bill===b.id?{...s,target:0,reserved:0}:s)});
+  if(save(next)){render();el('dated-reserve-message').textContent='Apartado cerrado. Se conservó el historial.';}
+  return;
+ }
+ if(!ready||!cloudUser||!fund)return;
+ const b=state.bills.find(b=>b.id===fund.dataset.datedFund);
+ if(!b||!b.due)return;
+ const day=localDay(),p=datedReserveMetrics(state,b,day);
+ datedReserveFundDraft={original:state,day,owner:cloudUser.id,epoch:cloudEpoch,id:b.id};
+ el('dated-reserve-fund-context').textContent=datedReserveName(b.name)+' · Falta '+money(p.remaining);
+ el('dated-reserve-fund-amount').value=amountText(p.weekly);el('dated-reserve-fund-error').textContent='';el('dated-reserve-fund-dialog').showModal();
+};
+el('dated-reserve-fund-form').onsubmit=event=>{
+ event.preventDefault();const t=datedReserveFundDraft;
+ try{
+  if(!ready||!t||cloudUser?.id!==t.owner||cloudEpoch!==t.epoch||state!==t.original||localDay()!==t.day)throw Error('Los datos cambiaron. Prepara tu aporte nuevamente.');
+  const next=fundDatedReserve(state,t.id,units(el('dated-reserve-fund-amount').value),t.day,redistributionBankContext(),syncId());
+  if(!save(next))throw Error('No se pudo guardar el apartado. Revisa la sincronización.');
+  el('dated-reserve-fund-dialog').close();datedReserveFundDraft=null;render();el('dated-reserve-message').textContent='Dinero apartado virtualmente. No se hizo ninguna transferencia.';
+ }catch(e){el('dated-reserve-fund-error').textContent=e.message;}
+};
 el('sub-open').addEventListener('click',()=>{if(!ready)return;subEpoch=cloudEpoch;el('sub-form').reset();el('sub-adjust-form').reset();el('sub-account').innerHTML=options(subEligible());el('sub-message').textContent='';subRefresh();el('sub-modal').showModal();});
 for(const id of ['sub-close','sub-cancel'])el(id).addEventListener('click',()=>{subInvalidate();el('sub-modal').close();});
 el('sub-account').addEventListener('change',()=>subRefresh());el('sub-select').addEventListener('change',()=>subFill(el('sub-select').value));
