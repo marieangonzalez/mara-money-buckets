@@ -39,6 +39,7 @@ jobs:
           node smart-card-bill-payment-tests.cjs
           node smart-card-lifecycle-tests.cjs
           node smart-merchant-card-tests.cjs
+          node smart-card-audit-tests.cjs
 
   mobile-browser:
     runs-on: ubuntu-latest
@@ -64,6 +65,7 @@ jobs:
         run: |
           node tests/bank-explicit-review-ui.cjs
           node tests/bank-card-merchant-ui.cjs
+          node tests/card-audit-ui.cjs
       - name: Test paid historical bills without advancing or duplicating payments
         run: node tests/bank-historical-payment-ui.cjs
       - name: Test mobile interface on isolated fixtures
