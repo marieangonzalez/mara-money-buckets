@@ -26,7 +26,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
     history.replaceState(null,'','#inicio');showView();renderSmartDashboard();
     return {learned,protectedEstimate,sparse,unchanged};
    });
-   assert.equal(model.learned.status,'estimate');assert.equal(model.learned.amount,80000,'Lower median of four periods, not the exceptional week');
+   assert.equal(model.learned.status,'estimate');assert.equal(model.learned.amount,80000,'Lower median of four periods, not the exceptional week');assert.equal(model.learned.weekdays.length,2,'Days learned from at least three weeks');
    assert.equal(model.protectedEstimate.amount,90000,'Only net own income changes the estimate');
    assert.equal(model.sparse.status,'learning');assert.equal(model.unchanged,true);
    const before=await page.evaluate(()=>JSON.stringify(state));
@@ -45,8 +45,41 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'../local-tests/node_mod
    await page.keyboard.press('Escape');
    assert.equal(await page.evaluate(()=>JSON.stringify(state)),before,'Learning and questions cannot save or transfer money');
    await page.evaluate(()=>{
+    const day=localDay(),due=shiftBillDay(day,4);
+    state=validate({...state,rates:[2500,5000,2500,0,0],bills:[{id:'later',name:'Pago prueba',account:1,amount:30000,due,frequency:'once',anchor:Number(due.slice(8)),lastPaid:null}]});
+    bankAccess={epoch:cloudEpoch,user:cloudUser.id};
+    const stamp=new Date(Date.now()-60001).toISOString();
+    renderBank({items:[{id:'example',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:[0,1,2,4].map(i=>({bucket:i,bucketName:state.accounts[i],account_id:'a'+i,type:'depository',balances:{current:0,available:0,iso_currency_code:'USD'}})),transactions:[]}]});
+    history.replaceState(null,'','#home-income-pace');showView();renderSmartDashboard();
+   });
+   assert.match(await page.locator('#pace-week-estimate').innerText(),/800\.00/);
+   assert.match(await page.locator('#pace-daily-target').innerText(),/600\.00/);
+   assert.match(await page.locator('#pace-result').innerText(),/Aprendido de tus últimas 4 semanas/);
+   assert.match(await page.locator('#pace-result .pace-metric-grid').first().innerText(),/100\.00/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'forecast fits mobile');
+   if(width===390&&process.env.PACE_PREVIEW)await page.screenshot({path:process.env.PACE_PREVIEW});
+   const scenario=await page.evaluate(()=>{
+    const saved=state,day=localDay(),pace=learnedIncomePace(state,day),bank=redistributionBankContext();
+    const projected=incomePaceProjection(state,day,pace,bank);
+    const verified=incomePaceProjection(state,day,{...pace,daily:projected.target.daily},bank);
+    const timing=incomePaceProjection({...state,bills:state.bills.map(b=>({...b,due:shiftBillDay(day,3),anchor:Number(shiftBillDay(day,3).slice(8))}))},day,pace,bank);
+    const allocation=incomePaceProjection({...state,rates:[7500,0,2500,0,0]},day,pace,bank);
+    const debt=incomePaceProjection({...state,creditCards:[{label:'Ejemplo',opening:2000,movements:[]}]},day,pace,bank);
+    const overlap=incomePaceProjection({...state,creditCards:[{label:'Ejemplo',opening:2000,movements:[]}],bills:state.bills.map(b=>({...b,name:'Tarjeta ejemplo'}))},day,pace,bank);
+    return {projected,verified,timing,allocation,debt,overlap,unchanged:state===saved};
+   });
+   assert.equal(scenario.projected.target.status,'target');
+   assert.equal(scenario.verified.projected,0,'the suggested daily target is checked by the simulator');
+   assert.equal(scenario.timing.target.status,'timing','payment before same-day income cannot be cured by more later income');
+   assert.equal(scenario.allocation.target.status,'allocation','zero allocation means higher earnings alone do not solve the deficit');
+   assert.equal(scenario.debt.target.status,'timing','existing debt is protected now');
+   assert.equal(scenario.overlap.status,'cardReview','avoid duplicate card obligations');
+   assert.ok(scenario.unchanged);
+   await page.evaluate(()=>{history.replaceState(null,'','#inicio');showView();});
+
+   await page.evaluate(()=>{
     const day=localDay();
-    state=validate({...state,bills:[{id:'forecast-bill',name:'Pago ejemplo',account:1,amount:150000,due:day,frequency:'once',anchor:Number(day.slice(8)),lastPaid:null}]});
+    state=validate({...state,rates:[10000,0,0,0,0],bills:[{id:'forecast-bill',name:'Pago ejemplo',account:1,amount:150000,due:day,frequency:'once',anchor:Number(day.slice(8)),lastPaid:null}]});
     bankAccess={epoch:cloudEpoch,user:cloudUser.id};
     const stamp=new Date(Date.now()-60001).toISOString();
     renderBank({items:[{id:'example',status:'connected',balance_synced_at:stamp,transactions_synced_at:stamp,accounts:[0,1,2,4].map(i=>({bucket:i,bucketName:state.accounts[i],account_id:'a'+i,type:'depository',balances:{current:0,available:0,iso_currency_code:'USD'}})),transactions:[]}]});

@@ -453,6 +453,16 @@ body.cloud-locked #home-overview { display:none; }
 .card-quick-actions button{white-space:normal}
 .card-other-action{margin:6px 0 10px;width:100%;border-color:transparent!important;background:transparent!important;color:#315646!important}
 #card-movement-form[hidden],#card-kind-field[hidden]{display:none!important}
+
+.pace-plan-head{display:grid;gap:4px;margin:8px 0 12px;padding:14px;background:#eef1eb;border-radius:12px;color:#294539}
+.pace-plan-head small,.pace-plan-head span,.pace-target span,.pace-target small{font-size:.84rem;font-weight:400}
+.pace-plan-head>strong,.pace-target>strong{font-size:1.6rem;line-height:1.15}
+.pace-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pace-metric-grid>div{display:grid;gap:4px;background:#f7f6f2;border:1px solid #e4e2d9;padding:10px;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.pace-metric-grid span{font-size:.8rem;color:#526055}
+.pace-metric-grid strong{font-size:1.05rem;color:#29332e}
+.pace-target{display:grid;gap:5px;padding:12px;background:#f7f6f2;border:1px solid #dedfd6;border-radius:12px;margin:10px 0;color:#294539}
+.pace-plan-note{display:block;font-size:.85rem;margin:10px 0;color:#536056}
 </style>
 <link rel="stylesheet" href="academic.css">
 <link rel="stylesheet" href="smart-dashboard.css">
@@ -901,7 +911,7 @@ body.assessment-dashboard.cloud-locked .assessment-footer p:first-child{display:
 <div id="finance101-progress" class="finance101-progress"></div>
 <div id="finance101-lessons" class="route-list" aria-label="Lecciones"></div>
 <details id="getting-started" class="smart-panel" hidden><summary>Primeros pasos <span id="getting-started-count"></span></summary><div id="getting-started-content"></div></details><details id="practice-learning" class="smart-panel"><summary>Aprende practicando</summary><p class="smart-muted">Prueba con dinero imaginario antes de organizar tus ingresos reales.</p><div class="practice-menu"><button type="button" id="practice-open" class="secondary">Practicar el reparto de dinero</button><button type="button" id="budget-practice-open" class="secondary">Practicar un presupuesto mensual</button><button type="button" id="savings-practice-open" class="secondary">Practicar una meta de ahorro</button><button type="button" id="emergency-practice-open" class="secondary">Practicar un fondo de emergencia</button><button type="button" id="purchase-practice-open" class="secondary">¿Puedo permitirme esta compra?</button><button type="button" id="credit-practice-open" class="secondary">Entender las tarjetas de crédito</button><button type="button" id="variable-practice-open" class="secondary">Administrar ingresos variables</button><button type="button" id="future-practice-open" class="secondary">Prepararme para pagos futuros</button></div></details></section><section class="workspace-group finance-workspace" aria-labelledby="planning-tools-title" hidden>
-<h2 id="planning-tools-title">Planificar</h2><a id="planner-back" href="#planning-tools-title" class="route-back" hidden>‹ Volver a planificación</a><div id="planner-home" class="route-list"><section class="planner-task-group"><h3>¿Me alcanza?</h3><a href="#home-cash-flow">¿Me alcanza hasta mi próximo cobro?<span aria-hidden="true">›</span></a><a href="#home-income-pace">Proyección de ingresos<span aria-hidden="true">›</span></a><a href="#home-redistribution">Transferencias sugeridas<span aria-hidden="true">›</span></a></section><section class="planner-task-group"><h3>¿Qué viene?</h3><a href="#planner-next-payments">Próximos pagos<span aria-hidden="true">›</span></a><a href="#calendar-title">Calendario de pagos<span aria-hidden="true">›</span></a></section><section class="planner-task-group"><h3>¿Cómo ahorro?</h3><a href="#planner-goals">Metas y reservas<span aria-hidden="true">›</span></a></section></div><p id="planner-unavailable" class="smart-muted" hidden>No hay datos para mostrar en esta herramienta por ahora.</p><div id="planner-panes" class="finance-tool-panes"><details id="home-cash-flow" class="smart-panel" hidden><summary>¿Me alcanza hasta mi próximo cobro? <span id="home-cash-flow-summary"></span></summary><label>Fecha del próximo cobro (opcional)<input id="home-cash-flow-payday" type="date"></label><p class="smart-muted">Sin fecha, revisamos 7 días. Los pagos del día de cobro van primero.</p><div id="home-cash-flow-result" role="status" aria-live="polite"></div></details><details id="home-income-pace" class="smart-panel income-pace-panel" hidden><summary>Proyección de mis próximos pagos <span id="pace-summary"></span></summary><div id="pace-result" role="status" aria-live="polite"></div><form id="pace-form"><label>Ingreso neto habitual por día ($)<input id="pace-daily" type="text" inputmode="decimal" placeholder="Ej. 250" required></label><fieldset class="pace-weekdays"><legend>Días que normalmente cobras</legend><div class="pace-day-list"><label><input type="checkbox" value="1" name="pace-weekday"> Lun</label><label><input type="checkbox" value="2" name="pace-weekday"> Mar</label><label><input type="checkbox" value="3" name="pace-weekday"> Mié</label><label><input type="checkbox" value="4" name="pace-weekday"> Jue</label><label><input type="checkbox" value="5" name="pace-weekday"> Vie</label><label><input type="checkbox" value="6" name="pace-weekday"> Sáb</label><label><input type="checkbox" value="0" name="pace-weekday"> Dom</label></div></fieldset><div class="pace-actions"><button type="submit" class="secondary">Guardar ritmo de cobro</button><button type="button" class="secondary" id="pace-clear" hidden>Quitar estimación</button></div><p id="pace-status" class="smart-muted" role="status"></p></form></details><details id="home-redistribution" class="smart-panel" hidden><summary>Transferencias sugeridas <span id="home-redistribution-summary"></span></summary><div id="home-redistribution-content"></div></details><details id="planner-goals" class="smart-panel smart-wide"><summary id="home-goals-title">Metas y reservas</summary><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></details><section id="planner-next-payments" class="smart-panel" aria-labelledby="home-next-title"><h3 id="home-next-title">Próximos pagos</h3><div id="smart-home-next"></div><a href="#calendar-title" data-finance-link>Ver calendario completo</a></section></div></section><section class="workspace-group finance-workspace" aria-labelledby="daily-review-title" hidden><h2 id="daily-review-title">Ingresos y reparto del día</h2><section id="home-daily-income" class="smart-panel daily-income-card" hidden aria-labelledby="daily-income-label">
+<h2 id="planning-tools-title">Planificar</h2><a id="planner-back" href="#planning-tools-title" class="route-back" hidden>‹ Volver a planificación</a><div id="planner-home" class="route-list"><section class="planner-task-group"><h3>¿Me alcanza?</h3><a href="#home-cash-flow">¿Me alcanza hasta mi próximo cobro?<span aria-hidden="true">›</span></a><a href="#home-income-pace">Proyección de ingresos<span aria-hidden="true">›</span></a><a href="#home-redistribution">Transferencias sugeridas<span aria-hidden="true">›</span></a></section><section class="planner-task-group"><h3>¿Qué viene?</h3><a href="#planner-next-payments">Próximos pagos<span aria-hidden="true">›</span></a><a href="#calendar-title">Calendario de pagos<span aria-hidden="true">›</span></a></section><section class="planner-task-group"><h3>¿Cómo ahorro?</h3><a href="#planner-goals">Metas y reservas<span aria-hidden="true">›</span></a></section></div><p id="planner-unavailable" class="smart-muted" hidden>No hay datos para mostrar en esta herramienta por ahora.</p><div id="planner-panes" class="finance-tool-panes"><details id="home-cash-flow" class="smart-panel" hidden><summary>¿Me alcanza hasta mi próximo cobro? <span id="home-cash-flow-summary"></span></summary><label>Fecha del próximo cobro (opcional)<input id="home-cash-flow-payday" type="date"></label><p class="smart-muted">Sin fecha, revisamos 7 días. Los pagos del día de cobro van primero.</p><div id="home-cash-flow-result" role="status" aria-live="polite"></div></details><details id="home-income-pace" class="smart-panel income-pace-panel" hidden><summary>Mis próximos ingresos <span id="pace-summary"></span></summary><div id="pace-result" role="status" aria-live="polite"></div><details id="pace-adjust" class="module-secondary"><summary>Ajustar cómo cobro</summary><form id="pace-form"><label>Ingreso neto habitual por día ($)<input id="pace-daily" type="text" inputmode="decimal" placeholder="Ej. 250" required></label><fieldset class="pace-weekdays"><legend>Días que normalmente cobras</legend><div class="pace-day-list"><label><input type="checkbox" value="1" name="pace-weekday"> Lun</label><label><input type="checkbox" value="2" name="pace-weekday"> Mar</label><label><input type="checkbox" value="3" name="pace-weekday"> Mié</label><label><input type="checkbox" value="4" name="pace-weekday"> Jue</label><label><input type="checkbox" value="5" name="pace-weekday"> Vie</label><label><input type="checkbox" value="6" name="pace-weekday"> Sáb</label><label><input type="checkbox" value="0" name="pace-weekday"> Dom</label></div></fieldset><div class="pace-actions"><button type="submit" class="secondary">Guardar ritmo de cobro</button><button type="button" class="secondary" id="pace-clear" hidden>Quitar estimación</button></div><p id="pace-status" class="smart-muted" role="status"></p></form></details></details><details id="home-redistribution" class="smart-panel" hidden><summary>Transferencias sugeridas <span id="home-redistribution-summary"></span></summary><div id="home-redistribution-content"></div></details><details id="planner-goals" class="smart-panel smart-wide"><summary id="home-goals-title">Metas y reservas</summary><div id="smart-home-goals"></div><a href="#smart-setup-section" data-finance-link>Gestionar metas y reservas</a></details><section id="planner-next-payments" class="smart-panel" aria-labelledby="home-next-title"><h3 id="home-next-title">Próximos pagos</h3><div id="smart-home-next"></div><a href="#calendar-title" data-finance-link>Ver calendario completo</a></section></div></section><section class="workspace-group finance-workspace" aria-labelledby="daily-review-title" hidden><h2 id="daily-review-title">Ingresos y reparto del día</h2><section id="home-daily-income" class="smart-panel daily-income-card" hidden aria-labelledby="daily-income-label">
 <div class="daily-income-header"><div><h3 id="daily-income-label">Ingresos del día</h3><strong id="daily-income-amount"></strong></div><label>Día<input type="date" id="daily-income-day"></label></div>
 <p class="smart-muted" id="daily-income-meta"></p><div id="daily-income-moves"></div>
 <p class="smart-muted" id="daily-income-note" role="status"></p>
@@ -4522,30 +4532,83 @@ function prePaydayCashFlow(data,day,payday,bank=null,engine=SmartFinance.forecas
 function validIncomePace(p){
  return !!p&&boundedInt(p.daily,1,maxIncome)&&Array.isArray(p.weekdays)&&p.weekdays.length>=1&&p.weekdays.length<=7&&new Set(p.weekdays).size===p.weekdays.length&&p.weekdays.every(x=>boundedInt(x,0,6));
 }
+function learnedIncomePace(data,day){
+ const history=learnedIncomeWeek(data,day);
+ if(history.status!=='estimate'||!history.weekdays?.length)return null;
+ const daily=Math.floor(history.amount/history.weekdays.length);
+ const pace={daily,weekdays:history.weekdays};
+ return validIncomePace(pace)?pace:null;
+}
+function paceIncomeTarget(baseline,schedule,simulate){
+ if(baseline.unassigned.length||baseline.external.length||baseline.alerts.length>=1000)return {status:'review'};
+ if(!baseline.largestGap)return {status:'covered',daily:0,weekly:0};
+ let needed=0,buffered=0;
+ for(const alert of baseline.alerts){
+  const prior=schedule.filter(x=>x.day<alert.day);
+  if(!prior.length)return {status:'timing',day:alert.day,gap:alert.shortfall};
+  const shares=sum(prior.map(x=>x.rates[Number(alert.account)]||0));
+  if(!shares)return {status:'allocation',day:alert.day};
+  // Each allocation rounds by less than one cent. Round above that error
+  // and confirm the actual proposed daily amount with the exact simulator.
+  needed=Math.max(needed,Math.ceil(alert.shortfall*10000/shares));
+  buffered=Math.max(buffered,Math.ceil((alert.shortfall+prior.length)*10000/shares));
+ }
+ for(const daily of new Set([Math.ceil(needed/100)*100,Math.ceil(buffered/100)*100])){
+  if(!boundedInt(daily,1,maxIncome))continue;
+  const verified=simulate(daily);
+  if(!verified.largestGap&&!verified.unassigned.length&&!verified.external.length)return {status:'target',daily,weekly:daily*(schedule.length/2)};
+ }
+ return {status:'review'};
+}
 function incomePaceProjection(data,day,pace,bank=null,engine=SmartFinance.forecastCash){
  if(!validIncomePace(pace)||!billDay(day)||!data.smartFinance)return {status:'setup'};
  if([data.entries,data.expenses,data.manualTransfers].some(list=>list.some(e=>!e.archived&&e.day>day)))return {status:'future'};
  const days=14,input=smartForecastInput(data,day,days,null,null,0),own=input.accounts.filter(a=>!a.managed),dashboard=smartDashboard(data,day),coupled=coupleLedger(data.coupleFinances||[]).locations;
- const uncertain=[];
+ const uncertain=[],manual=[];
+ const cardDebt=recordedCardDebt(data,day),cardAccounts=own.filter(a=>data.smartFinance.rules.some(r=>r.account===Number(a.id)&&r.role==='personal'));
+ const rows=billForecast(data.bills,data.opening,data.removedAccounts||[],day,data.smartFinance.horizon).rows;
+ const futureCard=(data.creditCards||[]).some(c=>c.movements.some(m=>m.day>day));
+ if(futureCard)return {status:'future'};
+ if(cardDebt&&(cardAccounts.length!==1||cardReserveOverlap(data,rows,day)))return {status:'cardReview'};
  for(const a of own){
   const id=Number(a.id),account=dashboard.accounts.find(x=>x.account===id);
   a.protected+=Math.max(0,(coupled.get(id)?.balance||0)-subBucketCoupleReserve(data,id));
-  const evidence=bank?redistributionBankLimit(data,id,bank.items,bank.now):{kind:'manual'};
+  if(cardDebt&&a===cardAccounts[0])a.protected+=cardDebt;
+  const evidence=bank?availableBankLimit(data,id,bank.items,bank.now):{kind:'manual'};
   if(!['manual','bank'].includes(evidence.kind)){uncertain.push(id);continue;}
-  if(evidence.kind==='bank')a.balance=Math.min(a.balance,evidence.limit-(account?.pendingOut||0));
+  if(evidence.kind==='bank'){
+   const snapshot=linkedBucketEvidence(data,id,bank.items,bank.now);
+   const recentPayment=a===cardAccounts[0]&&(data.creditCards||[]).some(c=>c.movements.some(m=>m.kind==='payment'&&m.day<=day&&m.day>=snapshot.stamp.slice(0,10)));
+   if(recentPayment||bankOutflowUnconfirmed(data,id,day,bank,snapshot)){uncertain.push(id);continue;}
+   a.balance=evidence.limit-(account?.pendingOut||0);
+  }else manual.push(id);
  }
  if(uncertain.length)return {status:'bankReview',uncertain};
- const baseline=engine(input),events=[...input.events],added=[];
+ const baseline=engine(input),schedule=[];
  for(let i=1;i<=days;i++){
   const due=shiftBillDay(day,i),weekday=new Date(due+'T00:00:00Z').getUTCDay();
   if(!pace.weekdays.includes(weekday))continue;
   const rates=due>=nextPlanStart&&data.nextRates?data.nextRates:data.rates;
   if(input.accounts.some(a=>a.managed&&rates[Number(a.id)]!==0)||!validRates(rates,data.accounts.length,input.accounts.length))return {status:'review'};
-  const parts=allocate(pace.daily,rates);
-  for(const a of own){const amount=parts[Number(a.id)];if(amount)added.push({day:due,account:a.id,amount,kind:'income',label:'Ingreso estimado · reparto base'});}
+  schedule.push({day:due,rates});
  }
- const projected=engine({...input,events:[...events,...added]});
- return {status:'estimate',baseline:baseline.largestGap,projected:projected.largestGap,firstGap:projected.firstGap,income:projected.income,expenses:projected.expenses,until:projected.end,unassigned:sum(projected.unassigned.map(e=>-e.amount)),external:sum(projected.external.map(e=>-e.amount)),restricted:dashboard.ivuOutstanding>0||dashboard.taxNeeded>0||(coupled.get(null)?.balance||0)>0};
+ const allocateScenario=daily=>{
+  const added=[];
+  for(const entry of schedule){
+   const parts=allocate(daily,entry.rates);
+   for(const a of own){const amount=parts[Number(a.id)];if(amount)added.push({day:entry.day,account:a.id,amount,kind:'income',label:'Ingreso estimado · reparto base'});}
+  }
+  return added;
+ };
+ const simulate=daily=>engine({...input,events:[...input.events,...allocateScenario(daily)]});
+ const projected=simulate(pace.daily),restricted=dashboard.ivuOutstanding>0||dashboard.taxNeeded>0||(coupled.get(null)?.balance||0)>0;
+ const target=restricted?{status:'review'}:paceIncomeTarget(baseline,schedule,simulate);
+ const split=allocateScenario(pace.daily).reduce((acc,e)=>{
+  const role=data.smartFinance.rules.find(r=>r.account===Number(e.account))?.role;
+  if(role==='personal'||role==='savings')acc[role]+=e.amount;
+  return acc;
+ },{personal:0,savings:0});
+ return {status:'estimate',baseline:baseline.largestGap,projected:projected.largestGap,firstGap:projected.firstGap,income:projected.income,expenses:projected.expenses,until:projected.end,unassigned:sum(projected.unassigned.map(e=>-e.amount)),external:sum(projected.external.map(e=>-e.amount)),restricted,manual,cardDebt,target,split};
 }
 let paceOwner=null,paceValue=null;
 function paceFields(){
@@ -4557,24 +4620,28 @@ function paceFields(){
 function renderIncomePace(){
  const panel=el('home-income-pace'),owner=ready&&cloudUser?cloudUser.id:null;
  if(owner!==paceOwner){
-  paceOwner=owner;paceValue=null;panel.open=false;el('pace-status').textContent='';
+  paceOwner=owner;paceValue=null;panel.open=false;el('pace-adjust').open=false;el('pace-status').textContent='';
   if(owner)try{const value=JSON.parse(localStorage.getItem('mara-income-pace:'+owner)||'null');if(validIncomePace(value))paceValue=value;}catch{}
   paceFields();
  }
  panel.hidden=!owner||!state.smartFinance;
  const summary=el('pace-summary'),out=el('pace-result');
- if(panel.hidden){summary.textContent='';out.replaceChildren();return;}
- if(!paceValue){summary.textContent='';out.textContent='Indica cuánto cobras normalmente y qué días. Simulación de 14 días; no cambia tus porcentajes.';return;}
- summary.textContent=' · '+money(paceValue.daily*paceValue.weekdays.length)+'/sem estimados';
- let r;try{r=incomePaceProjection(state,localDay(),paceValue,redistributionBankContext());}catch{r={status:'review'};}
+ if(panel.hidden){summary.textContent='';out.replaceChildren();el('pace-adjust').open=false;return;}
+ const day=localDay(),learned=learnedIncomePace(state,day),pace=paceValue||learned;
+ if(!pace){summary.textContent='';el('pace-adjust').open=true;out.textContent='Todavía no tengo suficientes cobros para aprender tu ritmo. Indica cuánto y qué días cobras, si quieres una proyección.';return;}
+ summary.textContent=paceValue?' · '+money(pace.daily*pace.weekdays.length)+'/sem estimados':'';
+ let r;try{r=incomePaceProjection(state,day,pace,redistributionBankContext());}catch{r={status:'review'};}
+ const source=paceValue?'Según el ritmo que elegiste':'Aprendido de tus últimas 4 semanas';
+ const days=pace.weekdays.map(i=>['dom','lun','mar','mié','jue','vie','sáb'][i]).join(', ');
+ const metric=(label,value)=>'<div><span>'+safe(label)+'</span><strong>'+safe(value)+'</strong></div>';
+ const header='<div class="pace-plan-head"><small>'+safe(source)+' · '+safe(days)+'</small><span>Lo que podrías cobrar por semana</span><strong id="pace-week-estimate">'+money(pace.daily*pace.weekdays.length)+'</strong></div>';
  if(r.status!=='estimate'){
-  out.textContent=r.status==='bankReview'?'Actualiza los saldos bancarios para proyectar la cobertura. Tu ritmo de cobro sigue guardado.':r.status==='future'?'Revisa los movimientos con fecha futura antes de proyectar.':'Revisa tus registros antes de proyectar.';
-  return;
+  out.innerHTML=header+'<p class="pace-plan-note">'+safe(r.status==='bankReview'?'Actualiza o revisa los saldos antes de calcular tus metas.':r.status==='cardReview'?'Revisa qué dinero corresponde a tu tarjeta para no contarlo dos veces.':r.status==='future'?'Revisa los movimientos con fecha futura.':'Revisa los registros antes de proyectar.')+'</p>';return;
  }
- const status=!r.expenses?'No hay pagos propios registrados en estos 14 días.':r.projected?'Primer faltante estimado: '+r.firstGap+' · hasta '+money(r.projected)+'.':r.unassigned?'Hay próximos pagos sin cuenta asignada.':'No se detectan faltantes en esta simulación.';
- out.innerHTML='<p><strong>'+safe(status)+'</strong></p><dl class="pace-breakdown"><div><dt>Ingresos futuros estimados</dt><dd>'+money(r.income)+'</dd></div><div><dt>Pagos registrados en el calendario</dt><dd>'+money(r.expenses)+'</dd></div><div><dt>Faltante sin nuevos ingresos</dt><dd>'+money(r.baseline)+'</dd></div></dl>'+
- (r.unassigned||r.external||r.restricted?'<p class="smart-muted">Hay obligaciones por verificar, fondos ajenos o reservas fuera de este cálculo.</p>':'')+
- '<p class="smart-muted">Simulación hasta '+safe(r.until)+' con reparto base y transferencias supuestas. Los pagos vencen antes del cobro del mismo día. No es saldo disponible ni una garantía.</p>';
+ const status=r.restricted||r.unassigned||r.external?'Hay obligaciones o fondos por revisar.':r.projected?'Falta dinero con este ritmo.':!r.expenses?'No hay pagos propios registrados en estos 14 días.':'Los pagos registrados quedarían cubiertos.';
+ const target=r.target.status==='target'?'<div class="pace-target"><span>Meta de cobro por día de trabajo</span><strong id="pace-daily-target">'+money(r.target.daily)+'</strong><small>'+money(r.target.weekly)+' por semana, para que llegue suficiente a cada cuenta antes de sus pagos.</small></div>':r.target.status==='timing'?'<div class="pace-target"><span>Primero cubre este faltante</span><strong>'+money(r.target.gap)+'</strong><small>Fecha: '+safe(r.target.day)+'. Más ingresos después no resuelven ese faltante a tiempo.</small></div>':r.target.status==='allocation'?'<div class="pace-target"><span>Revisa tu reparto</span><small>Hay una cuenta con pagos que no recibe ingresos antes del vencimiento.</small></div>':r.target.status==='covered'?'<div class="pace-target"><span>Pagos registrados cubiertos sin cobros nuevos</span><small>Esto no incluye gastos que no hayas anotado.</small></div>':'';
+ out.innerHTML=header+'<div class="pace-metric-grid">'+metric('Pagos próximos 14 días',money(r.expenses))+metric('Faltante con este ritmo',money(r.projected))+'</div><p class="pace-plan-note">'+safe(status)+'</p>'+target+
+ '<details class="module-secondary pace-explain"><summary>Ver reparto previsto y cálculo</summary><div class="pace-metric-grid">'+metric('Ingresos estimados en 14 días',money(r.income))+metric('Falta sin cobros nuevos',money(r.baseline))+metric('Reparto para gastos personales',money(r.split.personal))+metric('Reparto para ahorro',money(r.split.savings))+'</div><p class="smart-muted">El reparto es una estimación de los ingresos, no dinero libre para gastar.'+(r.cardDebt?' Incluye protección de deuda de tarjeta anotada: '+money(r.cardDebt)+'.':'')+(r.manual.length?' Algunas cuentas provienen de saldos manuales.':'')+' Los pagos van antes del cobro del mismo día. Solo incluye las obligaciones y reservas del cálculo.</p></details><small class="pace-plan-note">Proyección de 14 días; no es dinero que tengas hoy.'+(r.manual.length?' Incluye saldos manuales.':'')+'</small>';
 }
 el('pace-form').addEventListener('submit',event=>{
  event.preventDefault();if(!ready||!cloudUser||paceOwner!==cloudUser.id)return;
@@ -5021,7 +5088,7 @@ function bankNextIncomeMarkup(data,day,d,plan,compact=false){
  const next=bankNextIncomeSteps(data,day,d,plan);if(!next?.steps.length)return '';
  let html='<div class="daily-transfer-preview bank-next-income"><strong>Cuando cobres de nuevo</strong><small class="plan-help-note">Si recibes dinero nuevo en '+safe(data.accounts[next.source])+', usa este orden. '+(plan.pending?'No vuelvas a separar lo que ya está en camino. ':'')+(plan.paymentCandidates?.length?'Primero confirma qué pagos siguen pendientes. ':'')+(plan.moves.length?'Después de hacer las transferencias sugeridas de arriba. ':'')+'No contamos dinero que aún no ha llegado.</small><ol class="bank-next-income-list">';
  for(const t of next.steps.slice(0,compact?3:6))html+='<li><div class="plan-income-row"><span>'+(t.account===next.source?'Deja en ':'Separa para ')+safe(data.accounts[t.account])+'<small>'+safe(t.label)+(t.due?' · '+safe(new Intl.DateTimeFormat('es-PR',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(t.due+'T00:00:00Z'))):'')+'</small></span><b>'+money(t.amount)+'</b></div></li>';
- return html+'</ol><details class="plan-info"><summary>Cómo seguir este orden</summary><p>Si cobras menos, sigue el orden hasta que se termine el ingreso. Si cobras más, continúa con las próximas reservas.</p></details>'+(compact&&next.steps.length>3?'<a class="plan-link" href="#home-redistribution" data-finance-link>Ver más prioridades <span aria-hidden="true">›</span></a>':'')+'</div>';
+ return html+'</ol><details class="plan-info"><summary>Cómo seguir este orden</summary><p>Si cobras menos, sigue el orden hasta que se termine el ingreso. Si cobras más, continúa con las próximas reservas.</p></details>'+(compact&&next.steps.length>3?'<a class="plan-link" href="#home-redistribution" data-finance-link>Ver más prioridades <span aria-hidden="true">›</span></a>':'')+'<a class="plan-link" href="#home-income-pace" data-finance-link>Ver mi proyección de ingresos <span aria-hidden="true">›</span></a></div>';
 }
 function bankPlanMessage(status){
  return ({unassigned:'Asigna una cuenta a los pagos sin cuenta antes de mover dinero.',tax:'Verifica la reserva de contribuciones antes de mover excedentes.',ivu:'Protege primero el IVU pendiente.',couple:'Identifica dónde está el dinero compartido antes de mover excedentes.',future:'Verifica los movimientos con fecha futura.',paymentReview:'Un movimiento del banco podría corresponder a una responsabilidad pendiente. Verifica si ya la pagaste antes de separar más dinero.',verify:'Actualiza o vincula las cuentas de tus próximos pagos para verificar sus prioridades.',pending:'Ya hay transferencias pendientes. Espera a que lleguen; no las contamos como recibidas.',insufficient:'Aún no hay dinero que podamos mover sin afectar otras reservas.',none:'No hay otra meta verificada que necesite dinero.'})[status]||'Revisa esta propuesta antes de mover dinero.';
@@ -5482,7 +5549,10 @@ function learnedIncomeWeek(data,day){
  // activity, then include all four periods to avoid inflating an estimate.
  if(seenDays.size<6||weeks.filter(n=>n>0).length<3)return {status:'learning'};
  const sorted=[...weeks].sort((a,b)=>a-b);
- return {status:'estimate',amount:sorted[1],days:seenDays.size,weeks:4,until:shiftBillDay(day,7)};
+ const weekdayCounts=Array(7).fill(0);
+ for(const dayWithIncome of seenDays)weekdayCounts[new Date(dayWithIncome+'T00:00:00Z').getUTCDay()]++;
+ const weekdays=weekdayCounts.flatMap((count,i)=>count>=3?[i]:[]);
+ return {status:'estimate',amount:sorted[1],days:seenDays.size,weeks:4,until:shiftBillDay(day,7),weekdays};
 }
 function renderSmartDashboard(){
   renderDailyIncome();
@@ -5545,7 +5615,7 @@ function renderSmartDashboard(){
     '<p class="simple-reserve-status" data-tone="'+(overview.confirmedGap||overview.unverified?'warning':'good')+'">'+safe(status)+'</p>'+
     (overview.todayTotal&&overview.todayConfirmedGap?'<p class="simple-reserve-status" data-tone="warning">'+amt(overview.todayConfirmedGap)+' por cubrir hoy o vencidos</p>':'')+
     '<a href="#calendar-title" data-finance-link aria-label="Ver pagos" class="calm-payment-link">Ver pagos <span aria-hidden="true">›</span></a></section>';
-  el('home-details-section').innerHTML='<details class="smart-panel home-details simple-home-more"'+(expanded?' open':'')+'><summary>Ver detalles</summary><small id="simple-bank-note">'+(simple.verified?simple.verified+' '+(simple.verified===1?'cuenta al día':'cuentas al día')+'; '+simple.missing+' por revisar. Dato más antiguo: '+safe(bankDate(simple.oldest))+'.':'No tengo saldos recientes del banco. Puedes ver lo que has anotado en Mis cuentas.')+'</small>'+(simple.cardDebt?'<small id="simple-card-debt">Tarjetas: '+amt(simple.cardDebt)+' que debes según tus registros. <a href="#credit-title" data-finance-link>Ver dinero para pagar</a></small>':'')+'<div class="simple-home-row"><a href="#account-balances" data-finance-link>Ver mis cuentas</a><a href="#smart-subbuckets" data-finance-link>Apartar dinero</a></div><div class="simple-week-learning" id="simple-week-learning"><p><b>Lo que Mara aprende de ti</b></p>'+(learnedWeek.status==='estimate'?'<strong id="simple-week-estimate">'+amt(learnedWeek.amount)+'</strong><p>Esto es lo que podrías cobrar en los próximos 7 días, si sigues tu ritmo reciente.</p><small>Me baso en las últimas 4 semanas que anotaste. Es un estimado, no dinero que tengas hoy.</small>'+(learnedWarning?'<p id="simple-week-warning" class="simple-reserve-status" data-tone="warning">Aunque recibas ese dinero, todavía te faltarían al menos '+amt(learnedWarning)+' para los pagos anotados.</p>':''):'<small>Todavía necesito más cobros anotados para decirte cuánto podrías recibir esta semana.</small>')+'</div>'+ '<div class="home-money-grid">'+tile(redistribution.mode==='bank-first'?'Saldo bancario para organizar':'Tu dinero registrado',redistribution.mode==='bank-first'?(redistribution.details.size?amt(sum([...redistribution.details.values()].map(r=>r.balance))):'Por verificar'):amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile(redistribution.mode==='bank-first'?'Transferencias sugeridas':'Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed||redistribution.status==='none'?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
+  el('home-details-section').innerHTML='<details class="smart-panel home-details simple-home-more"'+(expanded?' open':'')+'><summary>Ver detalles</summary><small id="simple-bank-note">'+(simple.verified?simple.verified+' '+(simple.verified===1?'cuenta al día':'cuentas al día')+'; '+simple.missing+' por revisar. Dato más antiguo: '+safe(bankDate(simple.oldest))+'.':'No tengo saldos recientes del banco. Puedes ver lo que has anotado en Mis cuentas.')+'</small>'+(simple.cardDebt?'<small id="simple-card-debt">Tarjetas: '+amt(simple.cardDebt)+' que debes según tus registros. <a href="#credit-title" data-finance-link>Ver dinero para pagar</a></small>':'')+'<div class="simple-home-row"><a href="#account-balances" data-finance-link>Ver mis cuentas</a><a href="#smart-subbuckets" data-finance-link>Apartar dinero</a></div><div class="simple-week-learning" id="simple-week-learning"><p><b>Lo que Mara aprende de ti</b></p>'+(learnedWeek.status==='estimate'?'<strong id="simple-week-estimate">'+amt(learnedWeek.amount)+'</strong><p>Esto es lo que podrías cobrar en los próximos 7 días, si sigues tu ritmo reciente.</p><small>Me baso en las últimas 4 semanas que anotaste. Es un estimado, no dinero que tengas hoy. <a href="#home-income-pace" data-finance-link>Ver mi proyección</a></small>'+(learnedWarning?'<p id="simple-week-warning" class="simple-reserve-status" data-tone="warning">Aunque recibas ese dinero, todavía te faltarían al menos '+amt(learnedWarning)+' para los pagos anotados.</p>':''):'<small>Todavía necesito más cobros anotados para decirte cuánto podrías recibir esta semana.</small>')+'</div>'+ '<div class="home-money-grid">'+tile(redistribution.mode==='bank-first'?'Saldo bancario para organizar':'Tu dinero registrado',redistribution.mode==='bank-first'?(redistribution.details.size?amt(sum([...redistribution.details.values()].map(r=>r.balance))):'Por verificar'):amt(s.ownBalance))+tile('Estimado para gastos personales',overview.personal===null?'Por verificar':amt(overview.personal))+tile(redistribution.mode==='bank-first'?'Transferencias sugeridas':'Excedente para otras metas',redistribution.mode==='bank-first'?(redistribution.proposed||redistribution.status==='none'?amt(redistribution.proposed):'Por verificar'):overview.goals===null?'Por verificar':amt(overview.goals))+'</div>'+
     '<p class="home-money-caption">'+(redistribution.mode==='bank-first'?'Solo cuentas propias con saldo bancario verificado, descontando transferencias pendientes; las sugerencias protegen tus reservas.':'Estimaciones después de las reservas registradas de '+d.horizon+' días. Sin ingresos futuros ni dinero de otras personas.')+'</p>'+
     '<div id="home-diagnosis" class="home-diagnosis" data-status="'+(periodOnly?'review':diagnosis.status)+'"><strong>'+safe(diagnosisTitle)+'</strong><p>'+safe(diagnosisDetail)+'</p></div>'+
 '<div class="simple-detail-date">'+safe(dateLabel(day))+'</div><p class="smart-muted">Pagos vencidos y de los próximos 7 días: '+amt(overview.total)+' · hasta '+safe(dateLabel(overview.until))+'. Cubierto '+amt(overview.confirmedCovered)+' · falta '+amt(overview.confirmedGap)+(overview.unverified?' · por verificar '+amt(overview.unverified):'')+'.</p>'+todayNote+'<p class="smart-muted">El dinero registrado puede diferir del saldo bancario. No cuenta dinero ajeno, pero incluye el IVU reservado. Las estimaciones no autorizan gastar.</p><div class="smart-coverage"><div><strong>Pagos y reservas hasta '+safe(dateLabel(d.until))+'</strong><span>'+(d.required?ratio+'%':'Sin compromisos registrados')+'</span></div><progress max="100" value="'+ratio+'" aria-label="Cobertura de compromisos registrados"></progress></div><div class="smart-tiles">'+tile('Pagos y reservas · '+d.horizon+' días',amt(d.required),'Ya cubierto: '+amt(d.covered))+tile('Dinero que falta reservar según registros',amt(d.shortfall),'No todo vence hoy')+tile('Dinero de otras personas',amt(s.managedBalance))+tile('Ahorros registrados',amt(d.savingsBalance))+tile('IVU pendiente',amt(d.ivuOutstanding))+tile(taxPlanningLater?'Estimación contributiva anual':'Dinero pendiente de separar para impuestos',d.taxNeeded===null?'Por configurar':amt(d.taxNeeded),taxPlanningLater?'Revisar planificación en enero. No cambia tus obligaciones.':'Según tu estimación; no calcula impuestos')+'</div><div class="smart-tiles smart-month">'+tile('Ingresos propios del mes',amt(s.income))+tile('Gastos propios del mes',amt(s.ownExpense),'Incluye tu parte de gastos compartidos')+'</div></details>';
